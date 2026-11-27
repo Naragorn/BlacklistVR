@@ -60,19 +60,33 @@ The work moved to the Windows installation, where the headsets are.
   Windows"). Measured with it: the game started from the mirror on a desktop of its
   own, rendered there (10928 frames in `win-first-light`, the start screen), and
   Ubisoft Connect's edition question answered by the run.
-- **Blocked:** Ubisoft Connect then asks for the account's password ("Re-enter your
-  password to play this game"). Only the player can enter it. No run on Windows has
-  reached the mission yet, so `Debug.FrameMode=2` is still not run.
-- Fixed, unit-tested, not yet seen in a run: a game window DXGI reports as occluded
-  made the game present every frame as a test, which the eyes' capture skipped
-  (`render/PresentPolicy.h`).
+- Ubisoft Connect asks for the account's password on the way to the game; the runs
+  go around it with 5th-echelon's loader and a CD key in the mirror's `uplay.toml`
+  (docs/harness.md, "The loader"; allowed by the player for the mirror).
+- **Measured: the headset's frame reaches the game world in borderless mode**
+  (`Debug.FrameMode=2`), which is where the work had stopped. `win-vr-mission`:
+  2986x3020 for the stand-in Beyond, 75 ticks a second, left eye 2.1 ms, right eye
+  1.65 ms, both eyes show the Paladin with the same lighting. `win-vr-dreamair`:
+  4326x3368 for the stand-in Dream Air. The Windows save stands in the Paladin (the
+  hub), not in the Benghazi alley of the Linux runs.
+- **Measured against the real SteamVR** (`win-steamvr-first`, Pimax Dream Air,
+  4036x3376 an eye recommended, 90 Hz): the session starts, the frame is 4326x3368,
+  the compositor takes both eyes (Submit answers 0), left eye 2.9 ms, right eye 2.6 ms.
+  Nobody wore the headset: SteamVR's log says "No base stations seen" and "entering
+  standby", the runtime gave no valid head pose and paced the game at 30 ticks a
+  second. **What it looks like in the headset is still not known.**
+- Measured: a game window DXGI reports as occluded made the game present every frame
+  as a test, which the eyes' capture skipped; fixed (`render/PresentPolicy.h`), the
+  runs on the hidden desktop show eyes' pictures and the log line.
 - Read for the interface (open point 2): `D3DRenderer::RenderHUD` is `0x016DAE60`
   (decompiled); it sets the interface's viewport last at `0x016DB3B7` (x at
   `[ebp-0ACh]`, y `edx`, width `ecx`, height `eax`; the Fusion Fix hooks the same
   instruction), and the renderer's float at `+6AA0h` scales that viewport about the
   frame's middle but blackens the rest of the frame when below 1. Built for it:
-  `vr/HudPlacement.h`, where a plane in the room lies in an eye's picture (logic and
-  tests only). Not wired in.
+  `vr/HudPlacement.h`, where a plane in the room lies in an eye's picture, and a tap
+  behind that instruction that gives the viewport the plane's place for the eye being
+  rendered (`[VR] Hud`, `HudDistance`, `HudWidth`, `HudLower`). Unit-tested; **not yet
+  seen in a run.**
 
 ## Built, not verified
 

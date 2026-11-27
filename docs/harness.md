@@ -89,27 +89,50 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   `%APPDATA%\5th-Echolon\Saves`, Ubisoft Connect its `savegames\<account>\449`. A run
   reads all three before the start and puts back what it finds changed afterwards (seen:
   `videoSettings.ini` after a `--video` run).
-- **Ubisoft Connect is in the way of the start.** The game's loader starts it when it
-  does not run, ends the game, and Ubisoft Connect starts the game again - on the
-  desktop it was started on. It signs in with Steam's ticket (its log: "Login Type:
-  ticket, platform: Steam"; Steam has to run, and the game gets `-uplay_steam_mode`),
-  then asks which edition to start when the account has two (answered by the run,
-  `--edition`), and may ask for the account's password ("Re-enter your password"):
-  that only the player can type, and not on the run's desktop. A run that meets it
-  ends with a note and a picture of the dialog. `--keep-connect` leaves a Ubisoft
-  Connect the run started running for the next run; `--end-connect` ends it.
-- **Keys:** input sent system-wide (the Fusion Mod's `keybd_event` for the start
-  screen) does not reach a desktop that is not the input desktop (read: the Fusion
-  Mod's source; not yet seen in a run). `--key SECONDS=KEY` posts a key to the game's
-  window as messages.
+- **The loader** (`--loader`). The player's game here has 5th-echelon's
+  `uplay_r1_loader.dll` in Ubisoft's place (github.com/unixoide/5th-echelon).
+  - `offline`, the default: that loader, with a CD key written into the mirror's
+    `uplay.toml` (`[User] CdKeys`, the placeholder the loader itself uses). It then
+    answers the game's start itself: no Ubisoft Connect, no sign-in (read in its
+    source; runs `win-vr-borderless`, `win-vr-mission`). The player allowed this for the
+    mirror on 2026-11-27; the player's own `uplay.toml` is not touched.
+  - `ubisoft`: Ubisoft's own loader (`uplay_r1_loader.orig.dll`). `player`: the game's
+    as it is. Both go through Ubisoft Connect: the loader starts it when it does not
+    run, ends the game, and Ubisoft Connect starts the game again - on the desktop
+    Ubisoft Connect is on. It signs in with Steam's ticket (its log: "Login Type:
+    ticket, platform: Steam"; Steam has to run, the game gets `-uplay_steam_mode`),
+    asks which edition to start when the account has two (answered by the run,
+    `--edition`), and may ask for the account's password, which only the player can
+    type and not on the run's desktop: such a run ends with a note and a picture of the
+    dialog. `--keep-connect` leaves a Ubisoft Connect the run started running;
+    `--end-connect` ends it.
+- **5th-echelon's "PANIC" message.** Its login thread cannot reach its server here and
+  shows a message box. Answered, it ends the game (its source: the message box, then
+  `std::process::exit(1)`); left alone, the game runs. A run takes the box off the
+  desktop unanswered (`--keep-boxes` leaves it).
+- **What is left of an exited game.** After that exit - from another thread, while the
+  game changed its resolution - the process stayed listed with one thread, and every
+  new start of the game ended at once with exit code 1 until its last thread was
+  ended (measured; why the game does that is not read - a single-instance check is
+  the guess). A run ends such a rest before it starts and when it stops.
+- **Keys:** the Fusion Mod presses Enter for the start screen with `keybd_event`,
+  which does not reach a desktop that is not the input desktop (measured:
+  `win-vr-borderless` stays at "press a key"). `--key SECONDS=KEY` posts a key to the
+  game's window as messages; Enter every three seconds from second 6 to 39 brings the
+  game from the start screen into the last save (`win-vr-mission`: the Paladin).
 - **Pictures:** a window's picture taken with `PrintWindow` shows Direct3D content as
   black on that desktop; dialogs come out. The eyes' pictures come from the plugin's
   dumps as on Linux.
 - **Sound** is off through the mirror's `Blacklist.ini` (`[Engine.GameEngine]
-  UseSound=False`; `--sound` leaves it on). Not yet confirmed by a run that reached
-  the game.
+  UseSound=False`; `--sound` leaves it on). The game runs with it; that it is silent
+  nobody has listened for.
 - The game's window being on no screen makes DXGI answer "occluded"; the plugin keeps
-  that from the game while a headset shows the frames (`render/PresentPolicy.h`).
+  that from the game while a headset shows the frames (`render/PresentPolicy.h`; the
+  log line "the game's window is occluded" in every run on that desktop).
+- **Frame times on that desktop are not the player's.** Showing the left eye's frame
+  in the window costs 0.45 ms at 2986x3020 and 13.6 ms at 4326x3368 there
+  (`win-vr-mission`, `win-vr-dreamair`: left eye 15.5 ms, right eye 1.9 ms), and
+  0.3 ms at 4326x3368 on the player's desktop (`win-steamvr-first`).
 
 ## Other sessions
 

@@ -68,6 +68,9 @@ struct Settings {
 	UInt32 eyeDumpCount = 0;
 	UInt32 eyeDumpAtSecond = 90;
 	UInt32 eyeDumpEverySeconds = 5;
+	// With head-gaze aiming: once a second a log line with what the game's
+	// camera held, where the head looks and what was written.
+	bool aimLog = false;
 	// The camera probe (probe/CameraProbe.h): 0 seconds is off.
 	UInt32 cameraProbeAtSecond = 0;
 	float lookInjectX = 20.0f;

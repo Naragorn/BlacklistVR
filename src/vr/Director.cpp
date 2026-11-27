@@ -196,6 +196,18 @@ bool RecenterPressed() {
 void BeginTick() {
 	openvr::HmdMatrix34 head;
 	g.headValid = WaitPoses(head);
+	// Said once each way: without a pose the picture does not follow the
+	// head, and a report's log should show that it is the tracking's doing
+	// (a headset no base station sees, one in standby).
+	static bool s_said = false, s_valid = false;
+	if (!s_said || s_valid != g.headValid) {
+		s_said = true;
+		s_valid = g.headValid;
+		BLVR_LOG(g.headValid ? "VR: the runtime gives a head pose (tick %u)"
+		                     : "VR: the runtime gives no valid head pose (tick %u) - the picture stays where the game's "
+		                       "camera looks until the headset is tracked",
+		         g.tick);
+	}
 	if (RecenterPressed()) {
 		g.referenceSet = false;
 		g_aim.Restart();
@@ -601,11 +613,27 @@ void AimAtTickStart(void* viewport) {
 	const game::Rotator headAngles = ToEngineCamera(relative, {0.0f, 0.0f, 0.0f}, 0.0f, 1.0f).rotation;
 	SInt32& yaw = Field<SInt32>(camera, game::kCameraYaw);
 	SInt32& pitch = Field<SInt32>(camera, game::kCameraPitch);
+	const SInt32 foundYaw = yaw, foundPitch = pitch;
 	const AimTarget target = g_aim.Update(yaw, headAngles.yaw, headAngles.pitch);
 	// The game may keep its heading unwrapped; it is moved the short way
 	// round from where it stands, never set to a wrapped value.
 	yaw += WrapUnits(target.cameraYaw - yaw);
 	pitch = target.cameraPitch;
+	if (g_settings.aimLog) {
+		// Once a second: what the camera held when the tick began (what was
+		// written last tick, moved by what the game did with it since), the
+		// head's direction, and what is written now.
+		static DWORD s_last = 0;
+		const DWORD now = GetTickCount();
+		if (now - s_last >= 1000) {
+			s_last = now;
+			const Rotator& view = Field<Rotator>(controller, game::kActorRotation);
+			BLVR_LOG("Aim: camera found at yaw %d pitch %d, head yaw %d pitch %d, body %d - written yaw %d pitch %d; the "
+			         "controller's rotation is pitch %d yaw %d (kind %d mode %d)",
+			         foundYaw, foundPitch, headAngles.yaw, headAngles.pitch, target.bodyYaw, yaw, pitch, view.pitch, view.yaw,
+			         Field<SInt32>(entity, game::kCameraEntityKind), Field<SInt32>(entity, game::kCameraEntityMode));
+		}
+	}
 	g.bodyYaw = target.bodyYaw;
 	g.aimActive = true;
 }
