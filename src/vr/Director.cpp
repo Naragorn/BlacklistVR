@@ -6,6 +6,7 @@
 #include <windows.h>
 
 #include "core/Hook.h"
+#include "core/KeyNames.h"
 #include "core/Log.h"
 #include "game/EngineLayout.h"
 #include "game/Rtti.h"
@@ -49,6 +50,8 @@ Settings g_settings;
 game::GameImage g_image;
 StereoMode g_mode = StereoMode::Stereo;
 DWORD g_startTick = 0;
+UInt32 g_recenterKey = 0;
+KeyEdge g_recenterEdge;
 
 // Presents can come from another thread than the game's (a loading screen):
 // one frame's work at a time.
@@ -121,9 +124,24 @@ void* MainViewport() {
 	return viewports != nullptr ? viewports[0] : nullptr;
 }
 
+// Whether the recenter key went down since the last tick, with the game's own
+// window in front - a key typed into another program is not the game's.
+bool RecenterPressed() {
+	if (g_recenterKey == 0) {
+		return false;
+	}
+	DWORD process = 0;
+	GetWindowThreadProcessId(GetForegroundWindow(), &process);
+	const bool down = process == GetCurrentProcessId() && (GetAsyncKeyState(static_cast<int>(g_recenterKey)) & 0x8000) != 0;
+	return g_recenterEdge.Pressed(down);
+}
+
 void BeginTick() {
 	openvr::HmdMatrix34 head;
 	g.headValid = WaitPoses(head);
+	if (RecenterPressed()) {
+		g.referenceSet = false;
+	}
 	if (g.headValid) {
 		g.headMatrix = head;
 		const Pose pose = FromMatrix(head);
@@ -433,6 +451,7 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		BLVR_LOG("VR: off ([VR] Enabled=0)");
 		return;
 	}
+	g_recenterKey = KeyByName(settings.recenterKey);
 	bool known = false;
 	g_mode = StereoModeByName(settings.stereoMode, &known);
 	if (!known) {

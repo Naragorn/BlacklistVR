@@ -13,6 +13,9 @@ struct Settings {
 	// "Stereo": both eyes rendered every tick. "AER": one eye a tick, the
 	// eyes taking turns (vr/StereoPlan.h).
 	char stereoMode[16] = "Stereo";
+	// The key that takes where the head looks now as "straight ahead" (a
+	// letter, F1 to F24, a name like Home, a code like 0x78; None: no key).
+	char recenterKey[16] = "F9";
 	// 1: the game renders at the headset's eye size (times RenderScale) in a
 	// window, whatever its own video settings say. 0: the game's own frame,
 	// squeezed into the eye.

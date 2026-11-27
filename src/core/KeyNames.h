@@ -1,0 +1,92 @@
+#pragma once
+
+#include "core/Types.h"
+
+namespace blvr {
+
+// A key of the settings file as a Windows virtual-key code: a letter or a
+// digit ("R", "5"), a function key ("F9"), a name ("Home", "Insert", ...), or
+// the code itself in hexadecimal ("0x78"). 0 for a text that is none of
+// these - and for "None", which switches a key off. Case does not matter.
+//
+// Pure; tests/KeyNamesTest.cpp.
+inline UInt32 KeyByName(const char* text) {
+	if (text == nullptr || text[0] == '\0') {
+		return 0;
+	}
+	const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
+	const auto same = [&lower](const char* a, const char* b) {
+		for (; *a != '\0' && *b != '\0'; ++a, ++b) {
+			if (lower(*a) != lower(*b)) {
+				return false;
+			}
+		}
+		return *a == *b;
+	};
+	UInt32 length = 0;
+	while (text[length] != '\0') {
+		++length;
+	}
+	if (length > 2 && text[0] == '0' && lower(text[1]) == 'x') {
+		UInt32 value = 0;
+		for (UInt32 i = 2; i < length; ++i) {
+			const char c = lower(text[i]);
+			const int digit = c >= '0' && c <= '9' ? c - '0' : (c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1);
+			if (digit < 0 || value > 0xF) {
+				return 0;  // not hexadecimal, or more than a byte
+			}
+			value = value * 16 + static_cast<UInt32>(digit);
+		}
+		return value;
+	}
+	if (length == 1) {
+		const char c = lower(text[0]);
+		if (c >= 'a' && c <= 'z') {
+			return static_cast<UInt32>(c - 'a' + 'A');  // VK_A .. VK_Z are the capital letters
+		}
+		if (c >= '0' && c <= '9') {
+			return static_cast<UInt32>(c);
+		}
+		return 0;
+	}
+	if (lower(text[0]) == 'f' && length <= 3) {
+		UInt32 number = 0;
+		bool digits = true;
+		for (UInt32 i = 1; i < length; ++i) {
+			digits = digits && text[i] >= '0' && text[i] <= '9';
+			number = number * 10 + static_cast<UInt32>(text[i] - '0');
+		}
+		if (digits && number >= 1 && number <= 24) {
+			return 0x70 + number - 1;  // VK_F1 is 0x70
+		}
+	}
+	struct Named {
+		const char* name;
+		UInt32 code;
+	};
+	static const Named kNames[] = {
+		{"backspace", 0x08}, {"tab", 0x09},  {"enter", 0x0D},  {"pause", 0x13},    {"space", 0x20},
+		{"pageup", 0x21},    {"pagedown", 0x22}, {"end", 0x23}, {"home", 0x24},     {"left", 0x25},
+		{"up", 0x26},        {"right", 0x27}, {"down", 0x28},   {"insert", 0x2D},   {"delete", 0x2E},
+		{"scrolllock", 0x91},
+	};
+	for (const Named& named : kNames) {
+		if (same(text, named.name)) {
+			return named.code;
+		}
+	}
+	return 0;
+}
+
+// A key press seen as "is it down now" once a frame: true once when the key
+// goes down, not again while it is held.
+struct KeyEdge {
+	bool wasDown = false;
+	bool Pressed(bool isDown) {
+		const bool pressed = isDown && !wasDown;
+		wasDown = isDown;
+		return pressed;
+	}
+};
+
+}  // namespace blvr
