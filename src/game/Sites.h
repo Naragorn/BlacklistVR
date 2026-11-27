@@ -78,6 +78,11 @@ enum class Site : UInt32 {
 	//   void AdvanceFrame(): the queue frame counter and the queues' upkeep;
 	//   the main loop calls it right after the flip (0x0052E668).
 	AdvanceFrame,              // 0x0161CAA0 / 0x018AA440
+	//   void MarkFlipped(): third of the calls the main loop makes around its
+	//   flip (0x0052E672): sets a flag (+34h, 04000000h) on every object of a
+	//   pending list and empties the list. What the flag means is not known;
+	//   BlacklistVR calls it where the main loop does, after a flip.
+	MarkFlipped,               // 0x0161D5F0 / 0x018AAF80
 
 	// Inside UWindowsViewport's input update (vtable +68h, 0x01AF2880), once a
 	// frame on the game's thread, after the mouse and before the keys: esi =
@@ -134,6 +139,8 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	 -5, 1, 0, nullptr, 0},
 	{"FlipQueues", "B8 01 00 00 00 31 05 ? ? ? ? 31 05 ? ? ? ? C3", 0, 1, 0, nullptr, 0},
 	{"AdvanceFrame", "FF 05 ? ? ? ? 53 33 DB E8 ? ? ? ? 85 C0 7E 33 56 57 33 F6 6A 00 53 56 E8", 0, 1, 0, nullptr, 0},
+	{"MarkFlipped", "33 C9 39 0D ? ? ? ? 7E 21 BA 00 00 00 04 56 A1 ? ? ? ? 8B 04 88 8B 70 38 09 50 34 41 89 70 38", 0, 1, 0,
+	 nullptr, 0},
 	{"InputUpdateKeys", "83 BE 4C 08 00 00 00 74 10 66 C7 85 FD FE FF FF", 0, 1, 0, nullptr, 0},
 	{"GetActorCamera", "80 79 4D 02 75 03 33 C0 C3 8B 81 A4 06 00 00 C3", 0, 1, 0, nullptr, 0},
 	{"SetRes", "83 7D 0C 00 53 56 57 8B F1 7F 09 8B 86 B4 00 00 00 89 45 0C", -6, 1, 0, nullptr, 0,

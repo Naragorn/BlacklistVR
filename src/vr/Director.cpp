@@ -43,6 +43,7 @@ SceneNodeFn g_sceneNode = nullptr;
 RenderFrameFn g_renderFrame = nullptr;
 VoidFn g_flipQueues = nullptr;
 VoidFn g_advanceFrame = nullptr;
+VoidFn g_markFlipped = nullptr;
 SetResFn g_setRes = nullptr;
 bool g_runtimeTried = false;
 
@@ -208,10 +209,12 @@ void EndTick() {
 }
 
 // What the game side queued becomes what the renderer runs next - the main
-// loop's own two calls at the end of a tick (0x0052E663, 0x0052E668).
+// loop's own calls at the end of a tick, in its order (0x0052E663, 0x0052E668,
+// 0x0052E672; the statistics call between them left out).
 void Flip() {
 	g_flipQueues();
 	g_advanceFrame();
+	g_markFlipped();
 }
 
 // The engine renders a frame late: what a tick queues (its game logic's
@@ -461,6 +464,7 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 	g_getEngine = reinterpret_cast<GetEngineFn>(sites.Get(game::Site::GetEngine));
 	g_flipQueues = reinterpret_cast<VoidFn>(sites.Get(game::Site::FlipQueues));
 	g_advanceFrame = reinterpret_cast<VoidFn>(sites.Get(game::Site::AdvanceFrame));
+	g_markFlipped = reinterpret_cast<VoidFn>(sites.Get(game::Site::MarkFlipped));
 
 	const bool hooked =
 		mem::InstallEntryDetour("RenderViewport", sites.Get(game::Site::RenderViewport), game::kSceneNodeEntry,
