@@ -80,6 +80,27 @@ void TestRefused() {
 	      "an offset that leaves the code at the end");
 }
 
+void TestAlternate() {
+	std::printf("Alternate pattern\n");
+	SiteResult second = Resolve({"alt", "DE AD BE EF", 0, 1, 0, nullptr, 0, "A1 ? ? ? ? C3"});
+	Check(second.status == SiteStatus::Found && second.address == kBase + 0x20, "the alternate is taken when the pattern has no match");
+
+	SiteResult first = Resolve({"first", "A1 ? ? ? ? C3", 0, 1, 0, nullptr, 0, "55 8B EC 6A FF 68 11"});
+	Check(first.status == SiteStatus::Found && first.address == kBase + 0x20, "the pattern wins when it matches");
+
+	SiteResult neither = Resolve({"neither", "DE AD BE EF", 0, 1, 0, nullptr, 0, "CA FE BA BE"});
+	Check(neither.status == SiteStatus::NotFound && neither.address == 0, "neither matches: not found");
+
+	SiteResult ambiguous = Resolve({"amb", "55 8B EC 6A FF", 0, 1, 0, nullptr, 0, "A1 ? ? ? ? C3"});
+	Check(ambiguous.status == SiteStatus::Ambiguous, "an ambiguous pattern is not rescued by its alternate");
+
+	SiteResult checked = Resolve({"chk", "DE AD", -5, 2, 1, "C2 18 00", 13, "68 ? ? ? ? 90 90 90"});
+	Check(checked.status == SiteStatus::Found && checked.address == kBase + 0x10, "offset, index and check apply to the alternate too");
+
+	SiteResult bad = Resolve({"bad", "DE AD", 0, 1, 0, nullptr, 0, "Z"});
+	Check(bad.status == SiteStatus::BadPattern, "a malformed alternate");
+}
+
 void TestStatusText() {
 	std::printf("Status text\n");
 	const SiteStatus all[] = {SiteStatus::Found, SiteStatus::BadPattern, SiteStatus::NotFound,
@@ -96,6 +117,7 @@ void TestStatusText() {
 int main() {
 	TestFound();
 	TestRefused();
+	TestAlternate();
 	TestStatusText();
 	if (g_failures != 0) {
 		std::printf("%d check(s) failed\n", g_failures);

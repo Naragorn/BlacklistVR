@@ -37,6 +37,12 @@ constexpr UInt32 kViewportFullY = 0x508;
 constexpr UInt32 kViewportPixelAspect = 0x50C;   // != 0: the pixel aspect comes from the client (0x005ACD2F)
 constexpr UInt32 kViewportFovByAspect = 0x520;   // != 0: the field of view is widened by the aspect (0x005ACC9D)
 
+// --- UD3DRenderDevice (SetRes, 0x00A83640) ---------------------------------
+constexpr UInt32 kDeviceMode = 0xB0;             // 0 windowed, 1 exclusive fullscreen, 2 borderless
+constexpr UInt32 kDeviceWidth = 0xB4;
+constexpr UInt32 kDeviceHeight = 0xB8;
+constexpr SInt32 kModeWindowed = 0;
+
 // --- AActor --------------------------------------------------------------
 // A player controller's place and direction are the camera's (0x00D0DE00
 // copies them out as the view; 0x00664A10 reads them the same way).

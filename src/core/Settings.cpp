@@ -85,6 +85,8 @@ void LoadSettings(Settings& out) {
 
 	out.vrEnabled = ReadBool(path, "VR", "Enabled", out.vrEnabled);
 	ReadText(path, "VR", "StereoMode", out.stereoMode, sizeof(out.stereoMode));
+	out.eyeSizedFrame = ReadBool(path, "VR", "EyeSizedFrame", out.eyeSizedFrame);
+	out.renderScale = ReadPositive(path, "VR", "RenderScale", out.renderScale);
 	out.worldUnitsPerMetre = ReadPositive(path, "VR", "WorldUnitsPerMetre", out.worldUnitsPerMetre);
 
 	ReadText(path, "Debug", "OpenVRLibrary", out.openVRLibrary, sizeof(out.openVRLibrary));

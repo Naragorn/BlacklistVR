@@ -88,6 +88,13 @@ enum class Site : UInt32 {
 	// Fix Camera.ixx `actorCamera`).
 	GetActorCamera,            // 0x00E5C9A0 / 0x010F2220
 
+	// int UD3DRenderDevice::SetRes(viewport, width, height, mode, refresh,
+	// adapter): thiscall. Sets the frame's size and the window mode (0
+	// windowed, 1 exclusive fullscreen, 2 borderless); the device keeps them at
+	// +B4h, +B8h and +B0h (read in the decompile; Fusion Fix Window.ixx hooks
+	// the same function under this name, with one pattern an executable).
+	SetRes,                    // 0x00A83640 / 0x00D1C070
+
 	Count
 };
 
@@ -129,6 +136,8 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"AdvanceFrame", "FF 05 ? ? ? ? 53 33 DB E8 ? ? ? ? 85 C0 7E 33 56 57 33 F6 6A 00 53 56 E8", 0, 1, 0, nullptr, 0},
 	{"InputUpdateKeys", "83 BE 4C 08 00 00 00 74 10 66 C7 85 FD FE FF FF", 0, 1, 0, nullptr, 0},
 	{"GetActorCamera", "80 79 4D 02 75 03 33 C0 C3 8B 81 A4 06 00 00 C3", 0, 1, 0, nullptr, 0},
+	{"SetRes", "83 7D 0C 00 53 56 57 8B F1 7F 09 8B 86 B4 00 00 00 89 45 0C", -6, 1, 0, nullptr, 0,
+	 "A1 ? ? ? ? 33 C5 89 45 FC 83 7D 0C 00 8B 45 08 53 56 57 8B F1"},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole
@@ -146,6 +155,8 @@ constexpr UInt32 kViewPoolResetLength = 8;
 inline constexpr UInt8 kSubmitViewEntry[6] = {0x53, 0x8B, 0xDC, 0x83, 0xEC, 0x08};
 //   RenderFrame:    push ebp; mov ebp, esp; push esi; push edi
 inline constexpr UInt8 kRenderFrameEntry[5] = {0x55, 0x8B, 0xEC, 0x56, 0x57};
+//   SetRes:         push ebp; mov ebp, esp; sub esp, 2Ch
+inline constexpr UInt8 kSetResEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x2C};
 //   InputUpdateKeys: cmp dword ptr [esi+84Ch], 0
 inline constexpr UInt8 kInputUpdateKeysSite[7] = {0x83, 0xBE, 0x4C, 0x08, 0x00, 0x00, 0x00};
 //   ThreadingRead:  cmp dword ptr [ebp-4], 0; setne cl

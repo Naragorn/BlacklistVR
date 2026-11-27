@@ -12,6 +12,7 @@
 #include "platform/Paths.h"
 #include "render/DeviceHook.h"
 #include "render/EyeTargets.h"
+#include "vr/EyeFrame.h"
 #include "vr/EyeProjection.h"
 #include "vr/Runtime.h"
 #include "vr/StereoPlan.h"
@@ -32,6 +33,7 @@ using SubmitViewFn = void(__cdecl*)(ViewInfo*, void*, void*);
 using SceneNodeFn = void*(__thiscall*)(void*, void*, void*, const Vector*, const Rotator*, float, float, float, float);
 using RenderFrameFn = char(__cdecl*)(void*, void*);
 using VoidFn = void(__cdecl*)();
+using SetResFn = int(__thiscall*)(void*, void*, int, int, int, int, int);
 
 GetEngineFn g_getEngine = nullptr;
 RenderViewportFn g_renderViewport = nullptr;
@@ -40,6 +42,8 @@ SceneNodeFn g_sceneNode = nullptr;
 RenderFrameFn g_renderFrame = nullptr;
 VoidFn g_flipQueues = nullptr;
 VoidFn g_advanceFrame = nullptr;
+SetResFn g_setRes = nullptr;
+bool g_runtimeTried = false;
 
 Settings g_settings;
 game::GameImage g_image;
@@ -362,20 +366,57 @@ render::PresentDecision OnPresent(void* swapChain) {
 	return decision;
 }
 
-// Where the game is about to store what it read for [l3d] Threading. The
-// runtime is started here - on the game's thread, at the engine's start, the
-// device not made yet - and only with a runtime the renderer's threading is
-// taken as off: one call then renders and presents a frame, which is what
-// rendering once an eye needs.
+// Starts the VR runtime, once: at the game's first resolution change - on the
+// game's thread, at the engine's start, before the device exists - or, where
+// that hook is missing, where the renderer's settings are read.
+bool EnsureRuntime() {
+	if (!g_runtimeTried) {
+		g_runtimeTried = true;
+		if (StartRuntime(g_settings.openVRLibrary)) {
+			render::SetPresentHandler(&OnPresent);
+		}
+	}
+	return RuntimeActive();
+}
+
+// The game sets its frame's size here. While VR runs the frame is the eye's:
+// the headset's recommended size times the player's scale, in a window - an
+// exclusive fullscreen mode of that size does not exist, and the monitor's
+// picture is a by-product. Asked for again with the size already in place
+// (the game does that when the window's own size changes - the window cannot
+// be larger than the desktop, the frame can), nothing is done.
+int __fastcall SetResHook(void* device, void*, void* viewport, int width, int height, int mode, int refresh,
+                          int adapter) {
+	if (!EnsureRuntime() || !g_settings.eyeSizedFrame) {
+		return g_setRes(device, viewport, width, height, mode, refresh, adapter);
+	}
+	const HeadsetInfo& headset = Headset();
+	const FrameSize wanted = EyeFrameSize(headset.eyeWidth, headset.eyeHeight, g_settings.renderScale);
+	static bool s_set = false;
+	if (s_set && Field<SInt32>(device, game::kDeviceMode) == game::kModeWindowed &&
+	    Field<SInt32>(device, game::kDeviceWidth) == static_cast<SInt32>(wanted.width) &&
+	    Field<SInt32>(device, game::kDeviceHeight) == static_cast<SInt32>(wanted.height)) {
+		return 1;
+	}
+	BLVR_LOG("VR: the game asks for %dx%d in mode %d - the frame is the eye's, %ux%u in a window (scale %.2f)", width,
+	         height, mode, wanted.width, wanted.height, g_settings.renderScale);
+	const int result = g_setRes(device, viewport, static_cast<int>(wanted.width), static_cast<int>(wanted.height),
+	                            game::kModeWindowed, refresh, adapter);
+	s_set = result != 0;
+	return result;
+}
+
+// Where the game is about to store what it read for [l3d] Threading. With a
+// runtime the renderer's threading is taken as off: one call then renders
+// and presents a frame, which is what rendering once an eye needs.
 void __cdecl ThreadingReadTap(mem::TapContext* context) {
 	UInt32& threading = *reinterpret_cast<UInt32*>(context->ebp - 4);
-	if (!StartRuntime(g_settings.openVRLibrary)) {
+	if (!EnsureRuntime()) {
 		return;
 	}
 	BLVR_LOG("VR: on, %s - the renderer runs on the game's thread ([l3d] Threading read as %u, taken as 0)",
 	         StereoModeName(g_mode), threading);
 	threading = 0;
-	render::SetPresentHandler(&OnPresent);
 }
 
 }  // namespace
@@ -415,9 +456,16 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		BLVR_LOG("VR: a render hook is missing - the runtime is not started, the game runs flat");
 		return;
 	}
-	// The runtime starts in this tap; without the tap there is no VR.
-	mem::InstallTap("ThreadingRead", sites.Get(game::Site::ThreadingRead), game::kThreadingReadSite,
-	                sizeof(game::kThreadingReadSite), &ThreadingReadTap);
+	// Without this tap the renderer keeps its thread and there is no VR: the
+	// runtime is started from it at the latest.
+	if (!mem::InstallTap("ThreadingRead", sites.Get(game::Site::ThreadingRead), game::kThreadingReadSite,
+	                     sizeof(game::kThreadingReadSite), &ThreadingReadTap)) {
+		g_runtimeTried = true;
+		BLVR_LOG("VR: the threading tap is missing - the runtime is not started, the game runs flat");
+		return;
+	}
+	mem::InstallEntryDetour("SetRes", sites.Get(game::Site::SetRes), game::kSetResEntry, sizeof(game::kSetResEntry),
+	                        reinterpret_cast<void*>(&SetResHook), reinterpret_cast<void**>(&g_setRes));
 }
 
 }  // namespace blvr::vr

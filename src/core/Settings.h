@@ -13,6 +13,13 @@ struct Settings {
 	// "Stereo": both eyes rendered every tick. "AER": one eye a tick, the
 	// eyes taking turns (vr/StereoPlan.h).
 	char stereoMode[16] = "Stereo";
+	// 1: the game renders at the headset's eye size (times RenderScale) in a
+	// window, whatever its own video settings say. 0: the game's own frame,
+	// squeezed into the eye.
+	bool eyeSizedFrame = true;
+	// Each side of the eye's picture, as a factor of the size the headset
+	// recommends: 1 is that size, 0.7 about half the pixels.
+	float renderScale = 1.0f;
 	// World units to the metre. 100 is DERIVED, not measured: the game's near
 	// plane is 2 units and its far plane 100000 (0x02998550, 0x029A2250),
 	// which reads as centimetres.

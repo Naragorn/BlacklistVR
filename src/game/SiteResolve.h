@@ -26,6 +26,10 @@ struct SiteSpec {
 	// site + checkOffset (the constructor's own "ret 14h", say).
 	const char* check;
 	SInt32 checkOffset;
+	// Another pattern for the same site, or nullptr: tried when `pattern` has
+	// no match at all. For a function the two executables compiled
+	// differently (the DirectX 9 one keeps a stack cookie the other lacks).
+	const char* alternate = nullptr;
 };
 
 enum class SiteStatus { Found, BadPattern, NotFound, Ambiguous, CheckFailed };
@@ -50,11 +54,9 @@ inline const char* SiteStatusText(SiteStatus status) {
 
 constexpr UInt32 kMaxSiteMatches = 8;
 
-// code: the executable's code section as it lies in memory; base: its
-// address. Nothing outside [code, code + size) is read.
-inline SiteResult ResolveSite(const SiteSpec& spec, const UInt8* code, UInt32 size, UInt32 base) {
+inline SiteResult ResolveWith(const SiteSpec& spec, const char* text, const UInt8* code, UInt32 size, UInt32 base) {
 	SiteResult result;
-	const pattern::Compiled compiled = pattern::Compile(spec.pattern);
+	const pattern::Compiled compiled = pattern::Compile(text);
 	if (!compiled.valid || spec.matches == 0 || spec.matches > kMaxSiteMatches ||
 	    spec.index >= spec.matches) {
 		result.status = SiteStatus::BadPattern;
@@ -90,6 +92,16 @@ inline SiteResult ResolveSite(const SiteSpec& spec, const UInt8* code, UInt32 si
 	result.status = SiteStatus::Found;
 	result.address = base + static_cast<UInt32>(site);
 	return result;
+}
+
+// code: the executable's code section as it lies in memory; base: its
+// address. Nothing outside [code, code + size) is read.
+inline SiteResult ResolveSite(const SiteSpec& spec, const UInt8* code, UInt32 size, UInt32 base) {
+	const SiteResult first = ResolveWith(spec, spec.pattern, code, size, base);
+	if (first.status != SiteStatus::NotFound || first.found != 0 || spec.alternate == nullptr) {
+		return first;
+	}
+	return ResolveWith(spec, spec.alternate, code, size, base);
 }
 
 }  // namespace blvr::game
