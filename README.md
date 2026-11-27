@@ -3,11 +3,12 @@
 VR for Tom Clancy's Splinter Cell Blacklist (2013).
 
 You sit, wear the headset and play with mouse and keyboard or a gamepad. The game is
-drawn once for each eye and your head moves the view. Aiming is meant to follow where
-you look; that part is not built yet. No motion controllers.
+drawn once for each eye and your head moves the view. You aim where you look: the
+mouse turns you, and looking up and down is your head's alone. No motion controllers.
 
-**State: early.** It runs against a stand-in headset in a test harness. Nobody has seen
-it in a real headset yet. [docs/status.md](docs/status.md) says what works.
+**State: early.** It runs against a stand-in headset in a test harness and starts
+against SteamVR. Nobody has looked at it in a headset yet.
+[docs/status.md](docs/status.md) says what works.
 
 ## What it needs
 
@@ -34,6 +35,9 @@ To remove it, delete the three files. Without a headset the game runs as before.
 | --- | --- |
 | `Enabled` | 0 turns the mod off |
 | `StereoMode` | `Stereo` draws both eyes every frame. `AER` draws one eye a frame, in turns: half the work, but moving things can look doubled |
+| `HeadAim` | 1: you aim where you look, the mouse turns you. 0: the mouse aims as in the flat game |
+| `Hud` | 1 puts the HUD and the menus on a screen floating in front of you |
+| `HudDistance`, `HudWidth`, `HudLower` | that screen: metres away, degrees wide, degrees below straight ahead |
 | `RecenterKey` | makes where you look "straight ahead" (default F9) |
 | `EyeSizedFrame` | 1 draws the picture at your headset's own size |
 | `RenderScale` | sharpness against speed: 1 is full size, 0.7 about half the work |

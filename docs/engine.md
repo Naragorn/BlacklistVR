@@ -171,7 +171,52 @@ and `WidescreenFix.ixx` name the same functions.
 - **Alt+Enter** (key handler at `0x01AF5F57`) toggles fullscreen (`0x01AF2420`): from
   a window to fullscreen or borderless, from those to a window, by requesting options.
 - The interface is drawn as a 16:9 picture in the middle of the frame whatever the
-  letterbox says (seen at the start screen in a 2986x3020 frame).
+  letterbox says (seen at the start screen in a 2986x3020 frame) - the Fusion Mod's
+  doing, not the game's ("The interface" below).
+
+## The interface
+
+- `D3DRenderer::RenderHUD` is `0x016DAE60` (thiscall, the renderer and a "clear" flag;
+  read in the decompile). It takes the frame's size from the renderer, scales it by
+  the float at renderer +6AA0h about the frame's middle (below 1 it blackens the rest
+  of the frame), sets the interface's viewport and draws the interface's buffers
+  (`0x016D95E0`, `0x016D8CC0`).
+- The viewport is set for the last time at `0x016DB3B7`..`0x016DB3CC`:
+  `SetViewport(device, x, y, width, height, 0.0, 1.0)` (`0x0175DF20`). The Fusion Mod
+  and the Fusion Fix hook the first instruction there; BlacklistVR taps the next
+  (`Sites.h`, HudViewport).
+- **The game stretches its stage (1280x720) over the whole viewport** (measured:
+  `win-hud-plane` of 19:47, a viewport of 1816x1836 and the stage 1.75 times too
+  high). The 16:9 picture in the middle of a frame of another shape is the Fusion
+  Mod's doing: its hook cuts the viewport to 16:9 (read in its source, `ScaleHUD`;
+  measured: the viewport arrives as 2986x1679 at (0, 670) of a 2986x3020 frame).
+- A plugin that changes the bytes after `0x016DB3B7` before the Fusion Mod has looked
+  for its pattern keeps it from its hook (measured: the same run).
+
+## The player's camera
+
+- `GetActorCamera` (`0x00E5C9A0`: controller +6A4h, or null when the controller's byte
+  +4Dh is 2) returns the camera's **actor**: it has an actor's place and direction at
+  +9Ch and +A8h, the same as the controller's (measured: the camera probe).
+- The actor holds the camera object at **+61Ch**; the object names the actor as its
+  owner at +1Ch (measured: the probe's search, `win-camera-probe` of 20:01; the Fusion
+  Fix calls the object CameraImpl and reads its owner at +1Ch).
+- In the camera object (measured with look input on one axis at a time,
+  `win-camera-probe` of 20:02): +6Ch, +70h, +74h are pitch, yaw and roll with the
+  camera's sway; +84h and +88h pitch and yaw without it; +B8h and +BCh follow those;
+  +98h..+A0h and +A8h..+B0h hold yaw and pitch in radians. `0x00D8E190` (the camera's
+  look update, read) compares +6Ch and +70h with the camera mode's limits and shapes
+  the look input; the mode's object is at +2Ch.
+- **None of those fields is where the game keeps the direction**: each is back at the
+  game's own value a tick after it was written, alone or together, and the camera
+  does not turn (measured: `win-camera-sweep`; the controller's +5D8h and +5DCh
+  likewise, `win-head-aim` of 19:57). Where it is kept is not known.
+- **Look input does turn it**: an axis event on `IK_MouseX` (0xE4) or `IK_MouseY`
+  (0xE5) through `UWindowsViewport::CauseInputEvent` (the viewport's virtual +78h,
+  action 6, with the viewport's input object at +58h). Measured: 600 units of X in 30
+  ticks turned the yaw by 17243 units, 60 units by 1335 - 29 and 22 units to one of
+  input; a positive Y looks down, to a limit of -15321. Head-gaze aiming learns the
+  gain as it goes (23 and 29 in `win-head-aim` of 20:14).
 
 The rotation's sense is **read for pitch and yaw** (the direction above) and
 **unverified for roll**: `vr/VrMath.h` assumes Unreal's rotation matrix (a positive roll

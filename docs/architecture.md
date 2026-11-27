@@ -27,6 +27,8 @@ Decisions, each with its reason:
 ```
 main loop
   Tick
+    input update                <- tap: head-gaze aiming steers the game's camera to
+                                   body + head with look input (vr/HeadAim.h)
     game logic                          aim, animation, camera: the game's own
     client tick -> Repaint -> Draw
       RenderViewport            <- hook: for the player's viewport, with a runtime
@@ -41,6 +43,8 @@ main loop
             interface, HUD
             RenderFrame         <- hook: run what was queued before (its present
                                    skipped), flip the queues, render this eye
+              RenderHUD         <- tap: the interface's viewport becomes the place of
+                                   its plane in this eye's picture
               Present           <- hook: copy the back buffer into the eye's texture;
                                    the left eye also goes to the monitor, sync 0
         Submit both eyes                AER: the eye not rendered goes again, with the
@@ -68,17 +72,43 @@ at the first valid pose; a recenter key will set it again). The game's camera su
 the place and the heading that reference stands for; the head adds its turn, its tilt
 and its lean, the eye its offset from the head's middle.
 
-The game's own camera pitch is left out: the horizon stays the room's. Until head-gaze
-aiming is built, the game's aim (its camera's own pitch and yaw, moved by mouse or
-stick) and the head's direction are two things.
+The game's own camera pitch is left out of the picture: the horizon stays the room's.
 
-## Pictures that are not the world
+## Aiming where the head looks
+
+`vr/HeadAim.h`, `[VR] HeadAim` (on). The game's camera - and with it the aim, the
+crosshair and the way the third-person camera circles the player - is steered to the
+body's heading plus the head's direction, each tick before the game's logic.
+
+Steered, not set: where the game keeps the camera's direction has not been found -
+every field that carries it is rewritten each tick (docs/engine.md, "The player's
+camera"). What turns the camera is look input, so the difference between where the
+camera looks and where it should goes in as look input, sized by the gain the game
+has shown so far. The picture is rendered from the body's heading plus the head's
+full pose and does not wait for that; the aim trails the head by a few ticks.
+
+The player's own look input is caught on its way into the game (`CauseInputEvent`):
+the mouse's horizontal axis turns the body, its vertical axis is dropped. Looking up
+and down is the head's alone - the comfort rule of this kind of mod. A turn the game
+makes with the head still and nothing sent (a stick, a scripted turn) goes into the
+body. During a film, without a head pose, or where the player has no camera of their
+own, nothing is steered and nothing is caught.
+
+## The interface, and pictures that are not the world
+
+The game draws its interface - the HUD, the menus - flat over the frame. Drawn at the
+same place of both eyes' pictures it would sit infinitely far away with its edges
+outside what an eye sees. So it gets a place in the room: a plane straight ahead of
+the head (`[VR] HudDistance`, `HudWidth`, `HudLower`). For each eye the renderer's
+interface viewport becomes the plane's rectangle in that eye's picture
+(`vr/HudPlacement.h`); the difference between the eyes puts it at its distance. The
+tap is planted only once a runtime runs, so that without a headset the Fusion Mod
+finds the site as the game left it.
 
 A frame presented outside the eye render - a loading screen drawn by the loading
 thread, a film - is shown to both eyes as it is, flat, and paced by the compositor
-(`FlatFrame` in Director.cpp). The interface and the HUD are drawn into each eye's
-frame by the game as on the monitor, so they sit at infinity; giving them a place in
-the room is open.
+(`FlatFrame` in Director.cpp). It is larger than an eye sees; putting it on the
+interface's plane is open.
 
 ## Module map
 
