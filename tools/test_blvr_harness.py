@@ -201,5 +201,75 @@ class SmallHelpersTest(unittest.TestCase):
         self.assertEqual(logic.log_marks(lines, []), [])
 
 
+class KeyScriptTest(unittest.TestCase):
+    def test_pairs_sorted_by_time(self):
+        self.assertEqual(logic.key_script(["30=Enter", "5.5=F9", "30=A"]), [(5.5, 0x78), (30.0, 0x0D), (30.0, 0x41)])
+
+    def test_names(self):
+        self.assertEqual(logic.virtual_key("enter"), 0x0D)
+        self.assertEqual(logic.virtual_key("Escape"), 0x1B)
+        self.assertEqual(logic.virtual_key("Space"), 0x20)
+        self.assertEqual(logic.virtual_key("z"), 0x5A)
+        self.assertEqual(logic.virtual_key("7"), 0x37)
+        self.assertEqual(logic.virtual_key("F1"), 0x70)
+        self.assertEqual(logic.virtual_key("F12"), 0x7B)
+        self.assertEqual(logic.virtual_key("Left"), 0x25)
+        self.assertEqual(logic.virtual_key("0x91"), 0x91)
+
+    def test_refusals(self):
+        for bad in ("Enter", "=Enter", "x=Enter", "-1=Enter", "3=", "3=NoSuchKey", "3=F13", "3=0x100"):
+            with self.assertRaises(ValueError, msg=bad):
+                logic.key_script([bad])
+
+    def test_due_keys(self):
+        script = [(1.0, 0x0D), (2.0, 0x41), (2.0, 0x42), (5.0, 0x1B)]
+        self.assertEqual(logic.due_keys(script, -1.0, 0.5), [])
+        self.assertEqual(logic.due_keys(script, 0.5, 2.0), [0x0D, 0x41, 0x42])
+        self.assertEqual(logic.due_keys(script, 2.0, 4.9), [])
+        self.assertEqual(logic.due_keys(script, 4.9, 60.0), [0x1B])
+
+    def test_key_message_parameter(self):
+        # Repeat count 1, the scan code in bits 16-23; a release sets bits 30 and 31.
+        self.assertEqual(logic.key_message_parameter(0x1C, False), 0x001C0001)
+        self.assertEqual(logic.key_message_parameter(0x1C, True), 0xC01C0001)
+
+
+class EditionDialogTest(unittest.TestCase):
+    def test_measured_size(self):
+        self.assertEqual(logic.edition_dialog_clicks(714, 454, 1), [(117, 237), (615, 404)])
+        self.assertEqual(logic.edition_dialog_clicks(714, 454, 2), [(117, 270), (615, 404)])
+
+    def test_scaled_with_the_dialog(self):
+        self.assertEqual(logic.edition_dialog_clicks(1428, 908, 1), [(234, 474), (1230, 808)])
+
+    def test_refusals(self):
+        for width, height, edition in ((714, 454, 0), (714, 454, 3), (0, 454, 1), (714, -1, 1)):
+            with self.assertRaises(ValueError):
+                logic.edition_dialog_clicks(width, height, edition)
+
+
+class ChangedFilesTest(unittest.TestCase):
+    def test_nothing_changed(self):
+        same = {"videoSettings.ini": b"a", "Save/x": b"b"}
+        self.assertEqual(logic.changed_files(same, dict(same)), ([], [], []))
+
+    def test_changed_added_removed(self):
+        before = {"videoSettings.ini": b"a", "Save/x": b"b", "gone.ini": b"c"}
+        after = {"videoSettings.ini": b"A", "Save/x": b"b", "new.ini": b"d"}
+        self.assertEqual(logic.changed_files(before, after), (["videoSettings.ini"], ["new.ini"], ["gone.ini"]))
+
+
+class MirrorStepsTest(unittest.TestCase):
+    def test_order_and_kinds(self):
+        plan = {"src/SYSTEM/a.ini": "copy", "src": "dir", "data": "link", "big.exe": "link", "src/SYSTEM": "dir",
+                "x.log": "skip"}
+        steps = logic.windows_mirror_steps(plan, folders={"data", "src", "src/SYSTEM"})
+        # Folders of the mirror's own first, parents before children; then links
+        # and copies; nothing for what is skipped. A linked folder is a junction,
+        # a linked file a hard link.
+        self.assertEqual(steps, [("mkdir", "src"), ("mkdir", "src/SYSTEM"), ("hardlink", "big.exe"),
+                                 ("junction", "data"), ("copy", "src/SYSTEM/a.ini")])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -201,6 +201,109 @@ def newest_screenshot(files: Iterable[Tuple[str, float]], since: float) -> Optio
     return max(fresh)[1] if fresh else None
 
 
+def windows_mirror_steps(plan: Dict[str, str], folders: Iterable[str]) -> List[Tuple[str, str]]:
+    """A mirror plan as the steps that build it on Windows, in order: the mirror's
+    own folders first (parents before children), then for each other path
+    'junction' (a linked folder), 'hardlink' (a linked file) or 'copy'. `folders`
+    names the plan's paths that are folders. Neither link needs a privilege; a
+    hard link asks for the mirror on the game's volume."""
+    is_folder = set(folders)
+    steps = [("mkdir", path) for path in sorted(p for p, what in plan.items() if what == "dir")]
+    for path in sorted(p for p, what in plan.items() if what in ("link", "copy")):
+        if plan[path] == "copy":
+            steps.append(("copy", path))
+        else:
+            steps.append(("junction" if path in is_folder else "hardlink", path))
+    return steps
+
+
+def changed_files(before: Dict[str, bytes], after: Dict[str, bytes]) -> Tuple[List[str], List[str], List[str]]:
+    """What a run did to a folder of the player's: (changed, added, removed)
+    relative paths, each list sorted, from the files' contents before and after."""
+    changed = sorted(path for path in before if path in after and before[path] != after[path])
+    added = sorted(path for path in after if path not in before)
+    removed = sorted(path for path in before if path not in after)
+    return changed, added, removed
+
+
+_NAMED_KEYS = {"enter": 0x0D, "return": 0x0D, "escape": 0x1B, "esc": 0x1B, "space": 0x20, "tab": 0x09,
+               "backspace": 0x08, "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28, "shift": 0x10,
+               "ctrl": 0x11, "alt": 0x12, "home": 0x24, "end": 0x23}
+
+
+def virtual_key(name: str) -> int:
+    """A key's Windows virtual-key code from its name: a letter, a digit, F1 to
+    F12, a name like Enter or Left, or a code like 0x91."""
+    text = name.strip().lower()
+    if text in _NAMED_KEYS:
+        return _NAMED_KEYS[text]
+    if len(text) == 1 and (text.isdigit() or "a" <= text <= "z"):
+        return ord(text.upper())
+    if text.startswith("f") and text[1:].isdigit() and 1 <= int(text[1:]) <= 12:
+        return 0x70 + int(text[1:]) - 1
+    if text.startswith("0x"):
+        try:
+            code = int(text, 16)
+        except ValueError:
+            code = -1
+        if 0 < code <= 0xFF:
+            return code
+    raise ValueError(f"not a key: {name!r}")
+
+
+def key_script(pairs: Sequence[str]) -> List[Tuple[float, int]]:
+    """'SECONDS=KEY' pairs as (seconds, virtual-key code), by time; pairs of the
+    same second keep their order. The clock starts when the game's window is
+    there."""
+    script: List[Tuple[float, int]] = []
+    for pair in pairs:
+        when, separator, name = pair.partition("=")
+        try:
+            seconds = float(when)
+        except ValueError:
+            seconds = -1.0
+        if not separator or seconds < 0.0:
+            raise ValueError(f"not SECONDS=KEY: {pair!r}")
+        script.append((seconds, virtual_key(name)))
+    return sorted(script, key=lambda entry: entry[0])
+
+
+def due_keys(script: Sequence[Tuple[float, int]], last: float, now: float) -> List[int]:
+    """The keys of a script whose time lies after `last` and at or before `now`."""
+    return [key for seconds, key in script if last < seconds <= now]
+
+
+def key_message_parameter(scan_code: int, released: bool) -> int:
+    """The lParam of WM_KEYDOWN / WM_KEYUP for one press: repeat count 1, the scan
+    code, and for a release the "was down" and "is going up" bits."""
+    return 1 | ((scan_code & 0xFF) << 16) | (0xC0000000 if released else 0)
+
+
+# Ubisoft Connect's "Starting game" dialog (window class uplay_start): it asks
+# which edition to run when the account has more than one, and waits. Measured
+# 2026-11-27 on a 714x454 dialog: the editions' radio buttons at x 117, y 237
+# and 270; "Continue" at (615, 404).
+EDITION_DIALOG_CLASS = "uplay_start"
+_DIALOG_SIZE = (714.0, 454.0)
+_DIALOG_EDITIONS = ((117.0, 237.0), (117.0, 270.0))
+_DIALOG_CONTINUE = (615.0, 404.0)
+
+
+def edition_dialog_clicks(width: int, height: int, edition: int) -> List[Tuple[int, int]]:
+    """Where to click in the dialog, in its own pixels, to choose an edition
+    (1 or 2) and go on: the choice, then "Continue". The points scale with the
+    dialog's size."""
+    if edition not in (1, 2):
+        raise ValueError(f"not an edition: {edition!r}")
+    if width <= 0 or height <= 0:
+        raise ValueError(f"not a dialog's size: {width}x{height}")
+
+    def scaled(point: Tuple[float, float]) -> Tuple[int, int]:
+        return round(point[0] * width / _DIALOG_SIZE[0]), round(point[1] * height / _DIALOG_SIZE[1])
+
+    return [scaled(_DIALOG_EDITIONS[edition - 1]), scaled(_DIALOG_CONTINUE)]
+
+
 def log_marks(lines: Iterable[str], wanted: Sequence[str]) -> List[str]:
     """Which of the wanted texts no log line contains."""
     text = list(lines)
