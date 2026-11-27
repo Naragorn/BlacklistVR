@@ -49,6 +49,25 @@ constexpr SInt32 kModeWindowed = 0;
 constexpr UInt32 kActorLocation = 0x9C;          // FVector
 constexpr UInt32 kActorRotation = 0xA8;          // FRotator
 
+// --- The player's camera object (GetActorCamera, controller +6A4h) ---------
+// Fusion Fix Camera.ixx calls it CameraImpl: its owner at +1Ch, the camera
+// mode's entity at +2Ch with the kind at +8 and the mode at +0Ch.
+constexpr UInt32 kCameraEntity = 0x2C;
+constexpr UInt32 kCameraEntityKind = 0x08;
+constexpr UInt32 kCameraEntityMode = 0x0C;
+// The heading and the pitch the camera is steered to, engine units. READ in
+// 0x00D71E80 only (the look input is added to them there: +6Ch with the
+// horizontal axis, +70h with the vertical); UNVERIFIED at run time until the
+// camera probe has shown them move.
+constexpr UInt32 kCameraYaw = 0x6C;
+constexpr UInt32 kCameraPitch = 0x70;
+
+// A camera the game directs itself - a film, a scripted shot: kind 8, or kind
+// 2 with one of three modes (Fusion Fix CameraFrame.ixx, Cinematic).
+inline bool IsCinematicCamera(SInt32 kind, SInt32 mode) {
+	return kind == 8 || (kind == 2 && (mode == 248 || mode == 249 || mode == 250));
+}
+
 // --- The view a viewport is rendered with (built by 0x00664A10) ---------
 // The render functions take a pointer to this; BlacklistVR changes the place
 // and the direction per eye and puts them back.

@@ -30,6 +30,11 @@ const HeadsetInfo& Headset();
 // to render it with (tracking space). False when the pose is not valid.
 bool WaitPoses(openvr::HmdMatrix34& head);
 
+// The head pose as predicted for `secondsFromNow`, without waiting: for what
+// the game reckons with before the frame is rendered (its aim). False when
+// the pose is not valid.
+bool HeadPoseNow(float secondsFromNow, openvr::HmdMatrix34& head);
+
 // Hands one eye's picture (an ID3D11Texture2D) to the compositor. With
 // `renderedWith` the pose the picture was rendered with goes along
 // (Submit_TextureWithPose): the compositor turns an older picture to where

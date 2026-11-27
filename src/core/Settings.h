@@ -13,6 +13,11 @@ struct Settings {
 	// "Stereo": both eyes rendered every tick. "AER": one eye a tick, the
 	// eyes taking turns (vr/StereoPlan.h).
 	char stereoMode[16] = "Stereo";
+	// 1: the game's camera, and with it the aim, follows where the head looks;
+	// mouse or stick turn the body. 0: the head only looks around, the game's
+	// camera stays the mouse's or the stick's. Off until the camera's fields
+	// are verified (game/EngineLayout.h, kCameraYaw).
+	bool headAim = false;
 	// The key that takes where the head looks now as "straight ahead" (a
 	// letter, F1 to F24, a name like Home, a code like 0x78; None: no key).
 	char recenterKey[16] = "F9";

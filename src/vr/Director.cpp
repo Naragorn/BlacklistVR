@@ -10,11 +10,13 @@
 #include "core/Log.h"
 #include "game/EngineLayout.h"
 #include "game/Rtti.h"
+#include "game/TickTap.h"
 #include "platform/Paths.h"
 #include "render/DeviceHook.h"
 #include "render/EyeTargets.h"
 #include "vr/EyeFrame.h"
 #include "vr/EyeProjection.h"
+#include "vr/HeadAim.h"
 #include "vr/Runtime.h"
 #include "vr/StereoPlan.h"
 #include "vr/VrMath.h"
@@ -35,6 +37,7 @@ using SceneNodeFn = void*(__thiscall*)(void*, void*, void*, const Vector*, const
 using RenderFrameFn = char(__cdecl*)(void*, void*);
 using VoidFn = void(__cdecl*)();
 using SetResFn = int(__thiscall*)(void*, void*, int, int, int, int, int);
+using GetActorCameraFn = void*(__thiscall*)(void*);
 
 GetEngineFn g_getEngine = nullptr;
 RenderViewportFn g_renderViewport = nullptr;
@@ -45,6 +48,8 @@ VoidFn g_flipQueues = nullptr;
 VoidFn g_advanceFrame = nullptr;
 VoidFn g_markFlipped = nullptr;
 SetResFn g_setRes = nullptr;
+GetActorCameraFn g_getActorCamera = nullptr;
+HeadAim g_aim;
 bool g_runtimeTried = false;
 
 Settings g_settings;
@@ -72,6 +77,8 @@ struct TickState {
 	float referenceYaw = 0.0f;
 	Vec3 referencePosition;
 
+	bool aimActive = false;       // the game's camera follows the head this tick
+	SInt32 bodyYaw = 0;           // with aimActive: the heading the head's pose rides on
 	bool draining = false;        // inside the render of what was queued before this eye
 	bool eyeFovActive = false;    // inside SubmitView for an eye
 	float eyeFov = 90.0f;
@@ -142,6 +149,7 @@ void BeginTick() {
 	g.headValid = WaitPoses(head);
 	if (RecenterPressed()) {
 		g.referenceSet = false;
+		g_aim.Restart();
 	}
 	if (g.headValid) {
 		g.headMatrix = head;
@@ -309,7 +317,10 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 	// out: the horizon is the room's.
 	if (g_settings.eyeCamera) {
 		const Pose eye = Compose(g.headRelative, headset.eyeToHead[g.eye]);
-		const EngineCamera camera = ToEngineCamera(eye, location, game::RotatorUnitsToRadians(rotation.yaw),
+		// With head-gaze aiming the game's camera already holds the head's
+		// turn: the head's pose then rides on the body's heading instead.
+		const SInt32 baseYaw = g.aimActive ? g.bodyYaw : rotation.yaw;
+		const EngineCamera camera = ToEngineCamera(eye, location, game::RotatorUnitsToRadians(baseYaw),
 		                                           g_settings.worldUnitsPerMetre);
 		info->location = camera.location;
 		info->rotation = camera.rotation;
@@ -385,6 +396,44 @@ render::PresentDecision OnPresent(void* swapChain) {
 	}
 	LeaveCriticalSection(&g_lock);
 	return decision;
+}
+
+// Head-gaze aiming, at the start of a tick, before the game's logic and its
+// camera update (game/TickTap.h): the camera is told where the head looks, so
+// this tick's aim, crosshair and camera place already follow it. The head's
+// pose is the one predicted for now; the picture is rendered later in the
+// tick with the pose the compositor hands out then.
+void AimAtTickStart(void* viewport) {
+	if (viewport == nullptr || viewport != MainViewport()) {
+		return;  // another viewport's input update: not the player's tick
+	}
+	g.aimActive = false;
+	if (!RuntimeActive() || !g_settings.headAim || !g.referenceSet) {
+		return;
+	}
+	void* controller = Field<void*>(viewport, game::kViewportActor);
+	void* camera = controller != nullptr ? g_getActorCamera(controller) : nullptr;
+	void* entity = camera != nullptr ? Field<void*>(camera, game::kCameraEntity) : nullptr;
+	openvr::HmdMatrix34 head;
+	if (entity == nullptr ||
+	    game::IsCinematicCamera(Field<SInt32>(entity, game::kCameraEntityKind), Field<SInt32>(entity, game::kCameraEntityMode)) ||
+	    !HeadPoseNow(0.0f, head)) {
+		// No camera of the player's own, a film, or no pose: the camera is
+		// left to the game, and aiming starts afresh when it comes back.
+		g_aim.Restart();
+		return;
+	}
+	const Pose relative = RelativeTo(FromMatrix(head), g.referenceYaw, g.referencePosition);
+	const game::Rotator headAngles = ToEngineCamera(relative, {0.0f, 0.0f, 0.0f}, 0.0f, 1.0f).rotation;
+	SInt32& yaw = Field<SInt32>(camera, game::kCameraYaw);
+	SInt32& pitch = Field<SInt32>(camera, game::kCameraPitch);
+	const AimTarget target = g_aim.Update(yaw, headAngles.yaw, headAngles.pitch);
+	// The game may keep its heading unwrapped; it is moved the short way
+	// round from where it stands, never set to a wrapped value.
+	yaw += WrapUnits(target.cameraYaw - yaw);
+	pitch = target.cameraPitch;
+	g.bodyYaw = target.bodyYaw;
+	g.aimActive = true;
 }
 
 // Starts the VR runtime, once: at the game's first resolution change - on the
@@ -490,6 +539,12 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		g_runtimeTried = true;
 		BLVR_LOG("VR: the threading tap is missing - the runtime is not started, the game runs flat");
 		return;
+	}
+	if (settings.headAim) {
+		g_getActorCamera = reinterpret_cast<GetActorCameraFn>(sites.Get(game::Site::GetActorCamera));
+		if (game::OnTickStart(sites, &AimAtTickStart)) {
+			BLVR_LOG("VR: head-gaze aiming on");
+		}
 	}
 	mem::InstallEntryDetour("SetRes", sites.Get(game::Site::SetRes), game::kSetResEntry, sizeof(game::kSetResEntry),
 	                        reinterpret_cast<void*>(&SetResHook), reinterpret_cast<void**>(&g_setRes));

@@ -154,6 +154,16 @@ bool WaitPoses(openvr::HmdMatrix34& head) {
 	return true;
 }
 
+bool HeadPoseNow(float secondsFromNow, openvr::HmdMatrix34& head) {
+	openvr::TrackedDevicePose poses[1];
+	g_system->GetDeviceToAbsoluteTrackingPose(openvr::kTrackingUniverseSeated, secondsFromNow, poses, 1);
+	if (!poses[0].poseIsValid) {
+		return false;
+	}
+	head = poses[0].deviceToAbsoluteTracking;
+	return true;
+}
+
 int SubmitEye(int eye, void* texture, const openvr::HmdMatrix34* renderedWith) {
 	openvr::VRTextureWithPose submitted{};
 	submitted.texture.handle = texture;
