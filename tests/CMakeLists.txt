@@ -59,3 +59,14 @@ blvr_test(rtti RttiTest.cpp)
 blvr_test(eye_frame EyeFrameTest.cpp)
 blvr_test(key_names KeyNamesTest.cpp)
 blvr_test(head_aim HeadAimTest.cpp)
+
+# site-check: the site table against the game's executables on disk
+# (tools/site-check.cpp). A ctest entry only where the game is installed.
+add_executable(site_check ../tools/site-check.cpp)
+target_include_directories(site_check PRIVATE ../src)
+set(BLVR_GAME_SYSTEM "$ENV{HOME}/.local/share/Steam/steamapps/common/Tom Clancy's Splinter Cell Blacklist/src/SYSTEM"
+	CACHE PATH "the game's src/SYSTEM folder, for the site check")
+if(EXISTS "${BLVR_GAME_SYSTEM}/Blacklist_DX11_game.exe")
+	add_test(NAME sites_in_both_executables COMMAND site_check
+		"${BLVR_GAME_SYSTEM}/Blacklist_DX11_game.exe" "${BLVR_GAME_SYSTEM}/Blacklist_game.exe")
+endif()
