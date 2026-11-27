@@ -141,4 +141,34 @@ inline HudRect PlaceInterface(HudShape shape, const HudPlane& stage, const Centr
 	                                : PlaceHud(stage, rendered, frameWidth, frameHeight, eyeInHead);
 }
 
+// One picture for both eyes - a loading screen, drawn once by another thread
+// than the game's and shown to both eyes as it is. Its interface is drawn
+// where the head's middle would see the plane; each eye then has to see that
+// picture a little to the side, as it would see the plane.
+
+// The head's middle as an eye: no offset, the head's own axes.
+inline Pose HeadMiddle() { return Pose{}; }
+
+// How far to the right the plane lies in an eye's picture against its place
+// for the head's middle, as a fraction of the frame's width.
+inline float PlaneShift(HudShape shape, const HudPlane& stage, const CentredFrustum& rendered, UInt32 frameWidth,
+                        UInt32 frameHeight, const Pose& eyeInHead) {
+	if (frameWidth == 0 || frameHeight == 0) {
+		return 0.0f;
+	}
+	const HudRect eye = PlaceInterface(shape, stage, rendered, frameWidth, frameHeight, eyeInHead);
+	const HudRect middle = PlaceInterface(shape, stage, rendered, frameWidth, frameHeight, HeadMiddle());
+	return static_cast<float>(eye.x - middle.x) / static_cast<float>(frameWidth);
+}
+
+// The eye's rectangle of such a picture, moved so that the picture's content
+// appears `shift` further right in what the eye is shown: the rectangle moves
+// the other way. It ends at the picture's edges.
+inline EyeBounds ShiftBounds(const EyeBounds& bounds, float shift) {
+	EyeBounds moved = bounds;
+	moved.uMin = Clamp01(bounds.uMin - shift);
+	moved.uMax = Clamp01(bounds.uMax - shift);
+	return moved;
+}
+
 }  // namespace blvr::vr

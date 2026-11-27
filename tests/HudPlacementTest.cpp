@@ -148,9 +148,35 @@ void TestShape() {
 	Check(asFrame.width == 1000 && asFrame.height == 1000 && asFrame.y == 500, "the frame's shape: as wide, and square as the frame");
 }
 
+void TestOnePictureForBothEyes() {
+	std::printf("One picture for both eyes\n");
+	HudPlane stage;
+	stage.distance = 2.0f;
+	stage.widthDegrees = 53.130102f;
+	stage.aspect = 2.0f;
+	// The picture holds the plane as the head's middle sees it; an eye 32 mm
+	// to the left has to see it 16 pixels further right - 0.008 of the frame.
+	const float left = PlaneShift(HudShape::Stage, stage, kFrustum, kSide, kSide, EyeAt(-0.032f));
+	const float right = PlaneShift(HudShape::Stage, stage, kFrustum, kSide, kSide, EyeAt(0.032f));
+	Check(std::fabs(left - 0.008f) < 1e-4f && std::fabs(right + 0.008f) < 1e-4f, "the plane's place in an eye against its place for the head's middle");
+	Check(PlaneShift(HudShape::Stage, stage, kFrustum, 0, kSide, EyeAt(-0.032f)) == 0.0f, "no frame: no shift");
+
+	// The eye's rectangle of the picture is moved the other way: what lay at
+	// u then lies further right in what the eye is shown.
+	const EyeBounds eye{0.2f, 0.1f, 0.8f, 0.9f};
+	const EyeBounds moved = ShiftBounds(eye, 0.008f);
+	Check(std::fabs(moved.uMin - 0.192f) < 1e-6f && std::fabs(moved.uMax - 0.792f) < 1e-6f, "the rectangle moves against the shift");
+	Check(moved.vMin == eye.vMin && moved.vMax == eye.vMax, "and keeps its height");
+	const EyeBounds atEdge = ShiftBounds(EyeBounds{0.0f, 0.0f, 0.9f, 1.0f}, 0.008f);
+	Check(atEdge.uMin == 0.0f && std::fabs(atEdge.uMax - 0.892f) < 1e-6f, "at the picture's edge it ends there");
+	const EyeBounds atOtherEdge = ShiftBounds(EyeBounds{0.1f, 0.0f, 1.0f, 1.0f}, -0.008f);
+	Check(atOtherEdge.uMax == 1.0f && std::fabs(atOtherEdge.uMin - 0.108f) < 1e-6f, "at the other edge too");
+}
+
 }  // namespace
 
 int main() {
+	TestOnePictureForBothEyes();
 	TestShape();
 	TestCentred();
 	TestParallax();

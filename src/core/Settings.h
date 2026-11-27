@@ -51,6 +51,10 @@ struct Settings {
 	// they keep the game's own projection (no eye frustum).
 	bool eyeCamera = true;
 	bool eyeProjection = true;
+	// 0 or 1: that eye's camera (0 the left, 1 the right) is lifted half a
+	// metre, so that the dumps show which picture holds which eye's view.
+	// -1: neither.
+	SInt32 eyeMark = -1;
 	// 0: the hand flip before an eye's render swaps the queues' sides only and
 	// leaves out the main loop's two other calls (the frame counter, the mark).
 	bool flipAdvance = true;

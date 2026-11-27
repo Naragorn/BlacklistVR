@@ -183,6 +183,12 @@ int SubmitEye(int eye, void* texture, const EyeBounds& bounds, const openvr::Hmd
 	return g_compositor->Submit(eye, &submitted.texture, &part, flags);
 }
 
+bool LastFrameTiming(openvr::CompositorFrameTiming& timing) {
+	timing = openvr::CompositorFrameTiming{};
+	timing.size = sizeof(timing);
+	return g_compositor->GetFrameTiming != nullptr && g_compositor->GetFrameTiming(&timing, 0);
+}
+
 bool QuitRequested() {
 	bool quit = false;
 	openvr::VREvent event;

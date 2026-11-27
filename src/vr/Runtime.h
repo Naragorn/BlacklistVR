@@ -42,6 +42,11 @@ bool HeadPoseNow(float secondsFromNow, openvr::HmdMatrix34& head);
 // the head is now. Returns the compositor's error code, 0 for none.
 int SubmitEye(int eye, void* texture, const EyeBounds& bounds, const openvr::HmdMatrix34* renderedWith);
 
+// What the compositor measured about the last frame it has figures for: the
+// GPU time of the game's render as it saw it, and how often the frame was
+// shown. False when the runtime has none (the stand-in).
+bool LastFrameTiming(openvr::CompositorFrameTiming& timing);
+
 // Whether SteamVR has asked the application to quit since the last call.
 bool QuitRequested();
 

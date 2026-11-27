@@ -88,7 +88,12 @@ struct TickState {
 	bool inTick = false;
 	DWORD thread = 0;
 	void* viewport = nullptr;
-	int eye = -1;                 // the eye being rendered, -1 outside
+	// A tick is a row of renders, each submitting a view and presenting the
+	// view of the render before it (vr/StereoPlan.h).
+	bool inRender = false;        // inside one of the tick's renders
+	int view = kNoEye;            // what that render submits: an eye's view, or the flush
+	int shown = kNoEye;           // the eye whose picture that render presents, if any
+	int previousView = kNoEye;    // what the render before submitted - kept across ticks
 	UInt32 tick = 0;
 
 	bool headValid = false;
@@ -103,14 +108,17 @@ struct TickState {
 	bool draining = false;        // inside the render of what was queued before this eye
 	bool eyeFovActive = false;    // inside SubmitView for an eye
 	float eyeFov = 90.0f;
-	EyeBounds viewBounds;         // the eye's rectangle in the frame being rendered
 	UInt32 frameWidth = 0;        // the frame the eye's view was last submitted for
 	UInt32 frameHeight = 0;
+	bool flatOnPlane = false;     // a frame outside the eye render has its interface on the plane
+	HudShape flatShape = HudShape::Stage;
 	float pixelAspect = 1.0f;     // the last eye camera's (the camera scene, +300h)
 
-	bool renderedThisTick[2] = {false, false};
+	openvr::HmdMatrix34 submittedWith[2] = {};  // the head pose each eye's view was last submitted with
+	UInt32 submittedTick[2] = {0, 0};           // and the tick that was in
+	bool freshPose[2] = {false, false};         // the eye's picture is of this tick's head pose
 	bool hasPicture[2] = {false, false};
-	openvr::HmdMatrix34 renderedWith[2] = {};
+	openvr::HmdMatrix34 renderedWith[2] = {};   // the pose the eye's picture was rendered with
 	EyeBounds bounds[2];          // the eye's rectangle in its picture
 
 	UInt32 dumps = 0;
@@ -121,7 +129,7 @@ TickState g;
 
 // [Debug] FrameTimes: how long the tick's steps take.
 struct TickTimes {
-	SpanStats wait, eye[2], submit, whole;
+	SpanStats wait, render[3], submit, whole;
 	UInt64 frequency = 0;
 	DWORD lastReport = 0;
 };
@@ -142,15 +150,28 @@ void ReportTimesIfDue() {
 		return;
 	}
 	const UInt64 f = g_times.frequency;
-	BLVR_LOG("Times: %u tick(s) in %u ms - mean / worst ms: wait %.2f / %.2f, left eye %.2f / %.2f (%u), right eye "
-	         "%.2f / %.2f (%u), submit %.2f / %.2f, tick's VR part %.2f / %.2f",
+	BLVR_LOG("Times: %u tick(s) in %u ms - mean / worst ms: wait %.2f / %.2f, the tick's renders %.2f / %.2f, "
+	         "%.2f / %.2f, %.2f / %.2f, submit %.2f / %.2f, tick's VR part %.2f / %.2f",
 	         g_times.whole.count, now - g_times.lastReport, g_times.wait.MeanMs(f), g_times.wait.WorstMs(f),
-	         g_times.eye[0].MeanMs(f), g_times.eye[0].WorstMs(f), g_times.eye[0].count, g_times.eye[1].MeanMs(f),
-	         g_times.eye[1].WorstMs(f), g_times.eye[1].count, g_times.submit.MeanMs(f), g_times.submit.WorstMs(f),
-	         g_times.whole.MeanMs(f), g_times.whole.WorstMs(f));
+	         g_times.render[0].MeanMs(f), g_times.render[0].WorstMs(f), g_times.render[1].MeanMs(f),
+	         g_times.render[1].WorstMs(f), g_times.render[2].MeanMs(f), g_times.render[2].WorstMs(f),
+	         g_times.submit.MeanMs(f), g_times.submit.WorstMs(f), g_times.whole.MeanMs(f), g_times.whole.WorstMs(f));
+	// The compositor's side of the same: what the graphics card needed for the
+	// game's frame, and whether each frame was shown once. A frame shown more
+	// than once is the compositor holding the game below the display's rate.
+	openvr::CompositorFrameTiming timing;
+	if (LastFrameTiming(timing)) {
+		BLVR_LOG("Times: the compositor - the game's frame took the graphics card %.2f ms (%.2f before the submit, %.2f "
+		         "after), the compositor's own %.2f ms; the frame was shown %u time(s), %u late, %u dropped, reprojection "
+		         "flags %X; %.2f ms between the game's waits",
+		         timing.totalRenderGpuMs, timing.preSubmitGpuMs, timing.postSubmitGpuMs, timing.compositorRenderGpuMs,
+		         timing.numFramePresents, timing.numMisPresented, timing.numDroppedFrames, timing.reprojectionFlags,
+		         timing.clientFrameIntervalMs);
+	}
 	g_times.wait.Reset();
-	g_times.eye[0].Reset();
-	g_times.eye[1].Reset();
+	for (SpanStats& render : g_times.render) {
+		render.Reset();
+	}
 	g_times.submit.Reset();
 	g_times.whole.Reset();
 	g_times.lastReport = now;
@@ -248,7 +269,7 @@ void BeginTick() {
 		}
 		g.headRelative = RelativeTo(pose, g.referenceYaw, g.referencePosition);
 	}
-	g.renderedThisTick[0] = g.renderedThisTick[1] = false;
+	g.freshPose[0] = g.freshPose[1] = false;
 }
 
 void DumpIfDue() {
@@ -286,7 +307,7 @@ void DumpIfDue() {
 
 void SubmitEyes() {
 	for (int eye = 0; eye < 2; ++eye) {
-		const SubmitKind kind = PlanSubmit(g.renderedThisTick[eye], g.hasPicture[eye]);
+		const SubmitKind kind = PlanSubmit(g.freshPose[eye], g.hasPicture[eye]);
 		if (kind == SubmitKind::Nothing) {
 			continue;
 		}
@@ -319,20 +340,22 @@ void Flip() {
 	}
 }
 
-// The engine renders a frame late: what a tick queues (its game logic's
-// updates, the view RenderViewport submits) is flipped at the end of the
-// tick and rendered by the next tick's RenderFrame. An eye's picture has to
-// show the view this call just submitted, with the pose taken for it, so the
-// flip is brought forward to here:
+// The engine runs a tick's commands a frame late: what a tick queues (its
+// game logic's updates, the view RenderViewport submits) is flipped at the
+// end of the tick and run by the next tick's RenderFrame. The views of a
+// tick's renders have to reach the renderer within the tick, so the flip is
+// brought forward to here:
 //   - the render of what was queued before runs first (in order, nothing is
 //     lost); it has no view of the world in it and its present is skipped;
 //   - then the flip, and the render of what this call queued.
-// The main loop's own flip stays as it is. With the flip before every eye
-// but a tick's first (RenderViewportHook), the queues' sides are the same at
-// every tick's start, and both eyes are rendered from the side the tick's
-// game logic wrote.
+// The main loop's own flip stays as it is. With the flip before every render
+// of a tick but its first (RenderViewportHook), the queues' sides are the
+// same at every tick's start, and every render runs the side the tick's game
+// logic wrote.
+// That brings the view's COMMANDS into the render that follows. The picture
+// that render presents is still the view before (vr/StereoPlan.h).
 char __cdecl RenderFrameHook(void* renderer, void* scene) {
-	if (g.eye < 0 || GetCurrentThreadId() != g.thread) {
+	if (!g.inRender || GetCurrentThreadId() != g.thread) {
 		return g_renderFrame(renderer, scene);
 	}
 	g.draining = true;
@@ -359,17 +382,21 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 	const TickPlan plan = PlanTick(g_mode, g.tick);
 	for (UInt32 i = 0; i < plan.count; ++i) {
 		if (i != 0) {
-			// Back to the side the tick's game logic wrote, for this eye's
+			// Back to the side the tick's game logic wrote, for this render's
 			// view to be queued beside it.
 			Flip();
 		}
-		g.eye = plan.eyes[i];
+		g.view = plan.views[i];
+		g.shown = ShownEye(g.previousView);
+		g.inRender = true;
 		g_renderViewport(info);
+		g.inRender = false;
+		g.previousView = g.view;
 		const UInt64 now = Clock();
-		g_times.eye[plan.eyes[i]].Add(now - mark);
+		g_times.render[i].Add(now - mark);
 		mark = now;
 	}
-	g.eye = -1;
+	g.view = g.shown = kNoEye;
 	EndTick();
 	const UInt64 ended = Clock();
 	g_times.submit.Add(ended - mark);
@@ -422,11 +449,12 @@ void NoteFrustum(SInt32 width, SInt32 height, const CentredFrustum& rendered) {
 void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 	// Only the player's own view of the world becomes an eye: not a view
 	// into a render target, not another viewport's, not on another thread.
-	if (g.eye < 0 || renderTarget != nullptr || info == nullptr || info->viewport != g.viewport ||
+	if (!g.inRender || renderTarget != nullptr || info == nullptr || info->viewport != g.viewport ||
 	    GetCurrentThreadId() != g.thread) {
 		g_submitView(info, views, renderTarget);
 		return;
 	}
+	const bool anEye = g.view == openvr::kEyeLeft || g.view == openvr::kEyeRight;
 	void* viewport = info->viewport;
 	NoteViewClasses(Field<void*>(viewport, game::kViewportActor), info->viewActor);
 	const Vector location = info->location;
@@ -439,8 +467,13 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 	// The game's camera gives the place and the heading; the head adds its
 	// turn, tilt and lean, the eye its offset. The game's own pitch is left
 	// out: the horizon is the room's.
+	if (anEye) {
+		g.submittedWith[g.view] = g.headMatrix;
+		g.submittedTick[g.view] = g.tick;
+	}
 	if (g_settings.eyeCamera) {
-		const Pose eye = Compose(g.headRelative, headset.eyeToHead[g.eye]);
+		// The flush is a view from the head's middle: nobody is shown it.
+		const Pose eye = Compose(g.headRelative, anEye ? headset.eyeToHead[g.view] : HeadMiddle());
 		// With head-gaze aiming the game's camera already holds the head's
 		// turn: the head's pose then rides on the body's heading instead.
 		const SInt32 baseYaw = g.aimActive ? g.bodyYaw : rotation.yaw;
@@ -448,8 +481,12 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 		                                           g_settings.worldUnitsPerMetre);
 		info->location = camera.location;
 		info->rotation = camera.rotation;
+		if (g_settings.eyeMark == g.view) {
+			// [Debug] EyeMark: this eye alone is lifted, so that its view is
+			// told from the other's in the dumps.
+			info->location.z += 0.5f * g_settings.worldUnitsPerMetre;
+		}
 	}
-	g.viewBounds = EyeBounds{};
 	g.frameWidth = static_cast<UInt32>(width > 0 ? width : 0);
 	g.frameHeight = static_cast<UInt32>(height > 0 ? height : 0);
 	if (g_settings.eyeProjection) {
@@ -463,7 +500,6 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 		                           projection.fullX, projection.fullY, 0});
 		g.eyeFov = FovDegrees(rendered);
 		g.eyeFovActive = true;
-		g.viewBounds = BoundsOfEye(rendered, headset.projection[g.eye]);
 		NoteFrustum(width, height, rendered);
 	}
 
@@ -497,6 +533,47 @@ void* __fastcall SceneNodeHook(void* node, void*, void* viewport, void* actor, c
 	return built;
 }
 
+HudPlane InterfacePlane() {
+	HudPlane plane;
+	plane.distance = g_settings.hudDistance;
+	plane.widthDegrees = g_settings.hudWidth;
+	plane.lowerDegrees = g_settings.hudLower;
+	return plane;
+}
+
+// The interface's viewport in a frame that is not an eye's - a loading
+// screen, drawn once by another thread and shown to both eyes as it is
+// (FlatFrame): the interface goes where the head's middle would see the
+// plane, and FlatFrame moves each eye's rectangle of the picture so that the
+// eye sees it where it would see the plane (vr/HudPlacement.h). The frame's
+// size is taken from the viewport found: the game's is the whole frame, and
+// what a plugin cuts out of it lies in its middle.
+void PlaceFlatInterface(SInt32& x, SInt32& y, SInt32& width, SInt32& height) {
+	if (x < 0 || y < 0 || width <= 0 || height <= 0) {
+		return;
+	}
+	const UInt32 frameWidth = static_cast<UInt32>(width + 2 * x), frameHeight = static_cast<UInt32>(height + 2 * y);
+	const HudShape shape = ShapeFor(g_hudHookedBefore, x == 0 && y == 0);
+	const HudRect rect = PlaceInterface(shape, InterfacePlane(), RenderedFrustum(frameWidth, frameHeight), frameWidth,
+	                                    frameHeight, HeadMiddle());
+	if (rect.width <= 0 || rect.height <= 0) {
+		return;
+	}
+	static bool s_noted = false;
+	if (!s_noted) {
+		s_noted = true;
+		BLVR_LOG("VR: the interface's viewport outside an eye's render (thread %lu), found as %dx%d at (%d, %d), becomes "
+		         "%dx%d at (%d, %d) of the %ux%u frame - the plane as the head's middle sees it",
+		         GetCurrentThreadId(), width, height, x, y, rect.width, rect.height, rect.x, rect.y, frameWidth, frameHeight);
+	}
+	x = rect.x;
+	y = rect.y;
+	width = rect.width;
+	height = rect.height;
+	g.flatShape = shape;
+	g.flatOnPlane = true;
+}
+
 // Where the renderer is about to set the interface's viewport, inside an
 // eye's render (game/Sites.h, HudViewport): the viewport becomes the place of
 // the interface's plane in this eye's picture (vr/HudPlacement.h). The game
@@ -506,10 +583,7 @@ void* __fastcall SceneNodeHook(void* node, void*, void* viewport, void* actor, c
 // the damage overlay) now covers the plane only, and the game's markers on
 // the world are placed with the game's camera - both open (docs/status.md).
 void __cdecl HudViewportTap(mem::TapContext* context) {
-	if (g.eye < 0 || GetCurrentThreadId() != g.thread || !g_settings.eyeProjection) {
-		return;
-	}
-	if (g.frameWidth == 0 || g.frameHeight == 0) {
+	if (!RuntimeActive() || !g_settings.eyeProjection) {
 		return;
 	}
 	const bool dx11 = g_image.directX11;
@@ -518,17 +592,24 @@ void __cdecl HudViewportTap(mem::TapContext* context) {
 	SInt32& y = *reinterpret_cast<SInt32*>(dx11 ? &context->edx : &context->ecx);
 	SInt32& width = *reinterpret_cast<SInt32*>(dx11 ? &context->ecx : &context->eax);
 	SInt32& height = *reinterpret_cast<SInt32*>(dx11 ? &context->eax : &context->edx);
+	if (!g.inRender || GetCurrentThreadId() != g.thread) {
+		PlaceFlatInterface(x, y, width, height);
+		return;
+	}
+	// The interface is drawn at once, into the picture this render presents:
+	// it goes where the eye whose picture that is sees the plane. A render
+	// that presents no eye's picture is shown to nobody.
+	if (g.shown == kNoEye || g.frameWidth == 0 || g.frameHeight == 0) {
+		return;
+	}
 	// What stands here is the game's viewport, or what a plugin before us
 	// made of it; the shape ours needs follows from that (vr/HudPlacement.h).
 	const bool wholeFrame = x == 0 && y == 0 && width == static_cast<SInt32>(g.frameWidth) &&
 	                        height == static_cast<SInt32>(g.frameHeight);
 	const HudShape shape = ShapeFor(g_hudHookedBefore, wholeFrame);
-	HudPlane plane;
-	plane.distance = g_settings.hudDistance;
-	plane.widthDegrees = g_settings.hudWidth;
-	plane.lowerDegrees = g_settings.hudLower;
+	const HudPlane plane = InterfacePlane();
 	const HudRect rect = PlaceInterface(shape, plane, RenderedFrustum(g.frameWidth, g.frameHeight), g.frameWidth,
-	                                    g.frameHeight, Headset().eyeToHead[g.eye]);
+	                                    g.frameHeight, Headset().eyeToHead[g.shown]);
 	if (rect.width <= 0 || rect.height <= 0) {
 		return;
 	}
@@ -541,13 +622,13 @@ void __cdecl HudViewportTap(mem::TapContext* context) {
 	if (!sameCase) {
 		s_eyes = 0;
 	}
-	if ((s_eyes & (1 << g.eye)) == 0) {
-		s_eyes |= 1 << g.eye;
+	if ((s_eyes & (1 << g.shown)) == 0) {
+		s_eyes |= 1 << g.shown;
 		s_frame = g.frameWidth * 65536u + g.frameHeight;
 		s_found[0] = x, s_found[1] = y, s_found[2] = width, s_found[3] = height;
 		BLVR_LOG("VR: the interface's viewport, found as %dx%d at (%d, %d), becomes %dx%d at (%d, %d) of the %s eye's "
 		         "%ux%u frame (%s shape) - a plane %.2f m away, its stage %.0f degrees wide",
-		         width, height, x, y, rect.width, rect.height, rect.x, rect.y, g.eye == 0 ? "left" : "right", g.frameWidth,
+		         width, height, x, y, rect.width, rect.height, rect.x, rect.y, g.shown == 0 ? "left" : "right", g.frameWidth,
 		         g.frameHeight, shape == HudShape::Frame ? "the frame's" : "the stage's", plane.distance, plane.widthDegrees);
 	}
 	x = rect.x;
@@ -568,14 +649,27 @@ void FlatFrame(void* swapChain) {
 	}
 	UInt32 width = 0, height = 0;
 	render::EyeTextureSize(width, height);
+	// The picture's interface was drawn on the plane as the head's middle
+	// sees it (PlaceFlatInterface): each eye's rectangle is moved by what
+	// separates the eye's view of the plane from that.
+	const bool onPlane = g.flatOnPlane;
+	g.flatOnPlane = false;
 	for (int eye = 0; eye < 2; ++eye) {
-		g.bounds[eye] = g_settings.eyeProjection ? BoundsOfEye(RenderedFrustum(width, height), Headset().projection[eye])
-		                                         : EyeBounds{};
+		if (!g_settings.eyeProjection) {
+			g.bounds[eye] = EyeBounds{};
+			continue;
+		}
+		const CentredFrustum rendered = RenderedFrustum(width, height);
+		g.bounds[eye] = BoundsOfEye(rendered, Headset().projection[eye]);
+		if (onPlane) {
+			g.bounds[eye] = ShiftBounds(g.bounds[eye], PlaneShift(g.flatShape, InterfacePlane(), rendered, width, height,
+			                                                    Headset().eyeToHead[eye]));
+		}
 	}
 	g.hasPicture[0] = g.hasPicture[1] = true;
-	g.renderedThisTick[0] = g.renderedThisTick[1] = true;
+	g.freshPose[0] = g.freshPose[1] = true;
 	SubmitEyes();
-	g.renderedThisTick[0] = g.renderedThisTick[1] = false;
+	g.freshPose[0] = g.freshPose[1] = false;
 	openvr::HmdMatrix34 head;
 	if (WaitPoses(head)) {
 		g.headMatrix = head;
@@ -596,16 +690,21 @@ render::PresentDecision OnPresent(void* swapChain) {
 	decision.overrideInterval = true;
 	decision.interval = 0;
 	if (g.draining && GetCurrentThreadId() == g.thread) {
-		// The frame of what was queued before this eye: nothing to show.
+		// The frame of what was queued before this render: nothing to show.
 		decision.skip = true;
-	} else if (g.eye >= 0 && GetCurrentThreadId() == g.thread) {
-		if (render::CaptureEye(g.eye, swapChain)) {
-			g.renderedThisTick[g.eye] = true;
-			g.hasPicture[g.eye] = true;
-			g.renderedWith[g.eye] = g.headMatrix;
-			g.bounds[g.eye] = g.viewBounds;
+	} else if (g.inRender && GetCurrentThreadId() == g.thread) {
+		// The picture is the view of the render before this one: that eye's,
+		// with the head pose that view was submitted with - or nobody's.
+		const int eye = g.shown;
+		if (eye != kNoEye && render::CaptureEye(eye, swapChain)) {
+			g.hasPicture[eye] = true;
+			g.renderedWith[eye] = g.submittedWith[eye];
+			g.freshPose[eye] = g.submittedTick[eye] == g.tick;
+			g.bounds[eye] = g_settings.eyeProjection
+			                    ? BoundsOfEye(RenderedFrustum(g.frameWidth, g.frameHeight), Headset().projection[eye])
+			                    : EyeBounds{};
 		}
-		decision.skip = !GoesToMonitor(g.eye);
+		decision.skip = eye == kNoEye || !GoesToMonitor(eye);
 	} else {
 		FlatFrame(swapChain);
 	}
