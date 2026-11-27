@@ -6,8 +6,8 @@ beside the player's game and without a headset. Linux only so far.
 ```
 tools/blvr-run.py --name first-light --seconds 90 --ini Debug.SceneProbe=1
 tools/blvr-run.py --name stereo --vr --seconds 100 --ini Debug.EyeDumpCount=1 --ini Debug.EyeDumpAtSecond=88
-tools/blvr-run.py --name angles --vr --poses tools/poses/angles.txt --seconds 115 \
-    --ini Debug.EyeDumpCount=5 --ini Debug.EyeDumpAtSecond=87
+tools/blvr-run.py --name angles --vr --poses tools/poses/angles.txt --seconds 132 \
+    --ini Debug.EyeDumpCount=5 --ini Debug.EyeDumpAtSecond=84 --ini Debug.EyeDumpEverySeconds=10
 ```
 
 ## What a run does

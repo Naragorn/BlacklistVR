@@ -382,27 +382,31 @@ bool EnsureRuntime() {
 // The game sets its frame's size here. While VR runs the frame is the eye's:
 // the headset's recommended size times the player's scale, in a window - an
 // exclusive fullscreen mode of that size does not exist, and the monitor's
-// picture is a by-product. Asked for again with the size already in place
-// (the game does that when the window's own size changes - the window cannot
-// be larger than the desktop, the frame can), nothing is done.
+// picture is a by-product.
+//
+// The game makes its window as large as the frame, and a window cannot be
+// larger than the desktop: the window comes out smaller, tells the game its
+// size, and the game sets the resolution to that - from inside this very
+// call. That inner call is answered without doing anything: the frame keeps
+// the eye's size, whatever the window's is.
 int __fastcall SetResHook(void* device, void*, void* viewport, int width, int height, int mode, int refresh,
                           int adapter) {
 	if (!EnsureRuntime() || !g_settings.eyeSizedFrame) {
 		return g_setRes(device, viewport, width, height, mode, refresh, adapter);
 	}
-	const HeadsetInfo& headset = Headset();
-	const FrameSize wanted = EyeFrameSize(headset.eyeWidth, headset.eyeHeight, g_settings.renderScale);
-	static bool s_set = false;
-	if (s_set && Field<SInt32>(device, game::kDeviceMode) == game::kModeWindowed &&
-	    Field<SInt32>(device, game::kDeviceWidth) == static_cast<SInt32>(wanted.width) &&
-	    Field<SInt32>(device, game::kDeviceHeight) == static_cast<SInt32>(wanted.height)) {
+	static bool s_inside = false;
+	if (s_inside) {
+		BLVR_LOG("VR: the game asks for %dx%d while the eye's frame is being set - left as it is", width, height);
 		return 1;
 	}
+	const HeadsetInfo& headset = Headset();
+	const FrameSize wanted = EyeFrameSize(headset.eyeWidth, headset.eyeHeight, g_settings.renderScale);
 	BLVR_LOG("VR: the game asks for %dx%d in mode %d - the frame is the eye's, %ux%u in a window (scale %.2f)", width,
 	         height, mode, wanted.width, wanted.height, g_settings.renderScale);
+	s_inside = true;
 	const int result = g_setRes(device, viewport, static_cast<int>(wanted.width), static_cast<int>(wanted.height),
 	                            game::kModeWindowed, refresh, adapter);
-	s_set = result != 0;
+	s_inside = false;
 	return result;
 }
 
