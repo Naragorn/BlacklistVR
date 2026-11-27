@@ -165,6 +165,21 @@ enum class Site : UInt32 {
 	// (+5D8h, 0x00E822D5); eight other callers (0x01416890 ... 0x014BB540).
 	// The camera's own update and the renderer do not go through it.
 	CameraRotation,            // 0x00D1BE90 / 0x00FB1B10
+	// void MoveDirection(controller): thiscall, a virtual of the player's
+	// controller (its one reference is a vtable's, 0x02AC59A0). Which way the
+	// player walks: the direction of the keys or the stick, turned by the
+	// camera's heading - it asks the controller's accessor for the camera's
+	// rotation three times (0x00E71318, 0x00E715B5, 0x00E71797) and adds the
+	// input's angle to the yaw (the result goes to controller +578h), and
+	// does the same once more with the controller's view yaw (+5DCh, read at
+	// 0x00E71861; the result goes to +5CCh). Read in the decompile. MEASURED
+	// (runs win-gaze-walk, win-watch-walk, win-gaze-walk-camera of 22:01): one
+	// press of a key moved the player 31 units along the camera's heading with
+	// the head straight; with the head turned 30 degrees and the gaze told to
+	// this function, 31 degrees off it; with the gaze kept from the function's
+	// questions alone, still 31 degrees off; with the view yaw the camera's
+	// own for the call as well, along the camera's heading again.
+	MoveDirection,             // 0x00E71240 / 0x01106820
 
 	Count
 };
@@ -228,6 +243,9 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	 "52 8B 95 ? ? ? ? 50 51 52 56 E8 ? ? ? ? 8B 8D ? ? ? ? 83 C4 1C E8"},
 	{"CameraRotation", "1C 06 00 00 8B 45 08 33 D2 3B CA 74 19 F3 0F 7E 81 30 15 00 00 8B 89 38 15 00 00 66 0F D6 00", -5, 1, 0,
 	 nullptr, 0},
+	{"MoveDirection",
+	 "56 8B F1 F7 86 60 05 00 00 00 00 00 10 57 0F 85 ? ? 00 00 A1 ? ? ? ? 8B 8E 80 05 00 00 F3 0F 7E 86 78 05 00 00 66 0F D6 86 88 05 00 00",
+	 -6, 1, 0, nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole
@@ -258,6 +276,8 @@ inline constexpr UInt8 kApplyOptionsEntryDx9[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC,
 inline constexpr UInt8 kLetterboxEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08};
 //   CameraRotation: push ebp; mov ebp, esp; mov ecx, [ecx+61Ch]
 inline constexpr UInt8 kCameraRotationEntry[9] = {0x55, 0x8B, 0xEC, 0x8B, 0x89, 0x1C, 0x06, 0x00, 0x00};
+//   MoveDirection:  push ebp; mov ebp, esp; sub esp, 44h
+inline constexpr UInt8 kMoveDirectionEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x44};
 //   InputUpdateKeys: cmp dword ptr [esi+84Ch], 0
 inline constexpr UInt8 kInputUpdateKeysSite[7] = {0x83, 0xBE, 0x4C, 0x08, 0x00, 0x00, 0x00};
 //   ThreadingRead:  cmp dword ptr [ebp-4], 0; setne cl

@@ -120,6 +120,9 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   `win-vr-borderless` stays at "press a key"). `--key SECONDS=KEY` posts a key to the
   game's window as messages; Enter every three seconds from second 6 to 39 brings the
   game from the start screen into the last save (`win-vr-mission`: the Paladin).
+  `--key SECONDS=KEY:HELD` holds a key down for HELD seconds. The game takes such keys
+  as its own (`win-keys`: Enter and F9 arrive at its input as a press and a release),
+  the plugin's recenter key among them (`win-recenter`).
 - **Pictures:** a window's picture taken with `PrintWindow` shows Direct3D content as
   black on that desktop; dialogs come out. The eyes' pictures come from the plugin's
   dumps as on Linux.

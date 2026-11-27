@@ -203,7 +203,12 @@ class SmallHelpersTest(unittest.TestCase):
 
 class KeyScriptTest(unittest.TestCase):
     def test_pairs_sorted_by_time(self):
-        self.assertEqual(logic.key_script(["30=Enter", "5.5=F9", "30=A"]), [(5.5, 0x78), (30.0, 0x0D), (30.0, 0x41)])
+        self.assertEqual(logic.key_script(["30=Enter", "5.5=F9", "30=A"]),
+                         [(5.5, 0x78, "tap"), (30.0, 0x0D, "tap"), (30.0, 0x41, "tap")])
+
+    def test_a_held_key_goes_down_and_comes_up(self):
+        self.assertEqual(logic.key_script(["10=W:2.5", "11=F9"]),
+                         [(10.0, 0x57, "down"), (11.0, 0x78, "tap"), (12.5, 0x57, "up")])
 
     def test_names(self):
         self.assertEqual(logic.virtual_key("enter"), 0x0D)
@@ -217,16 +222,17 @@ class KeyScriptTest(unittest.TestCase):
         self.assertEqual(logic.virtual_key("0x91"), 0x91)
 
     def test_refusals(self):
-        for bad in ("Enter", "=Enter", "x=Enter", "-1=Enter", "3=", "3=NoSuchKey", "3=F13", "3=0x100"):
+        for bad in ("Enter", "=Enter", "x=Enter", "-1=Enter", "3=", "3=NoSuchKey", "3=F13", "3=0x100", "3=W:", "3=W:x", "3=W:0",
+                    "3=W:-1"):
             with self.assertRaises(ValueError, msg=bad):
                 logic.key_script([bad])
 
     def test_due_keys(self):
-        script = [(1.0, 0x0D), (2.0, 0x41), (2.0, 0x42), (5.0, 0x1B)]
+        script = [(1.0, 0x0D, "tap"), (2.0, 0x41, "down"), (2.0, 0x42, "tap"), (5.0, 0x41, "up")]
         self.assertEqual(logic.due_keys(script, -1.0, 0.5), [])
-        self.assertEqual(logic.due_keys(script, 0.5, 2.0), [0x0D, 0x41, 0x42])
+        self.assertEqual(logic.due_keys(script, 0.5, 2.0), [(0x0D, "tap"), (0x41, "down"), (0x42, "tap")])
         self.assertEqual(logic.due_keys(script, 2.0, 4.9), [])
-        self.assertEqual(logic.due_keys(script, 4.9, 60.0), [0x1B])
+        self.assertEqual(logic.due_keys(script, 4.9, 60.0), [(0x41, "up")])
 
     def test_key_message_parameter(self):
         # Repeat count 1, the scan code in bits 16-23; a release sets bits 30 and 31.

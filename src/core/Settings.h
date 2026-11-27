@@ -91,6 +91,10 @@ struct Settings {
 	// With head-gaze aiming: once a second a log line with what the game's
 	// camera held, where the head looks and what was written.
 	bool aimLog = false;
+	// 1: with head-gaze aiming the game is told the gaze also where it asks
+	// which way the player walks - the keys then move the player where the
+	// head looks. For measuring; the player walks by the camera.
+	bool gazeWalks = false;
 	// How many of the game's key events (its viewport's CauseInputEvent, the
 	// axes left out) are written to the log: which keys reach the game, and
 	// as what. 0: none.

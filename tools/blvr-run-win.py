@@ -405,9 +405,9 @@ class Run:
                     with open(self.run_dir / "window.txt", "a", encoding="utf-8") as handle:
                         handle.write(line + "\n")
                 since = now - window_seen_at
-                for key in logic.due_keys(self.keys, last_keys, since):
-                    self.desktop.press(window["window"], key, logic.key_message_parameter)
-                    say(f"key {key:#04x} posted at {since:.1f} s")
+                for key, what in logic.due_keys(self.keys, last_keys, since):
+                    self.desktop.press(window["window"], key, logic.key_message_parameter, what)
+                    say(f"key {key:#04x} {what} posted at {since:.1f} s")
                 last_keys = since
             time.sleep(0.25)
 
@@ -538,8 +538,9 @@ def parse() -> argparse.Namespace:
                    help="a value for videoSettings.ini during the run (put back afterwards)")
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE")
     p.add_argument("--expect", action="append", default=[], metavar="TEXT", help="a text the log must contain")
-    p.add_argument("--key", action="append", default=[], metavar="SECONDS=KEY",
-                   help="a key posted to the game's window, the clock starting when the window is there")
+    p.add_argument("--key", action="append", default=[], metavar="SECONDS=KEY[:HELD]",
+                   help="a key posted to the game's window, the clock starting when the window is there; "
+                        "with :HELD it stays down for that many seconds")
     # With the plugin's VR on, against the stand-in runtime (tools/mock-openvr):
     # no SteamVR, no headset. Without --vr the plugin's VR is off.
     p.add_argument("--vr", action="store_true")

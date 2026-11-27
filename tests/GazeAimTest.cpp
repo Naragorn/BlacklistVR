@@ -52,6 +52,19 @@ void TestWhen() {
 	Check(!GazeAims(off), "a film or a scripted shot: the camera is the game's");
 }
 
+void TestWhoIsTold() {
+	std::printf("Who is told the gaze\n");
+	const void* camera = &g_failures;
+	const void* other = &camera;
+	Check(GazeAnswers(true, 0, camera, camera, 7, 7), "the gaze aims, the player's camera, the game's thread: the gaze");
+	Check(!GazeAnswers(false, 0, camera, camera, 7, 7), "the gaze does not aim: the camera's own direction");
+	Check(!GazeAnswers(true, 1, camera, camera, 7, 7), "asked for the way to walk: the camera's own direction");
+	Check(!GazeAnswers(true, 2, camera, camera, 7, 7), "and so inside a second such question");
+	Check(!GazeAnswers(true, 0, other, camera, 7, 7), "another camera: its own direction");
+	Check(!GazeAnswers(true, 0, camera, camera, 8, 7), "another thread: the camera's own direction");
+	Check(!GazeAnswers(true, 0, nullptr, nullptr, 7, 7), "no camera at all: nothing to tell");
+}
+
 void TestDirection() {
 	std::printf("Where the gaze looks\n");
 	const game::Rotator camera = {1200, -207, 35};  // the game's own pitch, heading and roll
@@ -97,6 +110,7 @@ void TestLookInput() {
 
 int main() {
 	TestWhen();
+	TestWhoIsTold();
 	TestDirection();
 	TestLookInput();
 	if (g_failures != 0) {

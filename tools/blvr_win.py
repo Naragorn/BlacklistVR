@@ -268,13 +268,16 @@ class Desktop:
         hidden this way is never clicked."""
         self.call(lambda: user32.ShowWindow(window, 0))
 
-    def press(self, window: int, key: int, parameter: Callable[[int, bool], int]) -> None:
-        """One press of a key, posted to a window as the keyboard's messages."""
+    def press(self, window: int, key: int, parameter: Callable[[int, bool], int], what: str = "tap") -> None:
+        """A key posted to a window as the keyboard's messages: "tap" is down and
+        up at once, "down" and "up" are the two halves of a held key."""
         scan = user32.MapVirtualKeyW(key, MAPVK_VK_TO_VSC)
 
         def post() -> None:
-            user32.PostMessageW(window, WM_KEYDOWN, key, parameter(scan, False))
-            user32.PostMessageW(window, WM_KEYUP, key, parameter(scan, True))
+            if what in ("tap", "down"):
+                user32.PostMessageW(window, WM_KEYDOWN, key, parameter(scan, False))
+            if what in ("tap", "up"):
+                user32.PostMessageW(window, WM_KEYUP, key, parameter(scan, True))
 
         self.call(post)
 

@@ -6,7 +6,6 @@
 #include <windows.h>
 
 #include "core/Hook.h"
-#include "core/KeyNames.h"
 #include "core/Log.h"
 #include "core/SpanStats.h"
 #include "game/EngineLayout.h"
@@ -18,7 +17,7 @@
 #include "vr/EyeFrame.h"
 #include "vr/EyeProjection.h"
 #include "vr/FrameHooks.h"
-#include "vr/GazeAim.h"
+#include "vr/GazeHooks.h"
 #include "vr/HudPlacement.h"
 #include "vr/Runtime.h"
 #include "vr/StereoPlan.h"
@@ -39,7 +38,6 @@ using SubmitViewFn = void(__cdecl*)(ViewInfo*, void*, void*);
 using SceneNodeFn = void*(__thiscall*)(void*, void*, void*, const Vector*, const Rotator*, float, float, float, float);
 using RenderFrameFn = char(__cdecl*)(void*, void*);
 using VoidFn = void(__cdecl*)();
-using GetActorCameraFn = void*(__thiscall*)(void*);
 
 GetEngineFn g_getEngine = nullptr;
 RenderViewportFn g_renderViewport = nullptr;
@@ -49,25 +47,6 @@ RenderFrameFn g_renderFrame = nullptr;
 VoidFn g_flipQueues = nullptr;
 VoidFn g_advanceFrame = nullptr;
 VoidFn g_markFlipped = nullptr;
-GetActorCameraFn g_getActorCamera = nullptr;
-// thiscall, the viewport in ecx; the replacement is fastcall with edx unused.
-using CauseInputEventFn = int(__thiscall*)(void*, void*, int, int, float, int, int);
-CauseInputEventFn g_causeInputEvent = nullptr;
-// thiscall, the camera's actor in ecx, ret 4; the replacement is fastcall
-// with edx unused.
-using CameraRotationFn = Rotator*(__thiscall*)(void*, Rotator*);
-CameraRotationFn g_cameraRotation = nullptr;
-
-// Whether `size` bytes at an address can be read: committed, not guarded.
-bool Readable(const void* address, UInt32 size) {
-	MEMORY_BASIC_INFORMATION info;
-	if (address == nullptr || VirtualQuery(address, &info, sizeof(info)) == 0 || info.State != MEM_COMMIT ||
-	    (info.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0) {
-		return false;
-	}
-	const UInt32 end = reinterpret_cast<UInt32>(info.BaseAddress) + static_cast<UInt32>(info.RegionSize);
-	return end - reinterpret_cast<UInt32>(address) >= size;
-}
 bool g_runtimeTried = false;
 
 Settings g_settings;
@@ -76,9 +55,6 @@ game::SiteTable g_sites;
 bool g_hudHookedBefore = false;
 StereoMode g_mode = StereoMode::Stereo;
 DWORD g_startTick = 0;
-UInt32 g_recenterKey = 0;
-UInt32 g_keysLogged = 0;
-KeyLatch g_recenter;
 
 // Presents can come from another thread than the game's (a loading screen):
 // one frame's work at a time.
@@ -103,11 +79,6 @@ struct TickState {
 	float referenceYaw = 0.0f;
 	Vec3 referencePosition;
 
-	// Head-gaze aiming (vr/GazeAim.h), decided at each tick's start.
-	bool gazeAims = false;        // the game is told its camera looks where the head looks
-	Pose gazeHead;                // the head it is told, against the recenter reference
-	void* gazeActor = nullptr;    // the player's camera actor
-	DWORD gazeThread = 0;         // the game's thread
 	bool draining = false;        // inside the render of what was queued before this eye
 	bool eyeFovActive = false;    // inside SubmitView for an eye
 	float eyeFov = 90.0f;
@@ -227,6 +198,13 @@ void* MainViewport() {
 	return viewports != nullptr ? viewports[0] : nullptr;
 }
 
+// The recenter reference, for head-gaze aiming (vr/GazeHooks.h).
+bool Reference(float& yaw, Vec3& position) {
+	yaw = g.referenceYaw;
+	position = g.referencePosition;
+	return g.referenceSet;
+}
+
 void BeginTick() {
 	openvr::HmdMatrix34 head;
 	g.headValid = WaitPoses(head);
@@ -242,9 +220,9 @@ void BeginTick() {
 		                       "camera looks until the headset is tracked",
 		         g.tick);
 	}
-	// The recenter key, as the game itself got it (CauseInputEventHook).
-	if (g_recenter.Take()) {
-		BLVR_LOG("VR: recenter (key %02Xh, tick %u)%s", g_recenterKey, g.tick,
+	// The recenter key, as the game itself got it (vr/GazeHooks.h).
+	if (TakeRecenter()) {
+		BLVR_LOG("VR: recenter (tick %u)%s", g.tick,
 		         g.headValid ? "" : " - taken with the next head pose the runtime gives");
 		g.referenceSet = false;
 	}
@@ -720,116 +698,6 @@ render::PresentDecision OnPresent(void* swapChain) {
 	return decision;
 }
 
-// The camera object of a player controller: the controller's camera actor
-// (GetActorCamera) holds it, and it names that actor as its owner
-// (game/EngineLayout.h). Anything else - no actor, memory that cannot be
-// read, an object that does not point back - is no camera.
-void* CameraObjectOf(void* controller) {
-	void* actor = g_getActorCamera != nullptr ? g_getActorCamera(controller) : nullptr;
-	if (actor == nullptr || !Readable(actor, game::kCameraActorObject + 4)) {
-		return nullptr;
-	}
-	void* camera = Field<void*>(actor, game::kCameraActorObject);
-	if (camera == nullptr || !Readable(camera, game::kCameraObjectSize) || Field<void*>(camera, game::kCameraOwner) != actor) {
-		return nullptr;
-	}
-	return camera;
-}
-
-// The player's keys and look input on their way into the game
-// (UWindowsViewport's CauseInputEvent, the viewport's virtual +78h). The
-// plugin's own key is noted. While the gaze aims (GazeAtTickStart) the
-// mouse's vertical axis is dropped - looking up and down is the head's alone
-// (vr/GazeAim.h, SortLookEvent); everything else passes as it is.
-int __fastcall CauseInputEventHook(void* viewport, void*, void* input, int key, int action, float delta, int controller,
-                                   int unknown) {
-	g_recenter.OnEvent(g_recenterKey, key, action, game::kInputActionPress);
-	if (action != game::kInputActionAxis && g_keysLogged < g_settings.keyLog) {
-		++g_keysLogged;
-		DWORD process = 0;
-		GetWindowThreadProcessId(GetForegroundWindow(), &process);
-		BLVR_LOG("Key: the game takes key %02Xh, action %d, delta %.2f, controller %d (the keyboard's own state of it: %s; "
-		         "the window in front is %s)",
-		         key, action, delta, controller, (GetAsyncKeyState(key & 0xFF) & 0x8000) != 0 ? "down" : "up",
-		         process == GetCurrentProcessId() ? "the game's" : "another program's");
-	}
-	if (viewport == g.viewport &&
-	    SortLookEvent(g.gazeAims, action == game::kInputActionAxis, key == game::kKeyMouseY) == LookEvent::Dropped) {
-		return 0;
-	}
-	return g_causeInputEvent(viewport, input, key, action, delta, controller, unknown);
-}
-
-// Where the player's camera looks, as the game's logic asks it (game/Sites.h,
-// CameraRotation). While the gaze aims the answer is where the head looks:
-// the camera's heading plus the head's direction (vr/GazeAim.h). The
-// camera's own state is not touched.
-Rotator* __fastcall CameraRotationHook(void* actor, void*, Rotator* out) {
-	Rotator* answer = g_cameraRotation(actor, out);
-	if (g.gazeAims && out != nullptr && actor == g.gazeActor && GetCurrentThreadId() == g.gazeThread) {
-		*out = GazeRotation(*out, g.gazeHead);
-	}
-	return answer;
-}
-
-void LogGaze(void* controller, void* camera) {
-	// Twice a second: where the game's camera looks (its own state), what
-	// the head adds, and what the game's logic took from it a tick ago (the
-	// controller's view rotation).
-	static DWORD s_last = 0;
-	const DWORD now = GetTickCount();
-	if (now - s_last < 500) {
-		return;
-	}
-	s_last = now;
-	const Rotator own = Field<Rotator>(camera, game::kCameraRotation);
-	const Rotator told = GazeRotation(own, g.gazeHead);
-	const Vector place = Field<Vector>(camera, game::kCameraLocation);
-	BLVR_LOG("Gaze: the camera at yaw %d pitch %d, place (%.0f %.0f %.0f); the game is told yaw %d pitch %d; the "
-	         "controller's view is yaw %d pitch %d",
-	         own.yaw, own.pitch, place.x, place.y, place.z, told.yaw, told.pitch,
-	         Field<SInt32>(controller, game::kControllerViewYaw), Field<SInt32>(controller, game::kControllerViewPitch));
-}
-
-// Head-gaze aiming, at the start of a tick, before the game's logic
-// (game/TickTap.h): whether the gaze aims this tick, and with which head -
-// the pose predicted for now; the picture is rendered later in the tick with
-// the pose the compositor hands out then.
-void GazeAtTickStart(void* viewport) {
-	if (viewport == nullptr || viewport != MainViewport()) {
-		return;  // another viewport's input update: not the player's tick
-	}
-	g.gazeAims = false;
-	g.gazeThread = GetCurrentThreadId();
-	// The viewport's input is listened to from the first tick of a session,
-	// aiming or not: the plugin's own keys come that way too.
-	if (!RuntimeActive() ||
-	    (g_causeInputEvent == nullptr &&
-	     !mem::ReplaceVtableSlot("CauseInputEvent", *reinterpret_cast<UInt32*>(viewport), game::kViewportCauseInputEventSlot,
-	                             reinterpret_cast<void*>(&CauseInputEventHook),
-	                             reinterpret_cast<void**>(&g_causeInputEvent)))) {
-		return;
-	}
-	void* controller = Field<void*>(viewport, game::kViewportActor);
-	void* camera = controller != nullptr ? CameraObjectOf(controller) : nullptr;
-	openvr::HmdMatrix34 head;
-	GazeState state;
-	state.wanted = g_settings.headAim && g_cameraRotation != nullptr;
-	state.reference = g.referenceSet;
-	state.playersCamera = camera != nullptr;
-	state.cinematic = camera != nullptr && game::InCinematic(Field<UInt32>(controller, game::kControllerCameraFlags));
-	state.headPose = state.wanted && state.reference && HeadPoseNow(0.0f, head);
-	if (!GazeAims(state)) {
-		return;  // the aim and the mouse are the game's
-	}
-	g.gazeHead = RelativeTo(FromMatrix(head), g.referenceYaw, g.referencePosition);
-	g.gazeActor = g_getActorCamera(controller);
-	g.gazeAims = true;
-	if (g_settings.aimLog) {
-		LogGaze(controller, camera);
-	}
-}
-
 // The tap that gives the interface its place (HudViewportTap). Planted only
 // once a runtime runs: its bytes are part of the pattern the Fusion Mod and
 // the Fusion Fix find the site before it by, so a tap planted before they
@@ -894,7 +762,6 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		BLVR_LOG("VR: off ([VR] Enabled=0)");
 		return;
 	}
-	g_recenterKey = KeyByName(settings.recenterKey);
 	LARGE_INTEGER frequency;
 	QueryPerformanceFrequency(&frequency);
 	g_times.frequency = static_cast<UInt64>(frequency.QuadPart);
@@ -934,17 +801,7 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		BLVR_LOG("VR: the threading tap is missing - the runtime is not started, the game runs flat");
 		return;
 	}
-	// The tick's start serves the plugin's own key (the viewport's input is
-	// listened to from there) and head-gaze aiming.
-	g_getActorCamera = reinterpret_cast<GetActorCameraFn>(sites.Get(game::Site::GetActorCamera));
-	if (!game::OnTickStart(sites, &GazeAtTickStart)) {
-		BLVR_LOG("VR: the tick's start is not tapped - no recenter key, no head-gaze aiming");
-	} else if (settings.headAim &&
-	           mem::InstallEntryDetour("CameraRotation", sites.Get(game::Site::CameraRotation), game::kCameraRotationEntry,
-	                                   sizeof(game::kCameraRotationEntry), reinterpret_cast<void*>(&CameraRotationHook),
-	                                   reinterpret_cast<void**>(&g_cameraRotation))) {
-		BLVR_LOG("VR: head-gaze aiming on");
-	}
+	InstallGazeHooks(sites, settings, {&MainViewport, &Reference});
 	InstallFrameHooks(image, sites, settings, &EnsureRuntime);
 }
 

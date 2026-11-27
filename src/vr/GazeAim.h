@@ -11,9 +11,9 @@ namespace blvr::vr {
 // Head-gaze aiming: the aim - the crosshair, the shot, what the game takes
 // for "where the player looks" - is where the head looks. The camera itself
 // is not the head's: mouse and stick turn it round the player as in the flat
-// game, the player's figure stays where they put it, and the head looks
-// about freely from the camera's place. Looking up and down is the head's
-// alone: the player's vertical look input is dropped.
+// game, the player's figure stays where they put it and walks by the camera,
+// and the head looks about freely from the camera's place. Looking up and
+// down is the head's alone: the player's vertical look input is dropped.
 //
 // How. The game's logic asks one function where the camera looks
 // (game/Sites.h, CameraRotation); the camera's own update and the renderer
@@ -35,6 +35,18 @@ struct GazeState {
 
 inline bool GazeAims(const GazeState& state) {
 	return state.wanted && state.reference && state.headPose && state.playersCamera && !state.cinematic;
+}
+
+// Whether one question about a camera's direction is answered with the gaze.
+// Not the question the game asks to know which way the player walks
+// (game/Sites.h, MoveDirection - walkQuestions counts how deep inside it the
+// caller is): the keys and the stick move the player by the camera, as in
+// the flat game, wherever the head looks. Not another camera's, not another
+// thread's.
+inline bool GazeAnswers(bool gazeAims, UInt32 walkQuestions, const void* askedCamera, const void* playersCamera,
+                        UInt32 askingThread, UInt32 gameThread) {
+	return gazeAims && walkQuestions == 0 && askedCamera != nullptr && askedCamera == playersCamera &&
+	       askingThread == gameThread;
 }
 
 // Where the gaze looks, as the engine's rotation: the camera's heading plus

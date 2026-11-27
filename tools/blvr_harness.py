@@ -327,26 +327,34 @@ def virtual_key(name: str) -> int:
     raise ValueError(f"not a key: {name!r}")
 
 
-def key_script(pairs: Sequence[str]) -> List[Tuple[float, int]]:
-    """'SECONDS=KEY' pairs as (seconds, virtual-key code), by time; pairs of the
-    same second keep their order. The clock starts when the game's window is
-    there."""
-    script: List[Tuple[float, int]] = []
+def key_script(pairs: Sequence[str]) -> List[Tuple[float, int, str]]:
+    """'SECONDS=KEY' and 'SECONDS=KEY:HELD' pairs as (seconds, virtual-key code,
+    what) by time, what being "tap" (down and up at once), or "down" and, HELD
+    seconds later, "up"; entries of the same second keep their order. The clock
+    starts when the game's window is there."""
+    script: List[Tuple[float, int, str]] = []
     for pair in pairs:
         when, separator, name = pair.partition("=")
+        name, holds, held = name.partition(":")
         try:
             seconds = float(when)
+            hold = float(held) if holds else 0.0
         except ValueError:
-            seconds = -1.0
-        if not separator or seconds < 0.0:
-            raise ValueError(f"not SECONDS=KEY: {pair!r}")
-        script.append((seconds, virtual_key(name)))
+            seconds, hold = -1.0, 0.0
+        if not separator or seconds < 0.0 or (holds and hold <= 0.0):
+            raise ValueError(f"not SECONDS=KEY or SECONDS=KEY:HELD: {pair!r}")
+        key = virtual_key(name)
+        if holds:
+            script.extend([(seconds, key, "down"), (seconds + hold, key, "up")])
+        else:
+            script.append((seconds, key, "tap"))
     return sorted(script, key=lambda entry: entry[0])
 
 
-def due_keys(script: Sequence[Tuple[float, int]], last: float, now: float) -> List[int]:
-    """The keys of a script whose time lies after `last` and at or before `now`."""
-    return [key for seconds, key in script if last < seconds <= now]
+def due_keys(script: Sequence[Tuple[float, int, str]], last: float, now: float) -> List[Tuple[int, str]]:
+    """The (key, what) entries of a script whose time lies after `last` and at or
+    before `now`."""
+    return [(key, what) for seconds, key, what in script if last < seconds <= now]
 
 
 def key_message_parameter(scan_code: int, released: bool) -> int:
