@@ -32,6 +32,7 @@ add_library(BlacklistVR SHARED
 	src/render/DeviceHook.cpp
 	src/render/EyeTargets.cpp
 	src/vr/Director.cpp
+	src/vr/FrameHooks.cpp
 	src/vr/Runtime.cpp
 )
 

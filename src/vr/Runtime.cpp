@@ -164,7 +164,7 @@ bool HeadPoseNow(float secondsFromNow, openvr::HmdMatrix34& head) {
 	return true;
 }
 
-int SubmitEye(int eye, void* texture, const openvr::HmdMatrix34* renderedWith) {
+int SubmitEye(int eye, void* texture, const EyeBounds& bounds, const openvr::HmdMatrix34* renderedWith) {
 	openvr::VRTextureWithPose submitted{};
 	submitted.texture.handle = texture;
 	submitted.texture.type = openvr::kTextureTypeDirectX;
@@ -175,7 +175,12 @@ int SubmitEye(int eye, void* texture, const openvr::HmdMatrix34* renderedWith) {
 		submitted.deviceToAbsoluteTracking = *renderedWith;
 		flags = openvr::kSubmitTextureWithPose;
 	}
-	return g_compositor->Submit(eye, &submitted.texture, nullptr, flags);
+	// The bounds' v runs from the texture's top row, as Direct3D's does: read
+	// for overlays ("UV Min is the upper left corner", Valve's wiki on
+	// IVROverlay::SetOverlayTextureBounds), taken to hold for Submit -
+	// UNVERIFIED in a headset.
+	const openvr::VRTextureBounds part{bounds.uMin, bounds.vMin, bounds.uMax, bounds.vMax};
+	return g_compositor->Submit(eye, &submitted.texture, &part, flags);
 }
 
 bool QuitRequested() {

@@ -28,6 +28,7 @@
 
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -53,6 +54,7 @@ struct State {
 	UInt64 lastReport = 0;
 	UInt32 lastWidth[2] = {0, 0};
 	UInt32 lastHeight[2] = {0, 0};
+	openvr::VRTextureBounds lastBounds[2] = {};
 };
 State g;
 
@@ -242,7 +244,7 @@ int __stdcall WaitGetPoses(openvr::TrackedDevicePose* renderPoses, UInt32 render
 	return openvr::kCompositorErrorNone;
 }
 
-int __stdcall Submit(int eye, const openvr::Texture* texture, const openvr::VRTextureBounds*, int flags) {
+int __stdcall Submit(int eye, const openvr::Texture* texture, const openvr::VRTextureBounds* bounds, int flags) {
 	if (!KnownEye(eye) || texture == nullptr || texture->handle == nullptr) {
 		Log("Submit refused: eye %d, texture %p", eye, texture != nullptr ? texture->handle : nullptr);
 		return kCompositorErrorRequestFailed;
@@ -259,6 +261,13 @@ int __stdcall Submit(int eye, const openvr::Texture* texture, const openvr::VRTe
 		Log("%s eye: a %ux%u texture, format %u, colour space %d, flags %X", eye == 0 ? "left" : "right",
 		    description.Width, description.Height, static_cast<UInt32>(description.Format), texture->colorSpace,
 		    flags);
+	}
+	const openvr::VRTextureBounds part = bounds != nullptr ? *bounds : openvr::VRTextureBounds{0.0f, 0.0f, 1.0f, 1.0f};
+	if (std::memcmp(&part, &g.lastBounds[eye], sizeof(part)) != 0) {
+		g.lastBounds[eye] = part;
+		Log("%s eye: bounds u %.4f..%.4f, v %.4f..%.4f%s - %.0fx%.0f of the texture's pixels", eye == 0 ? "left" : "right",
+		    part.uMin, part.uMax, part.vMin, part.vMax, bounds != nullptr ? "" : " (none given)",
+		    (part.uMax - part.uMin) * description.Width, (part.vMax - part.vMin) * description.Height);
 	}
 	++g.submits[eye];
 	if ((flags & openvr::kSubmitTextureWithPose) != 0) {

@@ -35,11 +35,12 @@ bool WaitPoses(openvr::HmdMatrix34& head);
 // the pose is not valid.
 bool HeadPoseNow(float secondsFromNow, openvr::HmdMatrix34& head);
 
-// Hands one eye's picture (an ID3D11Texture2D) to the compositor. With
+// Hands one eye's picture (an ID3D11Texture2D) to the compositor: the part
+// of it inside `bounds` is the eye's own frustum (vr/EyeProjection.h). With
 // `renderedWith` the pose the picture was rendered with goes along
 // (Submit_TextureWithPose): the compositor turns an older picture to where
 // the head is now. Returns the compositor's error code, 0 for none.
-int SubmitEye(int eye, void* texture, const openvr::HmdMatrix34* renderedWith);
+int SubmitEye(int eye, void* texture, const EyeBounds& bounds, const openvr::HmdMatrix34* renderedWith);
 
 // Whether SteamVR has asked the application to quit since the last call.
 bool QuitRequested();

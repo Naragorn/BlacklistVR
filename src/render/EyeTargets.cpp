@@ -109,8 +109,13 @@ bool EyeTextureSize(UInt32& width, UInt32& height) {
 	return true;
 }
 
-bool DumpEye(int eye, const char* path) {
-	if (eye < 0 || eye > 1 || g_eyes[eye] == nullptr) {
+bool DumpEye(int eye, const char* path, UInt32 x, UInt32 y, UInt32 width, UInt32 height) {
+	if (eye < 0 || eye > 1 || g_eyes[eye] == nullptr || x >= g_description.Width || y >= g_description.Height) {
+		return false;
+	}
+	width = width < g_description.Width - x ? width : g_description.Width - x;
+	height = height < g_description.Height - y ? height : g_description.Height - y;
+	if (width == 0 || height == 0) {
 		return false;
 	}
 	const bool bgra = g_description.Format == DXGI_FORMAT_B8G8R8A8_UNORM ||
@@ -139,13 +144,14 @@ bool DumpEye(int eye, const char* path) {
 			const HANDLE file = CreateFileA(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 			if (file != INVALID_HANDLE_VALUE) {
 				UInt8 header[kBmpHeaderSize];
-				FillBmpHeader(header, description.Width, description.Height);
+				FillBmpHeader(header, width, height);
 				DWORD done = 0;
 				written = WriteFile(file, header, sizeof(header), &done, nullptr) != 0;
-				std::vector<UInt8> row(BmpRowSize(description.Width));
-				for (UInt32 y = 0; y < description.Height && written; ++y) {
-					FillBmpRow(static_cast<const UInt8*>(mapped.pData) + static_cast<size_t>(y) * mapped.RowPitch,
-					           description.Width, bgra, row.data());
+				std::vector<UInt8> row(BmpRowSize(width));
+				for (UInt32 line = 0; line < height && written; ++line) {
+					FillBmpRow(static_cast<const UInt8*>(mapped.pData) + static_cast<size_t>(y + line) * mapped.RowPitch +
+					               static_cast<size_t>(x) * 4,
+					           width, bgra, row.data());
 					written = WriteFile(file, row.data(), static_cast<DWORD>(row.size()), &done, nullptr) != 0;
 				}
 				CloseHandle(file);

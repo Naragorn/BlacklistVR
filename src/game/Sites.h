@@ -105,6 +105,44 @@ enum class Site : UInt32 {
 	// the same function under this name, with one pattern an executable).
 	SetRes,                    // 0x00A83640 / 0x00D1C070
 
+	// void UD3DRenderDevice::ValidateResolution(viewport, int* width,
+	// int* height, int* mode, int* refresh, +4 more): thiscall, ret 24h.
+	// SetRes calls it (0x00A83745) before it uses the size; for a window it
+	// may put a size derived from the desktop in place of the one asked for
+	// (0x008E71A0: read; run: 2986x3020 asked, 2834x1594 made of a 3200x3200
+	// desktop, 2026-11-27). Fusion Fix Window.ixx hooks the same function
+	// under this name.
+	ValidateResolution,        // 0x00A81C00 / 0x00D1B470
+
+	// int UD3DRenderDevice::Letterbox(int* x, int* y, int* width, int* height):
+	// thiscall, the device's virtual +98h, ret 10h. The rectangle of the frame
+	// the world is drawn into: the whole frame at 16:9, a 16:9 part of it
+	// otherwise; 1 when it is a part (read; run: a 2986x3020 frame gave a
+	// 2986x1680 viewport, 2026-11-27). Fusion Fix WidescreenFix.ixx hooks the
+	// same function under this name and makes it the whole frame.
+	Letterbox,                 // 0x00A804E0 / 0x00D19750
+
+	// char InitialRenderer(options*, arguments): cdecl. Creates the renderer
+	// at the engine's start from a block of video options - the first SetRes
+	// comes from inside it (run: asked from 0x00530DA8, 2026-11-27) and it
+	// applies the block (calls ApplyOptions at 0x005310BB). Fusion Fix
+	// Window.ixx hooks the same function under this name.
+	InitialRenderer,           // 0x00530A10 / 0x007DA010
+
+	// int ApplyOptions(options*): cdecl. Applies a block of video options:
+	// SetRes with the block's mode and that mode's size (device virtual
+	// +68h), then, on success, the block becomes the applied one (55h dwords
+	// copied to 0x0310C320; read). The game's per-tick application of
+	// requested options (0x0066FEC0) goes through it (run: SetRes asked from
+	// 0x0066FE61, 2026-11-27).
+	ApplyOptions,              // 0x0066FB10 / 0x0090E7B0
+
+	// SaveOptions(options*, int): cdecl. Writes a block of video options to
+	// videoSettings.ini; six callers, the options menu among them (read:
+	// the call sites; Fusion Fix Window.ixx names it "the videoSettings.ini
+	// writer (sub_66AF40)" and calls it itself).
+	SaveOptions,               // 0x0066AF40 / 0x00909BE0
+
 	Count
 };
 
@@ -151,6 +189,18 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"GetActorCamera", "80 79 4D 02 75 03 33 C0 C3 8B 81 A4 06 00 00 C3", 0, 1, 0, nullptr, 0},
 	{"SetRes", "83 7D 0C 00 53 56 57 8B F1 7F 09 8B 86 B4 00 00 00 89 45 0C", -6, 1, 0, nullptr, 0,
 	 "A1 ? ? ? ? 33 C5 89 45 FC 83 7D 0C 00 8B 45 08 53 56 57 8B F1"},
+	{"ValidateResolution",
+	 "68 ? ? ? ? 64 A1 00 00 00 00 50 83 EC 10 53 56 57 A1 ? ? ? ? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 8B D9 89 5D F0 33 F6 39 35",
+	 -5, 1, 0, nullptr, 0},
+	{"Letterbox", "8B 81 B4 00 00 00 53 56 8B 75 10 89 06 8B 91 B8 00 00 00 8D 99 B4 00 00 00", -6, 1, 0, nullptr, 0},
+	{"InitialRenderer",
+	 "68 ? ? ? ? 64 A1 00 00 00 00 50 81 EC ? 01 00 00 A1 ? ? ? ? 33 C5 89 45 F0 53 56 57 50 8D 45 F4 64 A3 00 00 00 00 8B 45 0C 8B 75 08 33 DB 68 ? ? ? ? 89 75 B4 89 45 C8",
+	 -5, 1, 0, nullptr, 0},
+	{"ApplyOptions", "56 E8 ? ? ? ? 8B F0 89 75 F0 85 F6 75 05 5E 8B E5 5D C3 53 57 E8", -6, 1, 0, nullptr, 0,
+	 "56 E8 ? ? ? ? 8B F0 85 F6 75 05 5E 8B E5 5D C3 E8 ? ? ? ? 85 C0 74"},
+	{"SaveOptions",
+	 "68 ? ? ? ? 64 A1 00 00 00 00 50 83 EC 24 53 56 A1 ? ? ? ? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 8D 45 E8 50 E8 ? ? ? ? 83 C4 04 33 DB 89 5D FC 68",
+	 -5, 1, 0, nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole
@@ -172,6 +222,13 @@ inline constexpr UInt8 kRenderFrameEntry[5] = {0x55, 0x8B, 0xEC, 0x56, 0x57};
 inline constexpr UInt8 kRunCommandsEntry[6] = {0x55, 0x8B, 0xEC, 0x8B, 0x45, 0x08};
 //   SetRes:         push ebp; mov ebp, esp; sub esp, 2Ch
 inline constexpr UInt8 kSetResEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x2C};
+//   ValidateResolution: the scene constructors' entry (kSceneNodeEntry)
+//   InitialRenderer, SaveOptions: the scene constructors' entry too
+//   ApplyOptions:   push ebp; mov ebp, esp; sub esp, 10h (DirectX 11) / 8 (DirectX 9)
+inline constexpr UInt8 kApplyOptionsEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10};
+inline constexpr UInt8 kApplyOptionsEntryDx9[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08};
+//   Letterbox:      push ebp; mov ebp, esp; sub esp, 8
+inline constexpr UInt8 kLetterboxEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08};
 //   InputUpdateKeys: cmp dword ptr [esi+84Ch], 0
 inline constexpr UInt8 kInputUpdateKeysSite[7] = {0x83, 0xBE, 0x4C, 0x08, 0x00, 0x00, 0x00};
 //   ThreadingRead:  cmp dword ptr [ebp-4], 0; setne cl

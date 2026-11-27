@@ -1,11 +1,9 @@
 // Checks the arithmetic between the headset's space and the engine's
-// (vr/VrMath.h, vr/EyeProjection.h). The expected values are worked out by
-// hand in the comments.
+// (vr/VrMath.h). The expected values are worked out by hand in the comments.
 
 #include <cmath>
 #include <cstdio>
 
-#include "vr/EyeProjection.h"
 #include "vr/VrMath.h"
 
 namespace {
@@ -153,44 +151,6 @@ void TestRotatorUnits() {
 	Check(RadiansToRotatorUnits(0.00005f) == 1 && RadiansToRotatorUnits(-0.00005f) == -1, "rounded to the nearest unit, both signs");
 }
 
-void TestFrustum() {
-	std::printf("Frustum\n");
-	EngineFrustum f = ToEngineFrustum({-1.0f, 1.0f, -1.0f, 1.0f}, 1.0f);
-	Check(Near(f.fovDegrees, 90.0f) && Near(f.left, -1.0f) && Near(f.right, 1.0f) && Near(f.top, 1.0f) && Near(f.bottom, -1.0f),
-	      "a symmetric square frustum is 90 degrees and the whole rectangle");
-
-	// The Bigscreen Beyond's left eye in a 16:9 frame:
-	//   reference = 1.1516, fov = 2 atan(1.1516) = 98.057 degrees
-	//   right = 0.8250 / 1.1516 = 0.71640
-	//   vertical reference = 1.1516 / (16/9) = 0.647775
-	//   top = 0.8165 / 0.647775 = 1.26047 (raw bottom is the upper edge)
-	//   bottom = -1.1646 / 0.647775 = -1.79785
-	f = ToEngineFrustum({-1.1516f, 0.8250f, -1.1646f, 0.8165f}, 16.0f / 9.0f);
-	Check(Near(f.fovDegrees, 98.057f, 0.01f), "the reference field of view covers the wider side");
-	Check(Near(f.left, -1.0f) && Near(f.right, 0.71640f), "the narrower side is a fraction of it");
-	Check(Near(f.top, 1.26047f, 2e-4f) && Near(f.bottom, -1.79785f, 2e-4f), "the vertical pair swaps names and scales by the aspect");
-
-	// The right eye mirrors: the right side is the wider one.
-	f = ToEngineFrustum({-0.8419f, 1.1417f, -1.1572f, 0.8309f}, 1.0f);
-	Check(Near(f.right, 1.0f) && Near(f.left, -0.8419f / 1.1417f), "the wider side is the reference on either side");
-
-	// What the engine makes of it (0x0162B590): the horizontal scale is
-	// 2 / ((R - L) * t) and the offset (R + L) / (L - R); they must be the
-	// eye's own 2 / (r - l) and -(r + l) / (r - l).
-	const RawProjection raw{-1.1516f, 0.8250f, -1.1646f, 0.8165f};
-	f = ToEngineFrustum(raw, 1.5f);
-	const float t = std::tan(f.fovDegrees * 0.5f * kDegrees);
-	Check(Near(2.0f / ((f.right - f.left) * t), 2.0f / (raw.right - raw.left)), "the engine's horizontal scale is the eye's");
-	Check(Near((f.right + f.left) / (f.left - f.right), -(raw.right + raw.left) / (raw.right - raw.left)), "and its horizontal offset");
-	Check(Near((2.0f / (f.top - f.bottom)) * (1.0f / t) * 1.5f, 2.0f / (raw.bottom - raw.top)), "the vertical scale");
-	Check(Near((f.bottom + f.top) / (f.bottom - f.top), -(raw.bottom + raw.top) / (raw.bottom - raw.top)), "and the vertical offset");
-
-	EngineFrustum none = ToEngineFrustum({0.0f, 0.0f, -1.0f, 1.0f}, 1.0f);
-	Check(Near(none.fovDegrees, 90.0f) && Near(none.right, 1.0f), "a frustum without width falls back to the plain one");
-	none = ToEngineFrustum({-1.0f, 1.0f, -1.0f, 1.0f}, 0.0f);
-	Check(Near(none.fovDegrees, 90.0f) && Near(none.top, 1.0f), "and so does a frame without an aspect");
-}
-
 }  // namespace
 
 int main() {
@@ -200,7 +160,6 @@ int main() {
 	TestRelativeTo();
 	TestEngineCamera();
 	TestRotatorUnits();
-	TestFrustum();
 	if (g_failures != 0) {
 		std::printf("%d check(s) failed\n", g_failures);
 		return 1;

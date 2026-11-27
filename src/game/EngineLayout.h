@@ -37,11 +37,26 @@ constexpr UInt32 kViewportFullY = 0x508;
 constexpr UInt32 kViewportPixelAspect = 0x50C;   // != 0: the pixel aspect comes from the client (0x005ACD2F)
 constexpr UInt32 kViewportFovByAspect = 0x520;   // != 0: the field of view is widened by the aspect (0x005ACC9D)
 
+// --- The video options block (LeadVideoOptions) ----------------------------
+// (ApplyOptions 0x0066FB10 reads the mode at [1Dh], the mode's width at
+// [21h + mode] and height at [25h + mode], dwords, and copies 55h dwords;
+// Fusion Fix Window.ixx: Size 154h, Mode 74h, Width 84h, Height 94h)
+constexpr UInt32 kVideoOptionsSize = 0x154;
+constexpr UInt32 kVideoOptionsMode = 0x74;       // 0 windowed, 1 exclusive fullscreen, 2 borderless
+constexpr UInt32 kVideoOptionsWidth = 0x84;      // + 4 * mode
+constexpr UInt32 kVideoOptionsHeight = 0x94;     // + 4 * mode
+
+// --- FCameraSceneNode (its constructors; two of them agree on each) ---------
+constexpr UInt32 kSceneNodeSizeX = 0x2F8;        // int, the viewport's width  (0x005ACD1D; 0x005AD195)
+constexpr UInt32 kSceneNodeSizeY = 0x2FC;        // int, the viewport's height (0x005ACD29; 0x005AD1A1)
+constexpr UInt32 kSceneNodePixelAspect = 0x300;  // float (0x005ACD52; 0x005AD1CA)
+
 // --- UD3DRenderDevice (SetRes, 0x00A83640) ---------------------------------
 constexpr UInt32 kDeviceMode = 0xB0;             // 0 windowed, 1 exclusive fullscreen, 2 borderless
 constexpr UInt32 kDeviceWidth = 0xB4;
 constexpr UInt32 kDeviceHeight = 0xB8;
 constexpr SInt32 kModeWindowed = 0;
+constexpr SInt32 kModeBorderless = 2;
 
 // --- AActor --------------------------------------------------------------
 // A player controller's place and direction are the camera's (0x00D0DE00

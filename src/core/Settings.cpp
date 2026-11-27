@@ -94,6 +94,9 @@ void LoadSettings(Settings& out) {
 	ReadText(path, "Debug", "OpenVRLibrary", out.openVRLibrary, sizeof(out.openVRLibrary));
 	out.eyeCamera = ReadBool(path, "Debug", "EyeCamera", out.eyeCamera);
 	out.eyeProjection = ReadBool(path, "Debug", "EyeProjection", out.eyeProjection);
+	out.flipAdvance = ReadBool(path, "Debug", "FlipAdvance", out.flipAdvance);
+	out.eyeDumpWhole = ReadBool(path, "Debug", "EyeDumpWhole", out.eyeDumpWhole);
+	out.frameMode = ReadNumber(path, "Debug", "FrameMode", out.frameMode);
 	out.frameTimes = ReadBool(path, "Debug", "FrameTimes", out.frameTimes);
 	out.eyeDumpCount = ReadNumber(path, "Debug", "EyeDumpCount", out.eyeDumpCount);
 	out.eyeDumpAtSecond = ReadNumber(path, "Debug", "EyeDumpAtSecond", out.eyeDumpAtSecond);

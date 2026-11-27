@@ -17,6 +17,7 @@
 #include "render/EyeTargets.h"
 #include "vr/EyeFrame.h"
 #include "vr/EyeProjection.h"
+#include "vr/FrameHooks.h"
 #include "vr/HeadAim.h"
 #include "vr/Runtime.h"
 #include "vr/StereoPlan.h"
@@ -37,7 +38,6 @@ using SubmitViewFn = void(__cdecl*)(ViewInfo*, void*, void*);
 using SceneNodeFn = void*(__thiscall*)(void*, void*, void*, const Vector*, const Rotator*, float, float, float, float);
 using RenderFrameFn = char(__cdecl*)(void*, void*);
 using VoidFn = void(__cdecl*)();
-using SetResFn = int(__thiscall*)(void*, void*, int, int, int, int, int);
 using GetActorCameraFn = void*(__thiscall*)(void*);
 
 GetEngineFn g_getEngine = nullptr;
@@ -48,7 +48,6 @@ RenderFrameFn g_renderFrame = nullptr;
 VoidFn g_flipQueues = nullptr;
 VoidFn g_advanceFrame = nullptr;
 VoidFn g_markFlipped = nullptr;
-SetResFn g_setRes = nullptr;
 GetActorCameraFn g_getActorCamera = nullptr;
 HeadAim g_aim;
 bool g_runtimeTried = false;
@@ -83,10 +82,13 @@ struct TickState {
 	bool draining = false;        // inside the render of what was queued before this eye
 	bool eyeFovActive = false;    // inside SubmitView for an eye
 	float eyeFov = 90.0f;
+	EyeBounds viewBounds;         // the eye's rectangle in the frame being rendered
+	float pixelAspect = 1.0f;     // the last eye camera's (the camera scene, +300h)
 
 	bool renderedThisTick[2] = {false, false};
 	bool hasPicture[2] = {false, false};
 	openvr::HmdMatrix34 renderedWith[2] = {};
+	EyeBounds bounds[2];          // the eye's rectangle in its picture
 
 	UInt32 dumps = 0;
 	int lastSubmitError[2] = {0, 0};
@@ -159,6 +161,14 @@ void WriteProjection(void* viewport, const ViewportProjection& p) {
 	Field<SInt32>(viewport, game::kViewportFovByAspect) = p.fovByAspect;
 }
 
+// The centred frustum both eyes are rendered with into a frame of this size
+// (vr/EyeProjection.h).
+CentredFrustum RenderedFrustum(UInt32 width, UInt32 height) {
+	const HeadsetInfo& headset = Headset();
+	const float shape = height > 0 ? static_cast<float>(width) * g.pixelAspect / static_cast<float>(height) : 1.0f;
+	return FitToFrame(CoveringFrustum(headset.projection[0], headset.projection[1]), shape);
+}
+
 // The player's own viewport: the client's first.
 void* MainViewport() {
 	void* engine = g_getEngine != nullptr ? g_getEngine() : nullptr;
@@ -220,12 +230,21 @@ void DumpIfDue() {
 		return;
 	}
 	CreateDirectoryA(folder, nullptr);
+	UInt32 width = 0, height = 0;
+	render::EyeTextureSize(width, height);
 	for (int eye = 0; eye < 2; ++eye) {
-		char path[MAX_PATH + 32];
+		// What the eye sees: its rectangle of the picture.
+		const PixelRect own = ToPixels(g.bounds[eye], width, height);
+		char path[MAX_PATH + 40];
 		_snprintf_s(path, sizeof(path), _TRUNCATE, "%s\\eye-%02u-%s.bmp", folder, g.dumps, eye == 0 ? "L" : "R");
-		const bool written = g.hasPicture[eye] && render::DumpEye(eye, path);
-		BLVR_LOG("VR: eye dump %u %s %s (tick %u)", g.dumps, eye == 0 ? "left" : "right",
-		         written ? "written" : "NOT written", g.tick);
+		const bool written = g.hasPicture[eye] && render::DumpEye(eye, path, own.x, own.y, own.width, own.height);
+		BLVR_LOG("VR: eye dump %u %s %s (tick %u) - %ux%u at (%u, %u) of the %ux%u picture", g.dumps,
+		         eye == 0 ? "left" : "right", written ? "written" : "NOT written", g.tick, own.width, own.height, own.x,
+		         own.y, width, height);
+		if (written && g_settings.eyeDumpWhole) {
+			_snprintf_s(path, sizeof(path), _TRUNCATE, "%s\\eye-%02u-whole-%s.bmp", folder, g.dumps, eye == 0 ? "L" : "R");
+			render::DumpEye(eye, path, 0, 0, width, height);
+		}
 	}
 	++g.dumps;
 }
@@ -236,7 +255,7 @@ void SubmitEyes() {
 		if (kind == SubmitKind::Nothing) {
 			continue;
 		}
-		const int error = SubmitEye(eye, render::EyeTexture(eye),
+		const int error = SubmitEye(eye, render::EyeTexture(eye), g.bounds[eye],
 		                            kind == SubmitKind::WithPose ? &g.renderedWith[eye] : nullptr);
 		if (error != g.lastSubmitError[eye]) {
 			g.lastSubmitError[eye] = error;
@@ -259,8 +278,10 @@ void EndTick() {
 // 0x0052E672; the statistics call between them left out).
 void Flip() {
 	g_flipQueues();
-	g_advanceFrame();
-	g_markFlipped();
+	if (g_settings.flipAdvance) {
+		g_advanceFrame();
+		g_markFlipped();
+	}
 }
 
 // The engine renders a frame late: what a tick queues (its game logic's
@@ -345,6 +366,24 @@ void NoteViewClasses(void* controller, void* viewActor) {
 	         g.tick);
 }
 
+// What the eyes are rendered with, once for every frame size.
+void NoteFrustum(SInt32 width, SInt32 height, const CentredFrustum& rendered) {
+	static SInt32 s_width = 0, s_height = 0;
+	static float s_halfWidth = 0.0f;
+	if (width == s_width && height == s_height && rendered.halfWidth == s_halfWidth) {
+		return;
+	}
+	s_width = width;
+	s_height = height;
+	s_halfWidth = rendered.halfWidth;
+	const EyeBounds left = BoundsOfEye(rendered, Headset().projection[0]);
+	const EyeBounds right = BoundsOfEye(rendered, Headset().projection[1]);
+	BLVR_LOG("VR: both eyes are rendered %.2f degrees across into %dx%d (half extents %.4f x %.4f); the left eye's part "
+	         "is u %.4f..%.4f, v %.4f..%.4f, the right eye's u %.4f..%.4f, v %.4f..%.4f",
+	         FovDegrees(rendered), width, height, rendered.halfWidth, rendered.halfHeight, left.uMin, left.uMax,
+	         left.vMin, left.vMax, right.uMin, right.uMax, right.vMin, right.vMax);
+}
+
 void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 	// Only the player's own view of the world becomes an eye: not a view
 	// into a render target, not another viewport's, not on another thread.
@@ -375,12 +414,20 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 		info->location = camera.location;
 		info->rotation = camera.rotation;
 	}
+	g.viewBounds = EyeBounds{};
 	if (g_settings.eyeProjection) {
-		const EngineFrustum frustum = ToEngineFrustum(
-			headset.projection[g.eye], height > 0 ? static_cast<float>(width) / static_cast<float>(height) : 1.0f);
-		WriteProjection(viewport, {0, 0, 1, frustum.left, frustum.right, frustum.top, frustum.bottom, width, height, 0});
-		g.eyeFov = frustum.fovDegrees;
+		// A plain centred frustum, the same for both eyes, whatever the
+		// viewport is set to: nothing cut out of it, nothing scaled, the field
+		// of view taken as it is given. The eye's own frustum is a rectangle
+		// of the picture.
+		const CentredFrustum rendered = RenderedFrustum(static_cast<UInt32>(width > 0 ? width : 0),
+		                                                static_cast<UInt32>(height > 0 ? height : 0));
+		WriteProjection(viewport, {0, 0, 0, projection.left, projection.right, projection.top, projection.bottom,
+		                           projection.fullX, projection.fullY, 0});
+		g.eyeFov = FovDegrees(rendered);
 		g.eyeFovActive = true;
+		g.viewBounds = BoundsOfEye(rendered, headset.projection[g.eye]);
+		NoteFrustum(width, height, rendered);
 	}
 
 	g_submitView(info, views, renderTarget);
@@ -393,20 +440,41 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 
 void* __fastcall SceneNodeHook(void* node, void*, void* viewport, void* actor, const Vector* origin,
                                const Rotator* rotation, float fov, float fov2, float nearPlane, float farPlane) {
-	if (g.eyeFovActive && viewport == g.viewport && fov > 0.0f && GetCurrentThreadId() == g.thread) {
-		// The eye's frustum is cut out of this field of view (SubmitViewHook);
-		// the second field of view keeps its ratio to the first.
-		fov2 *= g.eyeFov / fov;
-		fov = g.eyeFov;
+	if (!g.eyeFovActive || viewport != g.viewport || !(fov > 0.0f) || GetCurrentThreadId() != g.thread) {
+		return g_sceneNode(node, viewport, actor, origin, rotation, fov, fov2, nearPlane, farPlane);
 	}
-	return g_sceneNode(node, viewport, actor, origin, rotation, fov, fov2, nearPlane, farPlane);
+	// The field of view both eyes are rendered with (SubmitViewHook); the
+	// second field of view keeps its ratio to the first.
+	fov2 *= g.eyeFov / fov;
+	void* built = g_sceneNode(node, viewport, actor, origin, rotation, g.eyeFov, fov2, nearPlane, farPlane);
+	// The engine derives the height of the frustum from the frame's shape and
+	// this pixel aspect; the next frame's frustum is fitted with it.
+	const float pixelAspect = Field<float>(node, game::kSceneNodePixelAspect);
+	static bool s_noted = false;
+	if (pixelAspect > 0.01f && (pixelAspect != g.pixelAspect || !s_noted)) {
+		s_noted = true;
+		BLVR_LOG("VR: the eye camera's pixel aspect is %.4f (was taken as %.4f) - its frame is %dx%d", pixelAspect,
+		         g.pixelAspect, Field<SInt32>(node, game::kSceneNodeSizeX), Field<SInt32>(node, game::kSceneNodeSizeY));
+		g.pixelAspect = pixelAspect;
+	}
+	return built;
 }
 
 // A frame that was not rendered for an eye - a loading screen, a film: both
-// eyes get it as it is, flat, and the compositor's beat paces it.
+// eyes get it as it is, flat, and the compositor's beat paces it. Each eye
+// gets the rectangle it would get of a rendered frame: a point of the
+// picture is then in the same direction for both eyes - far away, and one
+// picture rather than two. The frame's edges fall outside (open:
+// docs/status.md, the interface).
 void FlatFrame(void* swapChain) {
 	if (!render::CaptureEye(0, swapChain) || !render::CaptureEye(1, swapChain)) {
 		return;
+	}
+	UInt32 width = 0, height = 0;
+	render::EyeTextureSize(width, height);
+	for (int eye = 0; eye < 2; ++eye) {
+		g.bounds[eye] = g_settings.eyeProjection ? BoundsOfEye(RenderedFrustum(width, height), Headset().projection[eye])
+		                                         : EyeBounds{};
 	}
 	g.hasPicture[0] = g.hasPicture[1] = true;
 	g.renderedThisTick[0] = g.renderedThisTick[1] = true;
@@ -439,6 +507,7 @@ render::PresentDecision OnPresent(void* swapChain) {
 			g.renderedThisTick[g.eye] = true;
 			g.hasPicture[g.eye] = true;
 			g.renderedWith[g.eye] = g.headMatrix;
+			g.bounds[g.eye] = g.viewBounds;
 		}
 		decision.skip = !GoesToMonitor(g.eye);
 	} else {
@@ -486,9 +555,10 @@ void AimAtTickStart(void* viewport) {
 	g.aimActive = true;
 }
 
-// Starts the VR runtime, once: at the game's first resolution change - on the
-// game's thread, at the engine's start, before the device exists - or, where
-// that hook is missing, where the renderer's settings are read.
+// Starts the VR runtime, once: at the game's first resolution change
+// (vr/FrameHooks.h) - on the game's thread, at the engine's start, before the
+// device exists - or, where that hook is missing, where the renderer's
+// settings are read.
 bool EnsureRuntime() {
 	if (!g_runtimeTried) {
 		g_runtimeTried = true;
@@ -497,37 +567,6 @@ bool EnsureRuntime() {
 		}
 	}
 	return RuntimeActive();
-}
-
-// The game sets its frame's size here. While VR runs the frame is the eye's:
-// the headset's recommended size times the player's scale, in a window - an
-// exclusive fullscreen mode of that size does not exist, and the monitor's
-// picture is a by-product.
-//
-// The game makes its window as large as the frame, and a window cannot be
-// larger than the desktop: the window comes out smaller, tells the game its
-// size, and the game sets the resolution to that - from inside this very
-// call. That inner call is answered without doing anything: the frame keeps
-// the eye's size, whatever the window's is.
-int __fastcall SetResHook(void* device, void*, void* viewport, int width, int height, int mode, int refresh,
-                          int adapter) {
-	if (!EnsureRuntime() || !g_settings.eyeSizedFrame) {
-		return g_setRes(device, viewport, width, height, mode, refresh, adapter);
-	}
-	static bool s_inside = false;
-	if (s_inside) {
-		BLVR_LOG("VR: the game asks for %dx%d while the eye's frame is being set - left as it is", width, height);
-		return 1;
-	}
-	const HeadsetInfo& headset = Headset();
-	const FrameSize wanted = EyeFrameSize(headset.eyeWidth, headset.eyeHeight, g_settings.renderScale);
-	BLVR_LOG("VR: the game asks for %dx%d in mode %d - the frame is the eye's, %ux%u in a window (scale %.2f)", width,
-	         height, mode, wanted.width, wanted.height, g_settings.renderScale);
-	s_inside = true;
-	const int result = g_setRes(device, viewport, static_cast<int>(wanted.width), static_cast<int>(wanted.height),
-	                            game::kModeWindowed, refresh, adapter);
-	s_inside = false;
-	return result;
 }
 
 // Where the game is about to store what it read for [l3d] Threading. With a
@@ -599,8 +638,7 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 			BLVR_LOG("VR: head-gaze aiming on");
 		}
 	}
-	mem::InstallEntryDetour("SetRes", sites.Get(game::Site::SetRes), game::kSetResEntry, sizeof(game::kSetResEntry),
-	                        reinterpret_cast<void*>(&SetResHook), reinterpret_cast<void**>(&g_setRes));
+	InstallFrameHooks(image, sites, settings, &EnsureRuntime);
 }
 
 }  // namespace blvr::vr

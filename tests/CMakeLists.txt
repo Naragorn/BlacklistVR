@@ -57,6 +57,8 @@ blvr_test(stereo_plan StereoPlanTest.cpp)
 blvr_test(bmp BmpTest.cpp)
 blvr_test(rtti RttiTest.cpp)
 blvr_test(eye_frame EyeFrameTest.cpp)
+blvr_test(eye_projection EyeProjectionTest.cpp)
+blvr_test(frame_options FrameOptionsTest.cpp)
 blvr_test(key_names KeyNamesTest.cpp)
 blvr_test(head_aim HeadAimTest.cpp)
 

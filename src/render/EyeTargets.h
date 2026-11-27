@@ -20,8 +20,9 @@ void* EyeTexture(int eye);
 // The size of the eye textures; false before the first capture.
 bool EyeTextureSize(UInt32& width, UInt32& height);
 
-// Writes the eye's texture as a 24-bit bitmap. For evidence, not for every
-// frame: it reads the texture back from the graphics card.
-bool DumpEye(int eye, const char* path);
+// Writes a rectangle of the eye's texture (pixels; held inside the texture)
+// as a 24-bit bitmap. For evidence, not for every frame: it reads the
+// texture back from the graphics card.
+bool DumpEye(int eye, const char* path, UInt32 x, UInt32 y, UInt32 width, UInt32 height);
 
 }  // namespace blvr::render
