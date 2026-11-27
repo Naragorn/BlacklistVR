@@ -89,16 +89,11 @@ inline HudRect PlaceHud(const HudPlane& plane, const CentredFrustum& rendered, U
 	return rect;
 }
 
-// The rectangle the game's interface viewport gets (D3DRenderer::RenderHUD,
-// game/Sites.h HudViewport) so that the interface's stage is the plane
-// `stage` describes.
-//
-// The game lays its 16:9 stage out in the middle of the viewport it is given,
-// as large as fits: across the whole width of a viewport that is narrower
-// than 16:9, over the whole height of a wider one (seen 2026-11-27: the
-// start screen and the Paladin's hints in 2986x3020 and 4326x3368 frames).
-// A viewport of the frame's own shape keeps that layout as it is, only
-// smaller: it is made as wide - or as high - as the stage shall be.
+// The viewport of the frame's shape in which a 16:9 stage, laid out in its
+// middle as large as fits, is the plane `stage` describes: across the whole
+// width of a viewport that is narrower than 16:9, over the whole height of a
+// wider one. For the case that something fits the stage into the frame's
+// shape by itself (ShapeFor below).
 inline HudRect PlaceHudViewport(const HudPlane& stage, const CentredFrustum& rendered, UInt32 frameWidth,
                                 UInt32 frameHeight, const Pose& eyeInHead) {
 	if (frameWidth == 0 || frameHeight == 0) {
@@ -116,6 +111,34 @@ inline HudRect PlaceHudViewport(const HudPlane& stage, const CentredFrustum& ren
 		viewport.widthDegrees = 2.0f * std::atan(half) / toRadians;
 	}
 	return PlaceHud(viewport, rendered, frameWidth, frameHeight, eyeInHead);
+}
+
+// Which shape the interface's viewport has to have for the stage to come
+// out 16:9.
+//
+// The game itself stretches its stage over the whole viewport (measured
+// 2026-11-27, run win-hud-plane: a viewport of the frame's shape, nobody
+// else at the site, the stage 1.75 times too high). The 16:9 picture in the
+// middle of a frame of another shape is a plugin's doing, at the same site
+// (game/Sites.h, HudViewport), in one of two ways:
+//   - it cuts the viewport to 16:9 (the Fusion Mod of 2024, always; the
+//     Fusion Fix for menus and loading screens): what reaches us is a part
+//     of the frame, and nothing else is scaled;
+//   - it leaves the viewport and scales the interface's projection so that
+//     the stage is 16:9 in a viewport of the frame's shape (the Fusion Fix
+//     in the game, "ScaleUI", read in its WidescreenFix.ixx - not seen in a
+//     run): what reaches us is the whole frame, behind its hook.
+enum class HudShape { Stage, Frame };
+
+inline HudShape ShapeFor(bool hookedBeforeUs, bool wholeFrame) {
+	return hookedBeforeUs && wholeFrame ? HudShape::Frame : HudShape::Stage;
+}
+
+// The rectangle the interface's viewport gets for the eye being rendered.
+inline HudRect PlaceInterface(HudShape shape, const HudPlane& stage, const CentredFrustum& rendered, UInt32 frameWidth,
+                              UInt32 frameHeight, const Pose& eyeInHead) {
+	return shape == HudShape::Frame ? PlaceHudViewport(stage, rendered, frameWidth, frameHeight, eyeInHead)
+	                                : PlaceHud(stage, rendered, frameWidth, frameHeight, eyeInHead);
 }
 
 }  // namespace blvr::vr

@@ -251,6 +251,9 @@ inline constexpr UInt8 kThreadingReadSite[7] = {0x83, 0x7D, 0xFC, 0x00, 0x0F, 0x
 //                   push edx; mov edx, [ebp-0B4h]   (DirectX 9)
 inline constexpr UInt8 kHudViewportSite[7] = {0x50, 0x8B, 0x85, 0x54, 0xFF, 0xFF, 0xFF};
 inline constexpr UInt8 kHudViewportSiteDx9[7] = {0x52, 0x8B, 0x95, 0x4C, 0xFF, 0xFF, 0xFF};
+// The instruction before the site, movss [esp], xmm0: five bytes, where the
+// Fusion Mod's and the Fusion Fix's hook stands when they are there.
+constexpr UInt32 kHudViewportBefore = 5;
 // Where the viewport's x lies under ebp at that site.
 constexpr UInt32 kHudViewportXBelowEbp = 0xAC;
 constexpr UInt32 kHudViewportXBelowEbpDx9 = 0xB4;

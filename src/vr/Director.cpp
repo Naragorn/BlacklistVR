@@ -55,6 +55,8 @@ bool g_runtimeTried = false;
 
 Settings g_settings;
 game::GameImage g_image;
+game::SiteTable g_sites;
+bool g_hudHookedBefore = false;
 StereoMode g_mode = StereoMode::Stereo;
 DWORD g_startTick = 0;
 UInt32 g_recenterKey = 0;
@@ -84,6 +86,8 @@ struct TickState {
 	bool eyeFovActive = false;    // inside SubmitView for an eye
 	float eyeFov = 90.0f;
 	EyeBounds viewBounds;         // the eye's rectangle in the frame being rendered
+	UInt32 frameWidth = 0;        // the frame the eye's view was last submitted for
+	UInt32 frameHeight = 0;
 	float pixelAspect = 1.0f;     // the last eye camera's (the camera scene, +300h)
 
 	bool renderedThisTick[2] = {false, false};
@@ -428,6 +432,8 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 		info->rotation = camera.rotation;
 	}
 	g.viewBounds = EyeBounds{};
+	g.frameWidth = static_cast<UInt32>(width > 0 ? width : 0);
+	g.frameHeight = static_cast<UInt32>(height > 0 ? height : 0);
 	if (g_settings.eyeProjection) {
 		// A plain centred frustum, the same for both eyes, whatever the
 		// viewport is set to: nothing cut out of it, nothing scaled, the field
@@ -485,41 +491,46 @@ void __cdecl HudViewportTap(mem::TapContext* context) {
 	if (g.eye < 0 || GetCurrentThreadId() != g.thread || !g_settings.eyeProjection) {
 		return;
 	}
+	if (g.frameWidth == 0 || g.frameHeight == 0) {
+		return;
+	}
 	const bool dx11 = g_image.directX11;
 	SInt32& x = *reinterpret_cast<SInt32*>(context->ebp -
 	                                       (dx11 ? game::kHudViewportXBelowEbp : game::kHudViewportXBelowEbpDx9));
 	SInt32& y = *reinterpret_cast<SInt32*>(dx11 ? &context->edx : &context->ecx);
 	SInt32& width = *reinterpret_cast<SInt32*>(dx11 ? &context->ecx : &context->eax);
 	SInt32& height = *reinterpret_cast<SInt32*>(dx11 ? &context->eax : &context->edx);
-	static bool s_noted = false;
-	if (x != 0 || y != 0 || width <= 0 || height <= 0) {
-		// Not the whole frame: something else has given the interface a place
-		// already (the renderer's own scale, another plugin). Left alone.
-		if (!s_noted) {
-			s_noted = true;
-			BLVR_LOG("VR: the interface's viewport is %dx%d at (%d, %d), not the whole frame - left as it is", width, height,
-			         x, y);
-		}
-		return;
-	}
+	// What stands here is the game's viewport, or what a plugin before us
+	// made of it; the shape ours needs follows from that (vr/HudPlacement.h).
+	const bool wholeFrame = x == 0 && y == 0 && width == static_cast<SInt32>(g.frameWidth) &&
+	                        height == static_cast<SInt32>(g.frameHeight);
+	const HudShape shape = ShapeFor(g_hudHookedBefore, wholeFrame);
 	HudPlane plane;
 	plane.distance = g_settings.hudDistance;
 	plane.widthDegrees = g_settings.hudWidth;
 	plane.lowerDegrees = g_settings.hudLower;
-	const UInt32 frameWidth = static_cast<UInt32>(width), frameHeight = static_cast<UInt32>(height);
-	const HudRect rect = PlaceHudViewport(plane, RenderedFrustum(frameWidth, frameHeight), frameWidth, frameHeight,
-	                                      Headset().eyeToHead[g.eye]);
+	const HudRect rect = PlaceInterface(shape, plane, RenderedFrustum(g.frameWidth, g.frameHeight), g.frameWidth,
+	                                    g.frameHeight, Headset().eyeToHead[g.eye]);
 	if (rect.width <= 0 || rect.height <= 0) {
 		return;
 	}
-	static SInt32 s_width = 0, s_height = 0;
-	if (frameWidth != static_cast<UInt32>(s_width) || frameHeight != static_cast<UInt32>(s_height)) {
-		s_width = width;
-		s_height = height;
-		BLVR_LOG("VR: the interface is drawn into %dx%d at (%d, %d) of the %s eye's %ux%u frame - a plane %.2f m away, its "
-		         "stage %.0f degrees wide",
-		         rect.width, rect.height, rect.x, rect.y, g.eye == 0 ? "left" : "right", frameWidth, frameHeight,
-		         plane.distance, plane.widthDegrees);
+	// Said for every new case: the frame, the eye, what was found here.
+	static UInt32 s_frame = 0;
+	static SInt32 s_found[4] = {-1, -1, -1, -1};
+	static int s_eyes = 0;
+	const bool sameCase = s_frame == g.frameWidth * 65536u + g.frameHeight && s_found[0] == x && s_found[1] == y &&
+	                      s_found[2] == width && s_found[3] == height;
+	if (!sameCase) {
+		s_eyes = 0;
+	}
+	if ((s_eyes & (1 << g.eye)) == 0) {
+		s_eyes |= 1 << g.eye;
+		s_frame = g.frameWidth * 65536u + g.frameHeight;
+		s_found[0] = x, s_found[1] = y, s_found[2] = width, s_found[3] = height;
+		BLVR_LOG("VR: the interface's viewport, found as %dx%d at (%d, %d), becomes %dx%d at (%d, %d) of the %s eye's "
+		         "%ux%u frame (%s shape) - a plane %.2f m away, its stage %.0f degrees wide",
+		         width, height, x, y, rect.width, rect.height, rect.x, rect.y, g.eye == 0 ? "left" : "right", g.frameWidth,
+		         g.frameHeight, shape == HudShape::Frame ? "the frame's" : "the stage's", plane.distance, plane.widthDegrees);
 	}
 	x = rect.x;
 	y = rect.y;
@@ -642,11 +653,37 @@ void AimAtTickStart(void* viewport) {
 // (vr/FrameHooks.h) - on the game's thread, at the engine's start, before the
 // device exists - or, where that hook is missing, where the renderer's
 // settings are read.
+// The tap that gives the interface its place (HudViewportTap). Planted only
+// once a runtime runs: its bytes are part of the pattern the Fusion Mod and
+// the Fusion Fix find the site before it by, so a tap planted before they
+// look keeps them from their own hook there - measured 2026-11-27 (run
+// win-hud-plane) - and without a headset the game has to run as it does
+// without BlacklistVR. By now they have looked: the first resolution change
+// comes after every plugin's start.
+void PlantHudTap() {
+	const UInt32 site = g_sites.Get(game::Site::HudViewport);
+	if (!g_settings.hud || site == 0) {
+		return;
+	}
+	// A jump on the instruction before the site: a plugin's hook, which runs
+	// before the tap and may have changed the viewport already.
+	g_hudHookedBefore = *reinterpret_cast<const UInt8*>(site - game::kHudViewportBefore) == 0xE9;
+	if (!mem::InstallTap("HudViewport", site, g_image.directX11 ? game::kHudViewportSite : game::kHudViewportSiteDx9,
+	                     sizeof(game::kHudViewportSite), &HudViewportTap)) {
+		BLVR_LOG("VR: the interface's viewport is not tapped - the interface stays where the game draws it");
+		return;
+	}
+	BLVR_LOG("VR: the interface gets a place in the room - %s", g_hudHookedBefore
+	             ? "another plugin's hook stands before the site and runs first"
+	             : "nobody else is at the site");
+}
+
 bool EnsureRuntime() {
 	if (!g_runtimeTried) {
 		g_runtimeTried = true;
 		if (StartRuntime(g_settings.openVRLibrary)) {
 			render::SetPresentHandler(&OnPresent);
+			PlantHudTap();
 		}
 	}
 	return RuntimeActive();
@@ -670,6 +707,7 @@ void __cdecl ThreadingReadTap(mem::TapContext* context) {
 void InstallDirector(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings) {
 	g_settings = settings;
 	g_image = image;
+	g_sites = sites;
 	g_startTick = GetTickCount();
 	if (!settings.vrEnabled) {
 		BLVR_LOG("VR: off ([VR] Enabled=0)");
@@ -714,12 +752,6 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		g_runtimeTried = true;
 		BLVR_LOG("VR: the threading tap is missing - the runtime is not started, the game runs flat");
 		return;
-	}
-	if (settings.hud &&
-	    !mem::InstallTap("HudViewport", sites.Get(game::Site::HudViewport),
-	                     image.directX11 ? game::kHudViewportSite : game::kHudViewportSiteDx9,
-	                     sizeof(game::kHudViewportSite), &HudViewportTap)) {
-		BLVR_LOG("VR: the interface's viewport is not tapped - the interface stays where the game draws it");
 	}
 	if (settings.headAim) {
 		g_getActorCamera = reinterpret_cast<GetActorCameraFn>(sites.Get(game::Site::GetActorCamera));

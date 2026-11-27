@@ -131,9 +131,27 @@ void TestViewport() {
 	Check(none.width == 0 && none.height == 0, "no frame: no viewport");
 }
 
+void TestShape() {
+	std::printf("The shape the viewport is given\n");
+	Check(ShapeFor(false, true) == HudShape::Stage, "nobody before us, the whole frame: the game stretches its stage over the viewport");
+	Check(ShapeFor(false, false) == HudShape::Stage, "nobody before us, a part of the frame: the stage's shape all the same");
+	Check(ShapeFor(true, false) == HudShape::Stage, "a plugin before us cut the viewport to the stage's shape: it scales nothing else");
+	Check(ShapeFor(true, true) == HudShape::Frame, "a plugin before us left the whole frame: it fits the stage into the frame's shape itself");
+
+	HudPlane stage;
+	stage.distance = 2.0f;
+	stage.widthDegrees = 53.130102f;
+	stage.aspect = 2.0f;
+	const HudRect asStage = PlaceInterface(HudShape::Stage, stage, kFrustum, kSide, kSide, EyeAt(0.0f));
+	Check(asStage.width == 1000 && asStage.height == 500 && asStage.y == 750, "the stage's shape: the plane itself");
+	const HudRect asFrame = PlaceInterface(HudShape::Frame, stage, kFrustum, kSide, kSide, EyeAt(0.0f));
+	Check(asFrame.width == 1000 && asFrame.height == 1000 && asFrame.y == 500, "the frame's shape: as wide, and square as the frame");
+}
+
 }  // namespace
 
 int main() {
+	TestShape();
 	TestCentred();
 	TestParallax();
 	TestHeight();
