@@ -51,6 +51,9 @@ struct Settings {
 	// they keep the game's own projection (no eye frustum).
 	bool eyeCamera = true;
 	bool eyeProjection = true;
+	// 0: the flush (vr/StereoPlan.h) is a full view of the world like an eye's
+	// - for telling what its near-nothing view changes.
+	bool cheapFlush = true;
 	// 0 or 1: that eye's camera (0 the left, 1 the right) is lifted half a
 	// metre, so that the dumps show which picture holds which eye's view.
 	// -1: neither.

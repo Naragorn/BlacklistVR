@@ -65,6 +65,12 @@ void TestAViewBehind() {
 	Check(turns, "AER: each tick presents the eye submitted the tick before");
 }
 
+void TestFlush() {
+	std::printf("The flush's view\n");
+	Check(FlushFarPlane(2.0f) == 3.0f, "it sees half as far again as its near plane");
+	Check(FlushFarPlane(0.0f) > 0.01f && FlushFarPlane(-5.0f) > 0.01f, "a near plane that is none still gives a frustum with depth");
+}
+
 void TestMonitor() {
 	std::printf("Monitor\n");
 	Check(GoesToMonitor(kLeft) && !GoesToMonitor(kRight), "the monitor shows the left eye only");
@@ -96,6 +102,7 @@ void TestNames() {
 int main() {
 	TestTicks();
 	TestAViewBehind();
+	TestFlush();
 	TestMonitor();
 	TestSubmit();
 	TestNames();

@@ -519,6 +519,12 @@ void* __fastcall SceneNodeHook(void* node, void*, void* viewport, void* actor, c
 	// The field of view both eyes are rendered with (SubmitViewHook); the
 	// second field of view keeps its ratio to the first.
 	fov2 *= g.eyeFov / fov;
+	if (g.view == kViewFlush && g_settings.cheapFlush) {
+		// The flush is a view nobody is shown, submitted only to bring the
+		// view before it out (vr/StereoPlan.h). It sees as far as its near
+		// plane and a little: nothing of the world has to be drawn for it.
+		farPlane = FlushFarPlane(nearPlane);
+	}
 	void* built = g_sceneNode(node, viewport, actor, origin, rotation, g.eyeFov, fov2, nearPlane, farPlane);
 	// The engine derives the height of the frustum from the frame's shape and
 	// this pixel aspect; the next frame's frustum is fitted with it.

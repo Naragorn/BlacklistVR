@@ -57,6 +57,15 @@ inline int ShownEye(int previousView) {
 	return previousView == openvr::kEyeLeft || previousView == openvr::kEyeRight ? previousView : kNoEye;
 }
 
+// The far plane of the flush's view: just behind its near plane, so that
+// nothing of the world lies in what it sees and drawing it costs next to
+// nothing. Half as far again as the near plane, and never at it - a frustum
+// with no depth is not one.
+inline float FlushFarPlane(float nearPlane) {
+	const float plane = nearPlane > 0.01f ? nearPlane : 0.01f;
+	return plane * 1.5f;
+}
+
 // The monitor window shows the left eye's pictures and nothing else: one
 // steady view for whoever watches, in either mode.
 inline bool GoesToMonitor(int eye) { return eye == openvr::kEyeLeft; }
