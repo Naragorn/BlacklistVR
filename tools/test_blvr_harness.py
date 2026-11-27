@@ -300,6 +300,22 @@ class CdKeyTest(unittest.TestCase):
         self.assertEqual(logic.with_cd_key('A = 1\n'), 'A = 1\n\n[User]\nCdKeys=["ABCD-EFGH-IJKL-MNOP"]\n')
 
 
+class DescribeWindowTest(unittest.TestCase):
+    RECT = (0, 0, 2560, 1440)
+
+    def test_hidden_desktop_says_nothing_about_the_front(self):
+        self.assertEqual(logic.describe_window("Viewport", "Blacklist", self.RECT, 0x94080000, None),
+                         "Viewport 'Blacklist' 2560x1440 at (0, 0) style 94080000")
+
+    def test_in_front(self):
+        self.assertTrue(logic.describe_window("Viewport", "Blacklist", self.RECT, 0x94080000, True)
+                        .endswith("style 94080000, in front (it gets the keyboard)"))
+
+    def test_behind(self):
+        self.assertTrue(logic.describe_window("Viewport", "Blacklist", (10, 20, 110, 70), 1, False)
+                        .endswith("100x50 at (10, 20) style 00000001, NOT in front (another program gets the keyboard)"))
+
+
 class ChangedFilesTest(unittest.TestCase):
     def test_nothing_changed(self):
         same = {"videoSettings.ini": b"a", "Save/x": b"b"}

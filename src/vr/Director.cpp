@@ -78,7 +78,8 @@ bool g_hudHookedBefore = false;
 StereoMode g_mode = StereoMode::Stereo;
 DWORD g_startTick = 0;
 UInt32 g_recenterKey = 0;
-KeyEdge g_recenterEdge;
+UInt32 g_keysLogged = 0;
+KeyLatch g_recenter;
 
 // Presents can come from another thread than the game's (a loading screen):
 // one frame's work at a time.
@@ -224,18 +225,6 @@ void* MainViewport() {
 	return viewports != nullptr ? viewports[0] : nullptr;
 }
 
-// Whether the recenter key went down since the last tick, with the game's own
-// window in front - a key typed into another program is not the game's.
-bool RecenterPressed() {
-	if (g_recenterKey == 0) {
-		return false;
-	}
-	DWORD process = 0;
-	GetWindowThreadProcessId(GetForegroundWindow(), &process);
-	const bool down = process == GetCurrentProcessId() && (GetAsyncKeyState(static_cast<int>(g_recenterKey)) & 0x8000) != 0;
-	return g_recenterEdge.Pressed(down);
-}
-
 void BeginTick() {
 	openvr::HmdMatrix34 head;
 	g.headValid = WaitPoses(head);
@@ -251,7 +240,10 @@ void BeginTick() {
 		                       "camera looks until the headset is tracked",
 		         g.tick);
 	}
-	if (RecenterPressed()) {
+	// The recenter key, as the game itself got it (CauseInputEventHook).
+	if (g_recenter.Take()) {
+		BLVR_LOG("VR: recenter (key %02Xh, tick %u)%s", g_recenterKey, g.tick,
+		         g.headValid ? "" : " - taken with the next head pose the runtime gives");
 		g.referenceSet = false;
 		g_aim.Restart();
 	}
@@ -753,6 +745,16 @@ void* CameraObjectOf(void* controller) {
 // sends itself, and everything while it does not steer, passes as it is.
 int __fastcall CauseInputEventHook(void* viewport, void*, void* input, int key, int action, float delta, int controller,
                                    int unknown) {
+	g_recenter.OnEvent(g_recenterKey, key, action, game::kInputActionPress);
+	if (action != game::kInputActionAxis && g_keysLogged < g_settings.keyLog) {
+		++g_keysLogged;
+		DWORD process = 0;
+		GetWindowThreadProcessId(GetForegroundWindow(), &process);
+		BLVR_LOG("Key: the game takes key %02Xh, action %d, delta %.2f, controller %d (the keyboard's own state of it: %s; "
+		         "the window in front is %s)",
+		         key, action, delta, controller, (GetAsyncKeyState(key & 0xFF) & 0x8000) != 0 ? "down" : "up",
+		         process == GetCurrentProcessId() ? "the game's" : "another program's");
+	}
 	if (!g_sendingLook && viewport == g.viewport) {
 		switch (SortLookEvent(g.aimActive, action == game::kInputActionAxis, key == game::kKeyMouseX,
 		                      key == game::kKeyMouseY)) {
@@ -791,7 +793,16 @@ void AimAtTickStart(void* viewport) {
 	const float playerTurn = g_playerTurn;
 	g_playerTurn = 0.0f;
 	g.aimActive = false;
-	if (!RuntimeActive() || !g_settings.headAim || !g.referenceSet) {
+	// The viewport's input is listened to from the first tick of a session,
+	// aiming or not: the plugin's own keys come that way too.
+	if (!RuntimeActive() ||
+	    (g_causeInputEvent == nullptr &&
+	     !mem::ReplaceVtableSlot("CauseInputEvent", *reinterpret_cast<UInt32*>(viewport), game::kViewportCauseInputEventSlot,
+	                             reinterpret_cast<void*>(&CauseInputEventHook),
+	                             reinterpret_cast<void**>(&g_causeInputEvent)))) {
+		return;
+	}
+	if (!g_settings.headAim || !g.referenceSet) {
 		return;
 	}
 	void* controller = Field<void*>(viewport, game::kViewportActor);
@@ -803,12 +814,6 @@ void AimAtTickStart(void* viewport) {
 		// the mouse are left to the game, and aiming starts afresh when it
 		// comes back.
 		g_aim.Restart();
-		return;
-	}
-	if (g_causeInputEvent == nullptr &&
-	    !mem::ReplaceVtableSlot("CauseInputEvent", *reinterpret_cast<UInt32*>(viewport), game::kViewportCauseInputEventSlot,
-	                            reinterpret_cast<void*>(&CauseInputEventHook),
-	                            reinterpret_cast<void**>(&g_causeInputEvent))) {
 		return;
 	}
 	const Pose relative = RelativeTo(FromMatrix(head), g.referenceYaw, g.referencePosition);

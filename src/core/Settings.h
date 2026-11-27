@@ -92,6 +92,10 @@ struct Settings {
 	// With head-gaze aiming: once a second a log line with what the game's
 	// camera held, where the head looks and what was written.
 	bool aimLog = false;
+	// How many of the game's key events (its viewport's CauseInputEvent, the
+	// axes left out) are written to the log: which keys reach the game, and
+	// as what. 0: none.
+	UInt32 keyLog = 0;
 	// The camera probe (probe/CameraProbe.h): 0 seconds is off.
 	UInt32 cameraProbeAtSecond = 0;
 	// After the probe: the sweep that finds where the game keeps the camera's

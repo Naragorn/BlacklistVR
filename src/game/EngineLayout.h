@@ -48,6 +48,12 @@ constexpr UInt32 kViewportInput = 0x58;
 constexpr int kKeyMouseX = 0xE4;
 constexpr int kKeyMouseY = 0xE5;
 constexpr int kInputActionAxis = 6;
+// A key going down and up arrives the same way, as action 1 and action 5,
+// with Windows' virtual-key code as the key (MEASURED: Enter and F9 posted to
+// the game's window as WM_KEYDOWN / WM_KEYUP, run win-keys - 0Dh and 78h,
+// action 1 then 5; 1 is also Unreal Engine 2's IST_Press, EInputAction).
+constexpr int kInputActionPress = 1;
+constexpr int kInputActionRelease = 5;
 
 // --- The video options block (LeadVideoOptions) ----------------------------
 // (ApplyOptions 0x0066FB10 reads the mode at [1Dh], the mode's width at

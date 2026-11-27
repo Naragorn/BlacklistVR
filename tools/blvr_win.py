@@ -367,6 +367,12 @@ def launch(executable: str, arguments: Sequence[str], working: str, environment:
     return int(info.dwProcessId), int(info.hProcess)
 
 
+def foreground_window() -> int:
+    """The window that gets the keyboard on the player's desktop, 0 for none."""
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    return int(user32.GetForegroundWindow() or 0)
+
+
 def exit_code(process: int) -> Optional[int]:
     """A process's exit code, or None while it runs."""
     code = wintypes.DWORD()

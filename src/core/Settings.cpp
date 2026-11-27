@@ -121,6 +121,7 @@ void LoadSettings(Settings& out) {
 	out.eyeDumpAtSecond = ReadNumber(path, "Debug", "EyeDumpAtSecond", out.eyeDumpAtSecond);
 	out.eyeDumpEverySeconds = ReadNumber(path, "Debug", "EyeDumpEverySeconds", out.eyeDumpEverySeconds);
 	out.aimLog = ReadBool(path, "Debug", "AimLog", out.aimLog);
+	out.keyLog = ReadNumber(path, "Debug", "KeyLog", out.keyLog);
 	out.cameraProbeAtSecond = ReadNumber(path, "Debug", "CameraProbeAtSecond", out.cameraProbeAtSecond);
 	out.cameraSweep = ReadBool(path, "Debug", "CameraSweep", out.cameraSweep);
 	out.lookInjectX = ReadFloat(path, "Debug", "LookInjectX", out.lookInjectX);

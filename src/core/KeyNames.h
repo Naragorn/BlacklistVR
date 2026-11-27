@@ -78,14 +78,23 @@ inline UInt32 KeyByName(const char* text) {
 	return 0;
 }
 
-// A key press seen as "is it down now" once a frame: true once when the key
-// goes down, not again while it is held.
-struct KeyEdge {
-	bool wasDown = false;
-	bool Pressed(bool isDown) {
-		const bool pressed = isDown && !wasDown;
-		wasDown = isDown;
-		return pressed;
+// A key of the plugin's own, taken from the key events the game itself gets
+// (its viewport's CauseInputEvent; the game's key numbers are Windows' for
+// the keyboard - measured for Enter and F9, run win-keys): a press of the
+// wanted key is kept until the frame asks for it, once. A key the game does
+// not get - another program is in front - is thereby not the plugin's
+// either, and a test can press it the way it presses the game's keys.
+struct KeyLatch {
+	bool pressed = false;
+	void OnEvent(UInt32 wanted, int key, int action, int pressAction) {
+		if (wanted != 0 && action == pressAction && key == static_cast<int>(wanted)) {
+			pressed = true;
+		}
+	}
+	bool Take() {
+		const bool was = pressed;
+		pressed = false;
+		return was;
 	}
 };
 

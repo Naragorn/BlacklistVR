@@ -281,6 +281,18 @@ def with_cd_key(config: str) -> str:
     return set_ini_value(config, "User", "CdKeys", f'["{CD_KEY_PLACEHOLDER}"]')
 
 
+def describe_window(window_class: str, title: str, rect: Sequence[int], style: int, in_front: Optional[bool]) -> str:
+    """One line about the game's window for window.txt. in_front: whether it
+    is the window that gets the keyboard - on the player's desktop only; None
+    on the run's own desktop, where nothing is typed."""
+    line = (f"{window_class} '{title}' {rect[2] - rect[0]}x{rect[3] - rect[1]} at ({rect[0]}, {rect[1]}) "
+            f"style {style:08X}")
+    if in_front is None:
+        return line
+    return line + (", in front (it gets the keyboard)" if in_front
+                   else ", NOT in front (another program gets the keyboard)")
+
+
 def changed_files(before: Dict[str, bytes], after: Dict[str, bytes]) -> Tuple[List[str], List[str], List[str]]:
     """What a run did to a folder of the player's: (changed, added, removed)
     relative paths, each list sorted, from the files' contents before and after."""

@@ -395,9 +395,9 @@ class Run:
             if window is not None:
                 if window_seen_at is None:
                     window_seen_at = now
-                described = (f"{window['class']} '{window['title']}' {window['rect'][2] - window['rect'][0]}x"
-                             f"{window['rect'][3] - window['rect'][1]} at ({window['rect'][0]}, {window['rect'][1]}) "
-                             f"style {window['style']:08X}")
+                in_front = win.foreground_window() == window["window"] if self.args.window else None
+                described = logic.describe_window(window["class"], window["title"], window["rect"], window["style"],
+                                                  in_front)
                 if described != last_window:
                     last_window = described
                     line = f"{now - game_seen_at:6.1f} s  {described}"

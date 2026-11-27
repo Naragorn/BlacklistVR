@@ -18,7 +18,7 @@ void Check(bool condition, const char* what) {
 }
 
 using blvr::KeyByName;
-using blvr::KeyEdge;
+using blvr::KeyLatch;
 
 void TestNames() {
 	std::printf("Key names\n");
@@ -34,21 +34,35 @@ void TestNames() {
 	Check(KeyByName("Homer") == 0 && KeyByName("Hom") == 0 && KeyByName("!") == 0, "words that are no key");
 }
 
-void TestEdge() {
-	std::printf("Key edge\n");
-	KeyEdge edge;
-	Check(!edge.Pressed(false), "up: nothing");
-	Check(edge.Pressed(true), "down: pressed once");
-	Check(!edge.Pressed(true), "held: not again");
-	Check(!edge.Pressed(false), "released: nothing");
-	Check(edge.Pressed(true), "down again: pressed again");
+void TestLatch() {
+	std::printf("A key of the plugin's own among the game's key events\n");
+	const int press = 1, release = 5, axis = 6;
+	KeyLatch latch;
+	Check(!latch.Take(), "nothing happened: nothing to take");
+	latch.OnEvent(0x78, 0x78, press, press);
+	Check(latch.Take(), "the key's press: taken once");
+	Check(!latch.Take(), "and not again");
+	latch.OnEvent(0x78, 0x78, release, press);
+	Check(!latch.Take(), "its release is no press");
+	latch.OnEvent(0x78, 0x77, press, press);
+	Check(!latch.Take(), "another key's press is not this key's");
+	latch.OnEvent(0x78, 0x78, axis, press);
+	Check(!latch.Take(), "an axis with the key's number is no press");
+	latch.OnEvent(0, 0, press, press);
+	Check(!latch.Take(), "no key wanted: nothing is a press of it");
+	latch.OnEvent(0x78, 0x78, press, press);
+	latch.OnEvent(0x78, 0x78, press, press);
+	Check(latch.Take() && !latch.Take(), "two presses before anyone asks are one");
+	latch.OnEvent(0x78, 0x78, press, press);
+	latch.OnEvent(0x78, 0x78, release, press);
+	Check(latch.Take(), "a press stays until it is taken, released or not");
 }
 
 }  // namespace
 
 int main() {
 	TestNames();
-	TestEdge();
+	TestLatch();
 	if (g_failures != 0) {
 		std::printf("%d check(s) failed\n", g_failures);
 		return 1;
