@@ -306,6 +306,9 @@ class Run:
                                   capture_output=True, text=True, timeout=120.0)
             if done.returncode != 0:
                 self.notes.append(f"eye dump {dump.name} could not be converted: {done.stderr[:200]}")
+        # The camera probe's memory snapshots, for tools/camdiff.py.
+        for snapshot in sorted((scripts / "BlacklistVR-dumps").glob("camera-*.bin")):
+            shutil.copy2(snapshot, self.run_dir / snapshot.name)
         for left in sorted(self.run_dir.glob("eye-*-L.png")):
             right = left.with_name(left.name.replace("-L.png", "-R.png"))
             if right.is_file():

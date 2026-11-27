@@ -33,6 +33,10 @@ struct Settings {
 	UInt32 eyeDumpCount = 0;
 	UInt32 eyeDumpAtSecond = 90;
 	UInt32 eyeDumpEverySeconds = 5;
+	// The camera probe (probe/CameraProbe.h): 0 seconds is off.
+	UInt32 cameraProbeAtSecond = 0;
+	float lookInjectX = 20.0f;
+	float lookInjectY = 20.0f;
 	// Counts who builds camera scenes and logs it (probe/SceneProbe.h).
 	bool sceneProbe = false;
 	// With the probe: record this many frames in order (probe/FrameTape.h)

@@ -79,6 +79,15 @@ enum class Site : UInt32 {
 	//   the main loop calls it right after the flip (0x0052E668).
 	AdvanceFrame,              // 0x0161CAA0 / 0x018AA440
 
+	// Inside UWindowsViewport's input update (vtable +68h, 0x01AF2880), once a
+	// frame on the game's thread, after the mouse and before the keys: esi =
+	// the viewport (Fusion Fix Mouse.ixx hooks the same instruction).
+	InputUpdateKeys,           // 0x01AF39F9 / 0x01ACC369
+	// void* GetActorCamera(actor): thiscall. The camera object of a player
+	// controller (+6A4h), or null for one whose byte +4Dh is 2 (read; Fusion
+	// Fix Camera.ixx `actorCamera`).
+	GetActorCamera,            // 0x00E5C9A0 / 0x010F2220
+
 	Count
 };
 
@@ -118,6 +127,8 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	 -5, 1, 0, nullptr, 0},
 	{"FlipQueues", "B8 01 00 00 00 31 05 ? ? ? ? 31 05 ? ? ? ? C3", 0, 1, 0, nullptr, 0},
 	{"AdvanceFrame", "FF 05 ? ? ? ? 53 33 DB E8 ? ? ? ? 85 C0 7E 33 56 57 33 F6 6A 00 53 56 E8", 0, 1, 0, nullptr, 0},
+	{"InputUpdateKeys", "83 BE 4C 08 00 00 00 74 10 66 C7 85 FD FE FF FF", 0, 1, 0, nullptr, 0},
+	{"GetActorCamera", "80 79 4D 02 75 03 33 C0 C3 8B 81 A4 06 00 00 C3", 0, 1, 0, nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole
@@ -135,6 +146,8 @@ constexpr UInt32 kViewPoolResetLength = 8;
 inline constexpr UInt8 kSubmitViewEntry[6] = {0x53, 0x8B, 0xDC, 0x83, 0xEC, 0x08};
 //   RenderFrame:    push ebp; mov ebp, esp; push esi; push edi
 inline constexpr UInt8 kRenderFrameEntry[5] = {0x55, 0x8B, 0xEC, 0x56, 0x57};
+//   InputUpdateKeys: cmp dword ptr [esi+84Ch], 0
+inline constexpr UInt8 kInputUpdateKeysSite[7] = {0x83, 0xBE, 0x4C, 0x08, 0x00, 0x00, 0x00};
 //   ThreadingRead:  cmp dword ptr [ebp-4], 0; setne cl
 inline constexpr UInt8 kThreadingReadSite[7] = {0x83, 0x7D, 0xFC, 0x00, 0x0F, 0x95, 0xC1};
 

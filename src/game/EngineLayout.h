@@ -37,6 +37,12 @@ constexpr UInt32 kViewportFullY = 0x508;
 constexpr UInt32 kViewportPixelAspect = 0x50C;   // != 0: the pixel aspect comes from the client (0x005ACD2F)
 constexpr UInt32 kViewportFovByAspect = 0x520;   // != 0: the field of view is widened by the aspect (0x005ACC9D)
 
+// --- AActor --------------------------------------------------------------
+// A player controller's place and direction are the camera's (0x00D0DE00
+// copies them out as the view; 0x00664A10 reads them the same way).
+constexpr UInt32 kActorLocation = 0x9C;          // FVector
+constexpr UInt32 kActorRotation = 0xA8;          // FRotator
+
 // --- The view a viewport is rendered with (built by 0x00664A10) ---------
 // The render functions take a pointer to this; BlacklistVR changes the place
 // and the direction per eye and puts them back.

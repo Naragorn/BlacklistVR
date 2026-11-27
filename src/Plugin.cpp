@@ -11,6 +11,7 @@
 #include "core/Settings.h"
 #include "game/GameImage.h"
 #include "platform/Paths.h"
+#include "probe/CameraProbe.h"
 #include "probe/SceneProbe.h"
 #include "render/DeviceHook.h"
 #include "vr/Director.h"
@@ -43,6 +44,9 @@ void Start() {
 
 	render::InstallDeviceHook();
 	vr::InstallDirector(g_image, g_sites, g_settings);
+	if (g_settings.cameraProbeAtSecond != 0) {
+		probe::InstallCameraProbe(g_sites, g_settings);
+	}
 	if (g_settings.sceneProbe) {
 		probe::InstallSceneProbe(g_sites, g_settings.tapeFrames, g_settings.tapeAtSecond);
 	}

@@ -37,6 +37,21 @@ void ReadText(const char* path, const char* section, const char* key, char* out,
 	}
 }
 
+// Any number with a fraction; a value that is not a number keeps the default.
+float ReadFloat(const char* path, const char* section, const char* key, float fallback) {
+	char value[64];
+	GetPrivateProfileStringA(section, key, "", value, sizeof(value), path);
+	char* end = nullptr;
+	const double read = std::strtod(value, &end);
+	if (value[0] == '\0' || end == value) {
+		return fallback;
+	}
+	if (static_cast<float>(read) != fallback) {
+		BLVR_LOG("Settings: [%s] %s=%.3f", section, key, read);
+	}
+	return static_cast<float>(read);
+}
+
 // A number with a fraction; a value that is not a positive number keeps the
 // default.
 float ReadPositive(const char* path, const char* section, const char* key, float fallback) {
@@ -78,6 +93,9 @@ void LoadSettings(Settings& out) {
 	out.eyeDumpCount = ReadNumber(path, "Debug", "EyeDumpCount", out.eyeDumpCount);
 	out.eyeDumpAtSecond = ReadNumber(path, "Debug", "EyeDumpAtSecond", out.eyeDumpAtSecond);
 	out.eyeDumpEverySeconds = ReadNumber(path, "Debug", "EyeDumpEverySeconds", out.eyeDumpEverySeconds);
+	out.cameraProbeAtSecond = ReadNumber(path, "Debug", "CameraProbeAtSecond", out.cameraProbeAtSecond);
+	out.lookInjectX = ReadFloat(path, "Debug", "LookInjectX", out.lookInjectX);
+	out.lookInjectY = ReadFloat(path, "Debug", "LookInjectY", out.lookInjectY);
 	out.sceneProbe = ReadBool(path, "Debug", "SceneProbe", out.sceneProbe);
 	out.tapeFrames = ReadNumber(path, "Debug", "TapeFrames", out.tapeFrames);
 	out.tapeAtSecond = ReadNumber(path, "Debug", "TapeAtSecond", out.tapeAtSecond);
