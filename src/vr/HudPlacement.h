@@ -89,4 +89,33 @@ inline HudRect PlaceHud(const HudPlane& plane, const CentredFrustum& rendered, U
 	return rect;
 }
 
+// The rectangle the game's interface viewport gets (D3DRenderer::RenderHUD,
+// game/Sites.h HudViewport) so that the interface's stage is the plane
+// `stage` describes.
+//
+// The game lays its 16:9 stage out in the middle of the viewport it is given,
+// as large as fits: across the whole width of a viewport that is narrower
+// than 16:9, over the whole height of a wider one (seen 2026-11-27: the
+// start screen and the Paladin's hints in 2986x3020 and 4326x3368 frames).
+// A viewport of the frame's own shape keeps that layout as it is, only
+// smaller: it is made as wide - or as high - as the stage shall be.
+inline HudRect PlaceHudViewport(const HudPlane& stage, const CentredFrustum& rendered, UInt32 frameWidth,
+                                UInt32 frameHeight, const Pose& eyeInHead) {
+	if (frameWidth == 0 || frameHeight == 0) {
+		return HudRect{};
+	}
+	const float stageAspect = stage.aspect > 1e-3f ? stage.aspect : 16.0f / 9.0f;
+	const float frameAspect = static_cast<float>(frameWidth) / static_cast<float>(frameHeight);
+	HudPlane viewport = stage;
+	viewport.aspect = frameAspect;
+	if (frameAspect > stageAspect) {
+		// The stage fills the viewport's height: the viewport is wider than
+		// the stage by the ratio of the two shapes.
+		const float toRadians = 3.14159265358979f / 180.0f;
+		const float half = std::tan(Clamp(stage.widthDegrees, 1.0f, 178.0f) * 0.5f * toRadians) * frameAspect / stageAspect;
+		viewport.widthDegrees = 2.0f * std::atan(half) / toRadians;
+	}
+	return PlaceHud(viewport, rendered, frameWidth, frameHeight, eyeInHead);
+}
+
 }  // namespace blvr::vr

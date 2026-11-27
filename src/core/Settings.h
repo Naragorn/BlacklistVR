@@ -32,6 +32,15 @@ struct Settings {
 	// plane is 2 units and its far plane 100000 (0x02998550, 0x029A2250),
 	// which reads as centimetres.
 	float worldUnitsPerMetre = 100.0f;
+	// 1: the game's interface - the HUD, the menus - is drawn on a plane in
+	// the room, straight ahead of the head (vr/HudPlacement.h). 0: where the
+	// game draws it, over the whole frame.
+	bool hud = true;
+	// The plane: how far away (metres), how wide the interface's stage is
+	// (degrees), how far its middle lies below straight ahead (degrees).
+	float hudDistance = 2.0f;
+	float hudWidth = 70.0f;
+	float hudLower = 0.0f;
 
 	// [Debug]
 	// A file beside BlacklistVR.asi loaded in place of openvr_api.dll: the

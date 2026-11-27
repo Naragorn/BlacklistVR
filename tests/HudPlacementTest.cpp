@@ -103,6 +103,34 @@ void TestLimits() {
 	Check(shapeless.width == 1000 && std::abs(shapeless.height - 562) <= 1, "no shape is taken as 16:9");
 }
 
+void TestViewport() {
+	std::printf("The viewport the game lays its stage out in\n");
+	HudPlane stage;
+	stage.distance = 2.0f;
+	stage.widthDegrees = 53.130102f;  // the stage: half a tangent to each side
+	stage.aspect = 2.0f;
+
+	// A frame as wide as high: the game puts its stage across the whole width
+	// of the viewport, in the middle of its height. The viewport is as wide
+	// as the stage and has the frame's shape.
+	const HudRect square = PlaceHudViewport(stage, kFrustum, kSide, kSide, EyeAt(0.0f));
+	Check(square.width == 1000 && square.height == 1000, "a square frame: the viewport is the stage's width, and square");
+	Check(square.x == 500 && square.y == 500, "in the middle");
+
+	// A frame wider than the stage (4:1 against 2:1): the stage fills the
+	// viewport's height and half its width, so the viewport is twice as wide.
+	const CentredFrustum wide{2.0f, 0.5f};
+	const HudRect across = PlaceHudViewport(stage, wide, 4000, 1000, EyeAt(0.0f));
+	Check(across.height == 500 && across.width == 2000, "a wide frame: the viewport is the stage's height, and the frame's shape");
+	Check(across.x == 1000 && across.y == 250, "in the middle");
+
+	const HudRect shifted = PlaceHudViewport(stage, kFrustum, kSide, kSide, EyeAt(-0.032f));
+	Check(shifted.x == 516 && shifted.width == 1000, "the eye's offset moves the viewport as it moves the plane");
+
+	const HudRect none = PlaceHudViewport(stage, kFrustum, kSide, 0, EyeAt(0.0f));
+	Check(none.width == 0 && none.height == 0, "no frame: no viewport");
+}
+
 }  // namespace
 
 int main() {
@@ -110,6 +138,7 @@ int main() {
 	TestParallax();
 	TestHeight();
 	TestLimits();
+	TestViewport();
 	if (g_failures != 0) {
 		std::printf("%d check(s) failed\n", g_failures);
 		return 1;

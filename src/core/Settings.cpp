@@ -90,6 +90,10 @@ void LoadSettings(Settings& out) {
 	out.eyeSizedFrame = ReadBool(path, "VR", "EyeSizedFrame", out.eyeSizedFrame);
 	out.renderScale = ReadPositive(path, "VR", "RenderScale", out.renderScale);
 	out.worldUnitsPerMetre = ReadPositive(path, "VR", "WorldUnitsPerMetre", out.worldUnitsPerMetre);
+	out.hud = ReadBool(path, "VR", "Hud", out.hud);
+	out.hudDistance = ReadPositive(path, "VR", "HudDistance", out.hudDistance);
+	out.hudWidth = ReadPositive(path, "VR", "HudWidth", out.hudWidth);
+	out.hudLower = ReadFloat(path, "VR", "HudLower", out.hudLower);
 
 	ReadText(path, "Debug", "OpenVRLibrary", out.openVRLibrary, sizeof(out.openVRLibrary));
 	out.eyeCamera = ReadBool(path, "Debug", "EyeCamera", out.eyeCamera);

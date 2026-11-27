@@ -143,6 +143,18 @@ enum class Site : UInt32 {
 	// writer (sub_66AF40)" and calls it itself).
 	SaveOptions,               // 0x0066AF40 / 0x00909BE0
 
+	// Inside D3DRenderer::RenderHUD (0x016DAE60, thiscall(renderer, char
+	// clear); decompiled 2026-11-27), where the interface's viewport is set
+	// for the last time before the interface is drawn: the arguments of
+	// SetViewport(device, x, y, width, height, 0.0, 1.0) are being pushed.
+	// The site is the instruction after `movss [esp], xmm0` (0x016DB3B7 /
+	// 0x0195AFE4): Fusion Fix WidescreenFix.ixx plants its own hook on those
+	// five bytes ("D3DRenderer__RenderHUD"), and names the same values:
+	//   DirectX 11: push eax (height); mov eax, [ebp-0ACh] (x) - y in edx, width in ecx
+	//   DirectX 9:  push edx (height); mov edx, [ebp-0B4h] (x) - y in ecx, width in eax
+	// (the bytes of both executables read 2026-11-27).
+	HudViewport,               // 0x016DB3BC / 0x0195AFE9
+
 	Count
 };
 
@@ -201,6 +213,8 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"SaveOptions",
 	 "68 ? ? ? ? 64 A1 00 00 00 00 50 83 EC 24 53 56 A1 ? ? ? ? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 8D 45 E8 50 E8 ? ? ? ? 83 C4 04 33 DB 89 5D FC 68",
 	 -5, 1, 0, nullptr, 0},
+	{"HudViewport", "50 8B 85 ? ? ? ? 51 52 50 57 E8 ? ? ? ? 83 C4 1C 8B CB E8", 0, 1, 0, nullptr, 0,
+	 "52 8B 95 ? ? ? ? 50 51 52 56 E8 ? ? ? ? 8B 8D ? ? ? ? 83 C4 1C E8"},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole
@@ -233,6 +247,13 @@ inline constexpr UInt8 kLetterboxEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08}
 inline constexpr UInt8 kInputUpdateKeysSite[7] = {0x83, 0xBE, 0x4C, 0x08, 0x00, 0x00, 0x00};
 //   ThreadingRead:  cmp dword ptr [ebp-4], 0; setne cl
 inline constexpr UInt8 kThreadingReadSite[7] = {0x83, 0x7D, 0xFC, 0x00, 0x0F, 0x95, 0xC1};
+//   HudViewport:    push eax; mov eax, [ebp-0ACh]   (DirectX 11)
+//                   push edx; mov edx, [ebp-0B4h]   (DirectX 9)
+inline constexpr UInt8 kHudViewportSite[7] = {0x50, 0x8B, 0x85, 0x54, 0xFF, 0xFF, 0xFF};
+inline constexpr UInt8 kHudViewportSiteDx9[7] = {0x52, 0x8B, 0x95, 0x4C, 0xFF, 0xFF, 0xFF};
+// Where the viewport's x lies under ebp at that site.
+constexpr UInt32 kHudViewportXBelowEbp = 0xAC;
+constexpr UInt32 kHudViewportXBelowEbpDx9 = 0xB4;
 
 #undef BLVR_SCENE_NODE_PATTERN
 

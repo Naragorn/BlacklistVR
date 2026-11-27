@@ -19,6 +19,7 @@
 #include "vr/EyeProjection.h"
 #include "vr/FrameHooks.h"
 #include "vr/HeadAim.h"
+#include "vr/HudPlacement.h"
 #include "vr/Runtime.h"
 #include "vr/StereoPlan.h"
 #include "vr/VrMath.h"
@@ -460,6 +461,60 @@ void* __fastcall SceneNodeHook(void* node, void*, void* viewport, void* actor, c
 	return built;
 }
 
+// Where the renderer is about to set the interface's viewport, inside an
+// eye's render (game/Sites.h, HudViewport): the viewport becomes the place of
+// the interface's plane in this eye's picture (vr/HudPlacement.h). The game
+// draws its stage into whatever viewport it has, so the HUD and the menus
+// come out on the plane, at its distance, whole in both eyes.
+// Not changed: what the game draws over the whole stage on purpose (a fade,
+// the damage overlay) now covers the plane only, and the game's markers on
+// the world are placed with the game's camera - both open (docs/status.md).
+void __cdecl HudViewportTap(mem::TapContext* context) {
+	if (g.eye < 0 || GetCurrentThreadId() != g.thread || !g_settings.eyeProjection) {
+		return;
+	}
+	const bool dx11 = g_image.directX11;
+	SInt32& x = *reinterpret_cast<SInt32*>(context->ebp -
+	                                       (dx11 ? game::kHudViewportXBelowEbp : game::kHudViewportXBelowEbpDx9));
+	SInt32& y = *reinterpret_cast<SInt32*>(dx11 ? &context->edx : &context->ecx);
+	SInt32& width = *reinterpret_cast<SInt32*>(dx11 ? &context->ecx : &context->eax);
+	SInt32& height = *reinterpret_cast<SInt32*>(dx11 ? &context->eax : &context->edx);
+	static bool s_noted = false;
+	if (x != 0 || y != 0 || width <= 0 || height <= 0) {
+		// Not the whole frame: something else has given the interface a place
+		// already (the renderer's own scale, another plugin). Left alone.
+		if (!s_noted) {
+			s_noted = true;
+			BLVR_LOG("VR: the interface's viewport is %dx%d at (%d, %d), not the whole frame - left as it is", width, height,
+			         x, y);
+		}
+		return;
+	}
+	HudPlane plane;
+	plane.distance = g_settings.hudDistance;
+	plane.widthDegrees = g_settings.hudWidth;
+	plane.lowerDegrees = g_settings.hudLower;
+	const UInt32 frameWidth = static_cast<UInt32>(width), frameHeight = static_cast<UInt32>(height);
+	const HudRect rect = PlaceHudViewport(plane, RenderedFrustum(frameWidth, frameHeight), frameWidth, frameHeight,
+	                                      Headset().eyeToHead[g.eye]);
+	if (rect.width <= 0 || rect.height <= 0) {
+		return;
+	}
+	static SInt32 s_width = 0, s_height = 0;
+	if (frameWidth != static_cast<UInt32>(s_width) || frameHeight != static_cast<UInt32>(s_height)) {
+		s_width = width;
+		s_height = height;
+		BLVR_LOG("VR: the interface is drawn into %dx%d at (%d, %d) of the %s eye's %ux%u frame - a plane %.2f m away, its "
+		         "stage %.0f degrees wide",
+		         rect.width, rect.height, rect.x, rect.y, g.eye == 0 ? "left" : "right", frameWidth, frameHeight,
+		         plane.distance, plane.widthDegrees);
+	}
+	x = rect.x;
+	y = rect.y;
+	width = rect.width;
+	height = rect.height;
+}
+
 // A frame that was not rendered for an eye - a loading screen, a film: both
 // eyes get it as it is, flat, and the compositor's beat paces it. Each eye
 // gets the rectangle it would get of a rendered frame: a point of the
@@ -631,6 +686,12 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		g_runtimeTried = true;
 		BLVR_LOG("VR: the threading tap is missing - the runtime is not started, the game runs flat");
 		return;
+	}
+	if (settings.hud &&
+	    !mem::InstallTap("HudViewport", sites.Get(game::Site::HudViewport),
+	                     image.directX11 ? game::kHudViewportSite : game::kHudViewportSiteDx9,
+	                     sizeof(game::kHudViewportSite), &HudViewportTap)) {
+		BLVR_LOG("VR: the interface's viewport is not tapped - the interface stays where the game draws it");
 	}
 	if (settings.headAim) {
 		g_getActorCamera = reinterpret_cast<GetActorCameraFn>(sites.Get(game::Site::GetActorCamera));
