@@ -1,0 +1,56 @@
+#pragma once
+
+#include "core/Types.h"
+#include "game/EngineTypes.h"
+
+namespace blvr::game {
+
+// Where things lie in the engine's objects, as far as BlacklistVR reads or
+// writes them. Each offset names where it was read: an address is the
+// instruction in Blacklist_DX11_game.exe that uses it; "Fusion Fix" is
+// ThirteenAG/WidescreenFixesPack source/SplinterCellBlacklist.FusionFix at
+// 97af741. The offsets are the same in Blacklist_game.exe where the Fusion
+// Fix uses them for both; the others are UNVERIFIED there.
+
+// --- UGameEngine (from GetEngine) -------------------------------------
+constexpr UInt32 kEngineClient = 0x44;           // UWindowsClient*  (Fusion Fix; 0x005BBCB8)
+
+// --- UWindowsClient ---------------------------------------------------
+constexpr UInt32 kClientViewports = 0x2C;        // UViewport**      (Fusion Fix; 0x005BBCD0)
+constexpr UInt32 kClientViewportCount = 0x30;    //                  (Fusion Fix; 0x005BBCBF)
+
+// --- UViewport ----------------------------------------------------------
+constexpr UInt32 kViewportActor = 0x30;          // the player controller (Fusion Fix; 0x005BBB2E)
+constexpr UInt32 kViewportSizeX = 0x4A0;         // 0x005ACD17
+constexpr UInt32 kViewportSizeY = 0x4A4;         // 0x005ACD23
+// The projection's optional parts, read by the scene's matrix update
+// (0x0058FD70) and handed to the projection builder (0x0162B590):
+constexpr UInt32 kViewportScaleX = 0x4E8;        // with ScaleY: scales the projection (builder flag 1)
+constexpr UInt32 kViewportScaleY = 0x4EC;
+constexpr UInt32 kViewportSubFrustum = 0x4F0;    // != 0: cut a rectangle out of the frustum (builder flag 4)
+constexpr UInt32 kViewportSubLeft = 0x4F4;       // float, fractions of the symmetric frustum's half extents
+constexpr UInt32 kViewportSubRight = 0x4F8;
+constexpr UInt32 kViewportSubTop = 0x4FC;        // positive is up (0x00669006 negates the pixel fraction)
+constexpr UInt32 kViewportSubBottom = 0x500;
+constexpr UInt32 kViewportFullX = 0x504;         // the frame the symmetric frustum belongs to
+constexpr UInt32 kViewportFullY = 0x508;
+constexpr UInt32 kViewportPixelAspect = 0x50C;   // != 0: the pixel aspect comes from the client (0x005ACD2F)
+constexpr UInt32 kViewportFovByAspect = 0x520;   // != 0: the field of view is widened by the aspect (0x005ACC9D)
+
+// --- The view a viewport is rendered with (built by 0x00664A10) ---------
+// The render functions take a pointer to this; BlacklistVR changes the place
+// and the direction per eye and puts them back.
+struct ViewInfo {
+	void* viewport;       // +0x00
+	void* viewActor;      // +0x04
+	Vector location;      // +0x08
+	Rotator rotation;     // +0x14
+};
+static_assert(sizeof(ViewInfo) == 0x20, "the part of the view BlacklistVR knows is 32 bytes");
+
+template <typename T>
+inline T& Field(void* object, UInt32 offset) {
+	return *reinterpret_cast<T*>(static_cast<UInt8*>(object) + offset);
+}
+
+}  // namespace blvr::game

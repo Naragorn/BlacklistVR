@@ -133,6 +133,58 @@ class PluginIniTest(unittest.TestCase):
                 logic.plugin_ini([bad])
 
 
+class GameIniTest(unittest.TestCase):
+    TEXT = "[Engine.Engine]\r\nRender=Render.Render\r\n\r\n[l3d]\r\nAllocateNames=false\r\nThreading=true\r\nShadows=true\r\n\r\n[Other]\r\nThreading=keep\r\n"
+
+    def test_value_replaced_in_its_section_only(self):
+        out = logic.set_ini_value(self.TEXT, "l3d", "Threading", "false")
+        self.assertIn("[l3d]\r\nAllocateNames=false\r\nThreading=false\r\nShadows=true\r\n", out)
+        self.assertIn("[Other]\r\nThreading=keep\r\n", out)
+        self.assertEqual(out.count("\r\n"), self.TEXT.count("\r\n"))
+
+    def test_names_compare_without_case(self):
+        out = logic.set_ini_value(self.TEXT, "L3D", "threading", "false")
+        self.assertIn("Threading=false\r\nShadows", out)
+
+    def test_key_added_at_the_end_of_its_section(self):
+        out = logic.set_ini_value(self.TEXT, "l3d", "LowMemory", "True")
+        self.assertIn("Shadows=true\r\nLowMemory=True\r\n\r\n[Other]", out)
+
+    def test_key_added_to_the_last_section(self):
+        out = logic.set_ini_value("[a]\nx=1\n", "a", "y", "2")
+        self.assertEqual(out, "[a]\nx=1\ny=2\n")
+
+    def test_key_added_to_an_empty_section(self):
+        out = logic.set_ini_value("[a]\n[b]\nx=1\n", "a", "y", "2")
+        self.assertEqual(out, "[a]\ny=2\n[b]\nx=1\n")
+
+    def test_section_added_at_the_end(self):
+        out = logic.set_ini_value("[a]\nx=1\n", "new", "k", "v")
+        self.assertEqual(out, "[a]\nx=1\n\n[new]\nk=v\n")
+        self.assertEqual(logic.set_ini_value("", "new", "k", "v"), "[new]\nk=v\n")
+
+    def test_only_the_first_of_a_repeated_key_is_replaced(self):
+        out = logic.set_ini_value("[a]\nx=1\nx=2\n", "a", "x", "9")
+        self.assertEqual(out, "[a]\nx=9\nx=2\n")
+
+    def test_video_settings(self):
+        text = "[Version]\nVersion=63\n[WinDrv.WindowsClient]\nWindowStyleFinal=1\nFullscreenViewportX=2560\n[SystemValidation]\nvalidationRequired=0\n"
+        out = logic.video_settings(text, ["WindowStyleFinal=0", "FullscreenViewportX=1284", "New=1"])
+        self.assertIn("[WinDrv.WindowsClient]\nWindowStyleFinal=0\nFullscreenViewportX=1284\nNew=1\n[SystemValidation]", out)
+        self.assertEqual(logic.video_settings(text, []), text)
+        for bad in ("NoValue", "=1"):
+            with self.assertRaises(ValueError):
+                logic.video_settings(text, [bad])
+
+    def test_split_setting(self):
+        self.assertEqual(logic.split_setting("l3d.Threading=false"), ("l3d", "Threading", "false"))
+        self.assertEqual(logic.split_setting("D3DDrv.D3DRenderDevice.UseFullscreen=a=b"),
+                         ("D3DDrv.D3DRenderDevice", "UseFullscreen", "a=b"))
+        for bad in ("Threading=false", "l3d.=1", ".k=1", "l3d.k"):
+            with self.assertRaises(ValueError):
+                logic.split_setting(bad)
+
+
 class SmallHelpersTest(unittest.TestCase):
     def test_newest_screenshot(self):
         files = [("/tmp/a.avif", 100.0), ("/tmp/b.avif", 105.0), ("/tmp/c.avif", 90.0)]

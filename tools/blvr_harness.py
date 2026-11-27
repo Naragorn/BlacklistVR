@@ -33,6 +33,11 @@ EXECUTABLES = {
     "dx9": f"{SYSTEM}/Blacklist_game.exe",
     "launcher": "Blacklist_Launcher.exe",
 }
+# The game's video settings in a prefix, relative to its user folder, and the
+# section its values live in.
+VIDEO_SETTINGS = "Documents/Ubisoft/Blacklist/videoSettings.ini"
+VIDEO_SECTION = "WinDrv.WindowsClient"
+
 # Steam starts the launcher with this (appinfo of app 235600, read 2026-11-27).
 LAUNCHER_ARGUMENTS = ["-uplay_steam_mode"]
 
@@ -131,6 +136,63 @@ def plugin_ini(pairs: Sequence[str]) -> str:
             raise ValueError(f"not Section.Key=Value: {pair!r}")
         sections.setdefault(section, []).append(f"{key}={value}")
     return "".join(f"[{section}]\n" + "\n".join(lines) + "\n\n" for section, lines in sections.items())
+
+
+def set_ini_value(text: str, section: str, key: str, value: str) -> str:
+    """An INI text with [section] key set to value: the key's first line in the
+    section replaced, or the key added at the section's end, or the section added
+    at the file's end. Names compare without case; the line endings of the text
+    are kept (the game's files use CRLF)."""
+    newline = "\r\n" if "\r\n" in text else "\n"
+    lines = text.split(newline)
+    inside = False
+    last_in_section = -1
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if inside:
+                break
+            inside = stripped[1:-1].strip().lower() == section.lower()
+            if inside:
+                last_in_section = index
+            continue
+        if not inside:
+            continue
+        if stripped:
+            last_in_section = index
+        name, separator, _old = line.partition("=")
+        if separator and name.strip().lower() == key.lower():
+            lines[index] = f"{name.strip()}={value}"
+            return newline.join(lines)
+    if last_in_section != -1:
+        lines.insert(last_in_section + 1, f"{key}={value}")
+        return newline.join(lines)
+    if lines and lines[-1] == "":
+        lines.pop()
+    lines += ([""] if lines else []) + [f"[{section}]", f"{key}={value}", ""]
+    return newline.join(lines)
+
+
+def video_settings(text: str, pairs: Sequence[str]) -> str:
+    """The game's videoSettings.ini with 'Key=Value' pairs set in its one section of
+    settings."""
+    for pair in pairs:
+        key, separator, value = pair.partition("=")
+        if not separator or not key:
+            raise ValueError(f"not Key=Value: {pair!r}")
+        text = set_ini_value(text, VIDEO_SECTION, key, value)
+    return text
+
+
+def split_setting(pair: str) -> Tuple[str, str, str]:
+    """'Section.Key=Value' -> (section, key, value). The section may contain dots
+    (the game's [D3DDrv.D3DRenderDevice]): the key is what follows the last dot
+    before the '='."""
+    name, separator, value = pair.partition("=")
+    section, dot, key = name.rpartition(".")
+    if not separator or not dot or not section or not key:
+        raise ValueError(f"not Section.Key=Value: {pair!r}")
+    return section, key, value
 
 
 def newest_screenshot(files: Iterable[Tuple[str, float]], since: float) -> Optional[str]:

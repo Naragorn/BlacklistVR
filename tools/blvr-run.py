@@ -85,6 +85,12 @@ def prepare_prefix(prefix: Path, fresh: bool) -> None:
     if not prefix.exists():
         say(f"Copying the player's prefix into the slot ({PLAYER_PREFIX})")
         shutil.copytree(PLAYER_PREFIX, prefix, symlinks=True)
+    # The player's video settings again at every run: a run's own changes
+    # (--video) do not stay in the slot.
+    user = "pfx/drive_c/users/steamuser"
+    source = PLAYER_PREFIX / user / logic.VIDEO_SETTINGS
+    if source.is_file():
+        shutil.copy2(source, prefix / user / logic.VIDEO_SETTINGS)
     registry = prefix / "pfx/user.reg"
     text = registry.read_text(encoding="utf-8", errors="surrogateescape")
     silent = logic.disable_audio(text)
@@ -137,14 +143,38 @@ class Run:
         shutil.copy2(plugin, scripts / "BlacklistVR.asi")
         for extra in self.args.file:
             shutil.copy2(extra, scripts / Path(extra).name)
-        (scripts / "BlacklistVR.ini").write_text(logic.plugin_ini(self.args.ini), encoding="utf-8")
+        ini = list(self.args.ini)
+        if self.args.vr:
+            # The stand-in runtime in place of SteamVR, with the run's head.
+            stand_in = BUILD / "openvr_mock.dll"
+            if not stand_in.is_file():
+                raise SystemExit(f"no stand-in runtime at {stand_in} - build it first")
+            shutil.copy2(stand_in, scripts / "openvr_mock.dll")
+            ini.append("Debug.OpenVRLibrary=openvr_mock.dll")
+            if self.args.poses:
+                shutil.copy2(self.args.poses, scripts / "openvr_mock_poses.txt")
+        else:
+            ini.append("VR.Enabled=0")
+        (scripts / "BlacklistVR.ini").write_text(logic.plugin_ini(ini), encoding="utf-8")
+        # The mirror's own copy of the game's settings takes the run's changes.
+        game_ini = self.game_dir / logic.SYSTEM / "Blacklist.ini"
+        if self.args.game_ini:
+            text = game_ini.read_bytes().decode("latin-1")
+            for pair in self.args.game_ini:
+                text = logic.set_ini_value(text, *logic.split_setting(pair))
+            game_ini.write_bytes(text.encode("latin-1"))
 
     def start(self) -> None:
         executable = str(self.game_dir / logic.EXECUTABLES[self.args.exe])
         arguments = logic.LAUNCHER_ARGUMENTS if self.args.exe == "launcher" else []
         command = logic.launch_command(str(RUNTIME_ENTRY), str(PROTON), executable, arguments,
                                        self.args.width, self.args.height, not self.args.window)
-        env = logic.launch_environment(dict(os.environ), str(self.prefix), str(STEAM), self.args.env)
+        extra = list(self.args.env)
+        if self.args.vr:
+            extra += [f"BLVR_MOCK_HEADSET={self.args.headset}"]
+            extra += [f"BLVR_MOCK_HZ={self.args.hz}"] if self.args.hz else []
+            extra += [f"BLVR_MOCK_IPD={self.args.ipd}"] if self.args.ipd else []
+        env = logic.launch_environment(dict(os.environ), str(self.prefix), str(STEAM), extra)
         self.run_dir.mkdir(parents=True, exist_ok=True)
         (self.run_dir / "launch.txt").write_text(
             " ".join(command) + "\n" + "\n".join(
@@ -265,6 +295,22 @@ class Run:
                 lines = source.read_text(encoding="utf-8", errors="replace").splitlines()
         if not lines:
             self.notes.append("BlacklistVR.log was not written - the plugin did not load")
+        scripts = system / "scripts"
+        if (scripts / "openvr_mock.log").is_file():
+            shutil.copy2(scripts / "openvr_mock.log", self.run_dir / "openvr_mock.log")
+        # The plugin's eye dumps, as PNGs, and each pair side by side.
+        dumps = sorted((scripts / "BlacklistVR-dumps").glob("eye-*.bmp")) if (scripts / "BlacklistVR-dumps").is_dir() else []
+        for dump in dumps:
+            target = self.run_dir / (dump.stem + ".png")
+            done = subprocess.run(["magick", str(dump), "-resize", f"{self.args.shot_width}x>", str(target)],
+                                  capture_output=True, text=True, timeout=120.0)
+            if done.returncode != 0:
+                self.notes.append(f"eye dump {dump.name} could not be converted: {done.stderr[:200]}")
+        for left in sorted(self.run_dir.glob("eye-*-L.png")):
+            right = left.with_name(left.name.replace("-L.png", "-R.png"))
+            if right.is_file():
+                pair = left.with_name(left.name.replace("-L.png", "-pair.png"))
+                subprocess.run(["magick", str(left), str(right), "+append", str(pair)], capture_output=True, timeout=120.0)
         missing = logic.log_marks(lines, self.args.expect)
         for note in self.notes:
             say(f"note: {note}")
@@ -282,6 +328,10 @@ class Run:
             raise SystemExit("a game of this slot is still running - end it or take another --slot")
         INSTANCES.mkdir(parents=True, exist_ok=True)
         prepare_prefix(self.prefix, self.args.fresh_prefix)
+        if self.args.video:
+            video = self.prefix / "pfx/drive_c/users/steamuser" / logic.VIDEO_SETTINGS
+            video.write_text(logic.video_settings(video.read_text(encoding="latin-1"), self.args.video),
+                             encoding="latin-1")
         build_mirror(self.game_dir)
         self.deploy()
         self.start()
@@ -303,8 +353,19 @@ def parse() -> argparse.Namespace:
     p.add_argument("--plugin", default="", help="the BlacklistVR.asi under test (default: build-linux-clangcl)")
     p.add_argument("--file", action="append", default=[], metavar="FILE", help="another file for the scripts folder")
     p.add_argument("--ini", action="append", default=[], metavar="Section.Key=Value")
+    p.add_argument("--game-ini", action="append", default=[], metavar="Section.Key=Value",
+                   help="a value for the mirror's Blacklist.ini")
+    p.add_argument("--video", action="append", default=[], metavar="Key=Value",
+                   help="a value for the slot's videoSettings.ini (FullscreenViewportX=1284)")
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE")
     p.add_argument("--expect", action="append", default=[], metavar="TEXT", help="a text the log must contain")
+    # With the plugin's VR on, against the stand-in runtime (tools/mock-openvr):
+    # no SteamVR, no headset. Without --vr the plugin's VR is off.
+    p.add_argument("--vr", action="store_true")
+    p.add_argument("--headset", choices=("beyond", "dreamair"), default="beyond")
+    p.add_argument("--hz", default="", help="the stand-in's display rate over the headset's own")
+    p.add_argument("--ipd", default="", help="the stand-in's eye distance in millimetres")
+    p.add_argument("--poses", default="", metavar="FILE", help="the stand-in's head over time (tools/mock-openvr/MockRuntime.h)")
     p.add_argument("--width", type=int, default=1920)
     p.add_argument("--height", type=int, default=1080)
     p.add_argument("--shot-every", type=float, default=15.0)

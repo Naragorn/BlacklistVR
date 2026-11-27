@@ -213,19 +213,24 @@ class PEImage:
         # ends the walk. Kept as a hook for images where the tables abut.
         return False
 
-    def function_start(self, va: int, reach: int = 0x4000) -> int | None:
-        """Nearest 'push ebp; mov ebp, esp' at or before va that follows padding or a return."""
+    def function_start(self, va: int, reach: int = 0x8000) -> int | None:
+        """The entry of the function va lies in, by the compiler's layout: functions
+        start on a 16-byte boundary, right after padding (int3), a return or a tail
+        jump. The nearest such boundary at or before va. A heuristic - padding inside
+        a function (before a jump table, say) would be taken for an entry."""
         offset = self.va_to_offset(va)
         if offset is None:
             return None
-        low = max(offset - reach, 0)
-        position = offset
+        low = max(offset - reach, 1)
+        position = offset - ((va - 0) % 16)
         while position >= low:
-            position = self.data.rfind(b"\x55\x8b\xec", low, position + 3)
-            if position == -1:
-                return None
             before = self.data[position - 1]
-            if before in (0xCC, 0xC3, 0x90) or self.data[position - 3] == 0xC2:
+            ends_before = (
+                before in (0xCC, 0xC3)
+                or self.data[position - 3] == 0xC2
+                or self.data[position - 5] == 0xE9
+            )
+            if ends_before and self.data[position] != 0xCC:
                 return self.offset_to_va(position)
-            position -= 1
+            position -= 16
         return None

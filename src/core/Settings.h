@@ -7,7 +7,32 @@ namespace blvr {
 // BlacklistVR.ini beside BlacklistVR.asi. Every key has a default; a missing
 // file is a file of defaults.
 struct Settings {
+	// [VR]
+	// 0: the plugin changes nothing and the game runs flat.
+	bool vrEnabled = true;
+	// "Stereo": both eyes rendered every tick. "AER": one eye a tick, the
+	// eyes taking turns (vr/StereoPlan.h).
+	char stereoMode[16] = "Stereo";
+	// World units to the metre. 100 is DERIVED, not measured: the game's near
+	// plane is 2 units and its far plane 100000 (0x02998550, 0x029A2250),
+	// which reads as centimetres.
+	float worldUnitsPerMetre = 100.0f;
+
 	// [Debug]
+	// A file beside BlacklistVR.asi loaded in place of openvr_api.dll: the
+	// harness's stand-in runtime (tools/mock-openvr).
+	char openVRLibrary[64] = "";
+	// For finding out what a wrong picture comes from. EyeCamera=0: the eyes
+	// keep the game's own camera (no head, no eye offset). EyeProjection=0:
+	// they keep the game's own projection (no eye frustum).
+	bool eyeCamera = true;
+	bool eyeProjection = true;
+	// Writes both eye textures as bitmaps into BlacklistVR-dumps beside the
+	// plugin: EyeDumpCount times, the first EyeDumpAtSecond seconds after the
+	// start, then every EyeDumpEverySeconds.
+	UInt32 eyeDumpCount = 0;
+	UInt32 eyeDumpAtSecond = 90;
+	UInt32 eyeDumpEverySeconds = 5;
 	// Counts who builds camera scenes and logs it (probe/SceneProbe.h).
 	bool sceneProbe = false;
 	// With the probe: record this many frames in order (probe/FrameTape.h)

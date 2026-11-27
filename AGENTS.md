@@ -1,0 +1,78 @@
+# Repository instructions
+
+BlacklistVR is a VR mod for Tom Clancy's Splinter Cell Blacklist (2013): native stereo
+rendering, head tracking, head-gaze aiming, played seated with mouse and keyboard or a
+gamepad ("Luke Ross style" - no motion controllers). An ASI plugin, 32-bit, OpenVR.
+Sister project and source of much of the method: `../OBVR` (Oblivion VR).
+
+## Where things are
+
+- `docs/architecture.md` - what the plugin does in a frame and why it is built that way.
+- `docs/engine.md` - what is known about the game's engine, each fact with its evidence.
+  **Read it before touching rendering, the camera or the frame flow.**
+- `docs/harness.md` - running the game headless with a build under test.
+- `docs/status.md` - what works, what is open, what comes next.
+- `src/game/Sites.h` - the address authority: every code site of the game, its pattern
+  and its two sources. `src/game/EngineLayout.h` - every object offset, with its source.
+
+## Quality and scope rules
+
+- Prefer root-cause fixes over workarounds. "It works now" is not a finding.
+- Two sources for every address or offset before it is used: the disassembly of the
+  shipped executables and one independent source (a run-time observation, the Fusion
+  Fix's source, a second site that agrees). Write both into `Sites.h` / `EngineLayout.h`.
+- Sites are found by byte pattern, never by a bare address, so one table serves
+  `Blacklist_DX11_game.exe` and `Blacklist_game.exe`. A pattern for a function that is
+  detoured starts after the entry's first bytes (another plugin's jump may stand there).
+- Coexist with the Fusion Fix (ThirteenAG, `scripts/SplinterCellBlacklist.FusionFix.asi`):
+  nearly every player has it. A site it also hooks is chained, not refused
+  (`core/EntryPlan.h`).
+- Mark every statement as measured / read, derived, or unverified. Never promote a guess.
+- Test-driven: decisions live in pure headers (no Windows, no game) with a test in
+  `tests/` that exercises every flow, refusals and fallbacks included. Windows and
+  game code is a thin caller.
+- No giant functions or files: a function at or under 100 lines, a file at or under
+  1000.
+- Code, comments, documentation and commit messages in English. No Co-Authored-By or
+  session lines in commits.
+- Without a headset or a runtime the game must run exactly as without the plugin.
+
+## Build and test
+
+```
+cmake -S tests -B build-linux-tests -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_FLAGS=-m32
+cmake --build build-linux-tests && ctest --test-dir build-linux-tests --output-on-failure
+python3 -m unittest discover -s tools -p 'test_*.py' && python3 -m unittest discover -s tools/pe -p 'test_*.py'
+cmake -S . -B build-linux-clangcl -G Ninja -DCMAKE_BUILD_TYPE=Release --toolchain cmake/toolchain-linux-clang-cl.cmake
+cmake --build build-linux-clangcl
+```
+
+The plugin is built with clang-cl against the xwin sysroot under `~/tools/xwin`
+(`cmake/toolchain-linux-clang-cl.cmake` says how it is set up); the same file loads on
+Windows and under Proton.
+
+## Running the game (Linux)
+
+`tools/blvr-run.py` runs the game headless beside the player's own: a slot under
+`~/.local/share/blvr-harness` with a mirror of the game folder and its own Proton
+prefix, inside gamescope's headless backend, silent. `--vr` puts the stand-in OpenVR
+runtime (`tools/mock-openvr`) in SteamVR's place. Steam has to run; SteamVR does not.
+The game reaches the mission (the last checkpoint) about 70 seconds after the start,
+with no input - the player's Fusion Fix skips the intro and the start screen.
+
+- Other sessions measure on this machine (OBVR, OBNG). **Send BUSY to them before a
+  game run and FREE after it** when they have asked for a quiet machine, and keep the
+  game closed while one of them measures.
+- One slot at a time unless you checked that two start together: a second Ubisoft
+  Connect start beside a first one failed once (2026-11-27).
+- The player's game folder and prefix are never written by a harness run. Deploying
+  into the player's game is a separate, deliberate step.
+
+## Reading the executables
+
+- `tools/pescan.py` - patterns, RTTI vtables, call sites, strings, disassembly, without a
+  disassembler database.
+- `tools/decompile.sh 0x<entry> ...` - Ghidra's pseudo-code for single functions in
+  seconds (no full analysis), into `artifacts/decompile/`.
+- Engine lineage: Unreal Engine 2.5 with Ubisoft's renderer ("Lead", `l3d`). The
+  executables carry MSVC RTTI (class names) and are not packed.

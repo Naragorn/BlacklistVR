@@ -1,5 +1,8 @@
 #include "core/Settings.h"
 
+#include <cstdlib>
+#include <cstring>
+
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -25,6 +28,35 @@ UInt32 ReadNumber(const char* path, const char* section, const char* key, UInt32
 	return value;
 }
 
+void ReadText(const char* path, const char* section, const char* key, char* out, UInt32 capacity) {
+	char value[128];
+	GetPrivateProfileStringA(section, key, out, value, sizeof(value), path);
+	if (std::strcmp(value, out) != 0) {
+		BLVR_LOG("Settings: [%s] %s=%s", section, key, value);
+		strncpy_s(out, capacity, value, _TRUNCATE);
+	}
+}
+
+// A number with a fraction; a value that is not a positive number keeps the
+// default.
+float ReadPositive(const char* path, const char* section, const char* key, float fallback) {
+	char value[64];
+	GetPrivateProfileStringA(section, key, "", value, sizeof(value), path);
+	if (value[0] == '\0') {
+		return fallback;
+	}
+	char* end = nullptr;
+	const double read = std::strtod(value, &end);
+	if (end == value || !(read > 0.0)) {
+		BLVR_LOG("Settings: [%s] %s=%s is not a positive number - %.3f kept", section, key, value, fallback);
+		return fallback;
+	}
+	if (static_cast<float>(read) != fallback) {
+		BLVR_LOG("Settings: [%s] %s=%.3f", section, key, read);
+	}
+	return static_cast<float>(read);
+}
+
 }  // namespace
 
 void LoadSettings(Settings& out) {
@@ -35,6 +67,17 @@ void LoadSettings(Settings& out) {
 	}
 	const bool exists = GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
 	BLVR_LOG("Settings: %s%s", path, exists ? "" : " (not there - defaults)");
+
+	out.vrEnabled = ReadBool(path, "VR", "Enabled", out.vrEnabled);
+	ReadText(path, "VR", "StereoMode", out.stereoMode, sizeof(out.stereoMode));
+	out.worldUnitsPerMetre = ReadPositive(path, "VR", "WorldUnitsPerMetre", out.worldUnitsPerMetre);
+
+	ReadText(path, "Debug", "OpenVRLibrary", out.openVRLibrary, sizeof(out.openVRLibrary));
+	out.eyeCamera = ReadBool(path, "Debug", "EyeCamera", out.eyeCamera);
+	out.eyeProjection = ReadBool(path, "Debug", "EyeProjection", out.eyeProjection);
+	out.eyeDumpCount = ReadNumber(path, "Debug", "EyeDumpCount", out.eyeDumpCount);
+	out.eyeDumpAtSecond = ReadNumber(path, "Debug", "EyeDumpAtSecond", out.eyeDumpAtSecond);
+	out.eyeDumpEverySeconds = ReadNumber(path, "Debug", "EyeDumpEverySeconds", out.eyeDumpEverySeconds);
 	out.sceneProbe = ReadBool(path, "Debug", "SceneProbe", out.sceneProbe);
 	out.tapeFrames = ReadNumber(path, "Debug", "TapeFrames", out.tapeFrames);
 	out.tapeAtSecond = ReadNumber(path, "Debug", "TapeAtSecond", out.tapeAtSecond);

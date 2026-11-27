@@ -1,0 +1,2 @@
+# The head at rest, looking straight ahead: the stereo pair's plain case.
+0 0 0 0 0 1.2 0

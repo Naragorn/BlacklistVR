@@ -18,6 +18,18 @@ void InstallDeviceHook();
 using PresentObserver = void (*)(void* caller, UInt32 callerFrame, bool test);
 void SetPresentObserver(PresentObserver observer);
 
+// What the present handler wants done with a frame the game presents.
+struct PresentDecision {
+	bool skip = false;              // do not show it: Present returns S_OK without presenting
+	bool overrideInterval = false;  // present with `interval` in place of the game's own sync interval
+	UInt32 interval = 0;
+};
+
+// Called at every Present that shows a picture (not at the tests), after the
+// observer, with the IDXGISwapChain. One handler; nullptr for none.
+using PresentHandler = PresentDecision (*)(void* swapChain);
+void SetPresentHandler(PresentHandler handler);
+
 // Frames presented since the start: IDXGISwapChain::Present calls that show
 // a picture, the tests not counted.
 UInt32 PresentedFrames();

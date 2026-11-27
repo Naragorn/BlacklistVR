@@ -113,9 +113,30 @@ class ImageTest(unittest.TestCase):
         self.assertEqual(image.callers(IMAGE_BASE + 0x1004), [])
 
     def test_function_start(self):
-        self.assertEqual(self.image.function_start(IMAGE_BASE + 0x100A), IMAGE_BASE + 0x1004)
-        self.assertEqual(self.image.function_start(IMAGE_BASE + 0x1030), IMAGE_BASE + 0x1020)
-        self.assertIsNone(self.image.function_start(IMAGE_BASE + 0x1002))
+        # .text: an entry at +0x10 after int3 padding, one at +0x20 after a ret,
+        # one at +0x30 after "ret 8", and bytes at +0x40 that follow no ending.
+        text = bytearray(b"\x90" * 0x60)
+        text[0x0C:0x10] = b"\xcc\xcc\xcc\xcc"
+        text[0x1F] = 0xC3
+        text[0x2D:0x30] = b"\xc2\x08\x00"
+        image = PEImage(build_image(bytes(text), b"\0" * 0x10, b"\0" * 0x10))
+        base = IMAGE_BASE + 0x1000
+        self.assertEqual(image.function_start(base + 0x10), base + 0x10)
+        self.assertEqual(image.function_start(base + 0x1E), base + 0x10)
+        self.assertEqual(image.function_start(base + 0x25), base + 0x20)
+        self.assertEqual(image.function_start(base + 0x3F), base + 0x30)
+        self.assertEqual(image.function_start(base + 0x5F), base + 0x30)  # +0x40 and +0x50 follow no ending
+        self.assertIsNone(image.function_start(base + 0x08))
+        self.assertIsNone(image.function_start(IMAGE_BASE + 0x9000))
+
+    def test_function_start_skips_padding_itself(self):
+        text = bytearray(b"\x90" * 0x40)
+        text[0x10:0x20] = b"\xcc" * 16  # a boundary inside padding is no entry
+        text[0x0F] = 0xC3
+        image = PEImage(build_image(bytes(text), b"\0" * 0x10, b"\0" * 0x10))
+        base = IMAGE_BASE + 0x1000
+        self.assertEqual(image.function_start(base + 0x25), base + 0x20)
+        self.assertIsNone(image.function_start(base + 0x18))
 
     def test_not_a_pe_is_refused(self):
         with self.assertRaises(ValueError):

@@ -31,6 +31,7 @@ CreateDeviceAndSwapChainFn g_createOriginal = nullptr;
 PresentFn g_presentOriginal = nullptr;
 std::atomic<UInt32> g_presented{0};
 std::atomic<PresentObserver> g_observer{nullptr};
+std::atomic<PresentHandler> g_handler{nullptr};
 
 HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* swapChain, UINT syncInterval, UINT flags) {
 	const bool test = (flags & DXGI_PRESENT_TEST) != 0;
@@ -39,6 +40,17 @@ HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* swapChain, UINT syncInterv
 	}
 	if (const PresentObserver observer = g_observer.load(std::memory_order_relaxed)) {
 		observer(_ReturnAddress(), BLVR_CALLER_FRAME(), test);
+	}
+	if (!test) {
+		if (const PresentHandler handler = g_handler.load(std::memory_order_relaxed)) {
+			const PresentDecision decision = handler(swapChain);
+			if (decision.skip) {
+				return S_OK;
+			}
+			if (decision.overrideInterval) {
+				syncInterval = decision.interval;
+			}
+		}
 	}
 	return g_presentOriginal(swapChain, syncInterval, flags);
 }
@@ -85,6 +97,8 @@ void InstallDeviceHook() {
 	                        reinterpret_cast<void*>(&CreateDeviceAndSwapChainHook),
 	                        reinterpret_cast<void**>(&g_createOriginal));
 }
+
+void SetPresentHandler(PresentHandler handler) { g_handler.store(handler, std::memory_order_relaxed); }
 
 void SetPresentObserver(PresentObserver observer) { g_observer.store(observer, std::memory_order_relaxed); }
 

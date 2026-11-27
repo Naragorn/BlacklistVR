@@ -28,6 +28,9 @@ add_library(BlacklistVR SHARED
 	src/platform/Paths.cpp
 	src/probe/SceneProbe.cpp
 	src/render/DeviceHook.cpp
+	src/render/EyeTargets.cpp
+	src/vr/Director.cpp
+	src/vr/Runtime.cpp
 )
 
 target_include_directories(BlacklistVR PRIVATE src)
@@ -56,4 +59,18 @@ if(MSVC)
 		MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 else()
 	target_compile_options(BlacklistVR PRIVATE -Wall -Wextra)
+endif()
+
+# openvr_mock.dll: a stand-in OpenVR runtime for the harness, with no SteamVR
+# and no headset behind it (tools/mock-openvr). BlacklistVR loads it only when
+# [Debug] OpenVRLibrary names it. Built with the plugin's compiler and
+# headers, so its function tables are the ones the plugin calls; never part
+# of a release.
+add_library(openvr_mock SHARED tools/mock-openvr/MockOpenVR.cpp)
+target_include_directories(openvr_mock PRIVATE src tools/mock-openvr)
+set_target_properties(openvr_mock PROPERTIES OUTPUT_NAME "openvr_mock" PREFIX "" SUFFIX ".dll")
+if(MSVC)
+	target_compile_options(openvr_mock PRIVATE /W4 /permissive-)
+	set_property(TARGET openvr_mock PROPERTY
+		MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()

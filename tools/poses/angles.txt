@@ -1,0 +1,17 @@
+# One angle at a time, each held for five seconds from second 85 on, so that
+# an eye dump every five seconds (first at 87) shows each on its own:
+#   87  straight ahead
+#   92  turned 30 degrees to the left
+#   97  looking 20 degrees up
+#  102  tilted 20 degrees to the left
+#  107  leaned 0.3 m to the right and 0.2 m forward
+# <seconds> <yaw> <pitch> <roll> <x> <y> <z>
+0     0  0  0   0   1.2  0
+89.9  0  0  0   0   1.2  0
+90   30  0  0   0   1.2  0
+94.9 30  0  0   0   1.2  0
+95    0 20  0   0   1.2  0
+99.9  0 20  0   0   1.2  0
+100   0  0 20   0   1.2  0
+104.9 0  0 20   0   1.2  0
+105   0  0  0   0.3 1.2 -0.2

@@ -1,0 +1,176 @@
+# The game's engine
+
+What is known about Splinter Cell Blacklist's engine, as far as BlacklistVR needs it.
+Every statement says how it is known:
+
+- **read** - in the disassembly or Ghidra's decompile of the shipped executable;
+- **measured** - seen in a run of the game (the run's folder under `artifacts/runs/` is named);
+- **Fusion Fix** - in the source of ThirteenAG's fix (`ThirteenAG/WidescreenFixesPack`,
+  `source/SplinterCellBlacklist.FusionFix`, commit 97af741 of 2026-11-27);
+- **derived** - concluded from the above, not seen directly;
+- **unverified** - assumed.
+
+Addresses are `Blacklist_DX11_game.exe`, Steam build 11456152
+(SHA-256 `c6b9f330fac1412f19f32a6fd86edb4c66291a6902611e9433b9b0ea659eb4bc`).
+`src/game/Sites.h` holds the patterns that find the same sites in `Blacklist_game.exe`
+(DirectX 9, SHA-256 `158efc5d0940...`).
+
+## The executables
+
+- Two 32-bit executables in `src/SYSTEM`: `Blacklist_DX11_game.exe` and
+  `Blacklist_game.exe` (DirectX 9). `Blacklist_Launcher.exe -uplay_steam_mode` starts
+  Ubisoft Connect, which starts one of them (read: Steam's appinfo; measured).
+- Not packed: `.text` is 37 MB of plain code. MSVC RTTI is present (6630 class names),
+  among them `UGameEngine`, `UViewport`, `UWindowsViewport`, `FCameraSceneNode`,
+  `UD3DRenderDevice` - Unreal Engine 2.5 names (read).
+- The DirectX 11 executable imports one function from `d3d11.dll`,
+  `D3D11CreateDeviceAndSwapChain`, and gets its swap chain from it: 1920x1080 in the
+  harness, `DXGI_FORMAT_R8G8B8A8_UNORM`, two buffers, `DXGI_SWAP_EFFECT_DISCARD`
+  (measured: `first-light`).
+- An ASI loader (`version.dll`, Ultimate ASI Loader) and the Fusion Fix are part of the
+  player's installation; under Proton the loader needs `WINEDLLOVERRIDES=version=n,b`.
+
+## One frame
+
+The main loop is `0x0044E5F0` (read). Each pass:
+
+1. `UGameEngine::Tick` (engine vtable +7Ch, `0x00651AB0`). Inside it:
+   - the player controller's tick (`0x005BD5F0`) builds a camera scene with the field of
+     view widened by 40 degrees and a far plane of 5000 and keeps it in the controller -
+     not the picture's camera (read; measured: the `FovNearFar` caller `0x005BD8BE`);
+   - the camera code builds a few more scenes for its own reckoning (callers
+     `0x00D4CF6D`, `0x00DC6931`);
+   - the client's tick (`0x01AF0670`) repaints every viewport: `UWindowsViewport::Repaint`
+     (`0x01AF19E0`) calls the engine's Draw (vtable +80h, `0x005BBAB0`).
+2. Draw builds the viewport's view (`0x00664A10`: the view actor, and through the
+   controller's virtual +54Ch its place and direction) and calls **RenderViewport**
+   (`0x00668D10`). Afterwards it builds one more camera scene from the same view only to
+   copy three matrices into the viewport (+6D4h), which the game's own reckoning reads.
+3. RenderViewport calls **SubmitView** (`0x006687D0`) once for each view: the split
+   screen's second viewport (engine +25Ch), the player's own, a third viewport (engine
+   +260h) and a list of render-target views (engine +264h). SubmitView builds the camera
+   scene (the `Fov2NearFar` constructor, near plane 2, far plane 100000), walks the world
+   and queues a "render this view" command (`0x00667990`). RenderViewport then draws the
+   interface, and - when the renderer's threading is off - calls **RenderFrame**
+   (`0x0161D210`) itself.
+4. After the tick the main loop calls `0x0052E360`: it waits for the render job, asks
+   the swap chain whether the window is occluded (a Present with `DXGI_PRESENT_TEST`,
+   `0x016035A0`), **flips the command queues** (`0x0161CA80`) and, with threading on,
+   starts the next render job.
+
+All read in the decompile; the order measured with the probe's tape (`probe-tape`,
+`threading-off`).
+
+### The renderer's thread
+
+- `[l3d] Threading` in `Blacklist.ini` (default true) becomes the renderer options' byte
+  +1D3h (read: `0x0052B850` reads it, `0x0052B922` stores it; the options are
+  `*(*(0x033E7D80) + 8)`).
+- Threading on: RenderFrame runs as a job on a second thread (`0x0161D400`); the game
+  thread only queues. Measured: `probe-tape` - every view step and the real Present on
+  thread 572, the scenes on thread 412.
+- Threading off: RenderViewport calls RenderFrame on the game's thread. Measured:
+  `threading-off` - Present's call stack is
+  `0x01603614 < 0x016D83E7 < 0x006693CF < 0x005BBB2E < 0x01AF1A44 < 0x01AF0703 < 0x00652CF9 < 0x0044EA47`.
+  The picture is the same as with threading on (the run's screenshot).
+
+### The frame's command queues: a frame late
+
+- What the game side wants rendered goes into command queues with two sides
+  (`0x0161A0F0`, `0x0161A120`; fifteen queues a thread). RenderFrame runs the read side
+  (`0x0161D0C0`); a run empties it. `0x0161CA80` flips the sides, `0x0161CAA0` counts
+  the frame and trims the buffers (read).
+- The flip has one caller, the main loop's end-of-tick function. So **a view is
+  rendered one frame after it was submitted**, with threading on or off (derived from
+  the code; measured through its consequence below).
+- Measured (`vr-first`, `vr-tape`, 2026-11-27): calling RenderViewport twice in one tick
+  does not render two frames. The next tick's first RenderFrame finds two views queued
+  and prepares and renders both into one frame (view indices 0 and 4), the second finds
+  none (no view step between `ViewPoolReset` and `Present`). The picture loses most of
+  the level's buildings - the two views share the visibility jobs, which the Fusion Fix
+  describes for the split screen (Splitscreen.ixx, "Software occlusion culling").
+
+### The view steps on the render side
+
+- RenderFrame resets the render context's view pool (`0x0175D520`), then for each queued
+  view prepares it (`0x016DF290`, index set at `0x0174B47E`) and renders it
+  (`0x016DF020` -> `0x016DBA90`), then presents (`0x016D83C0` -> `0x016035E0`). One view
+  a frame in the Benghazi alley (measured: `probe-tape`).
+- The real Present is `swapChain->Present(syncInterval, occluded ? TEST : 0)` with the
+  interval at device +12Ch (read: `0x016035E0`).
+
+## The camera scene
+
+`FCameraSceneNode` has four constructors that start alike (`Sites.h`). thiscall,
+`(viewport, viewActor, FVector* origin, FRotator* rotation, float fov[, fov2][, near, far])`.
+Read in the first (`0x005ACB60`):
+
+| Offset | What |
+| --- | --- |
+| +0x10 | the viewport |
+| +0x20, +0x60, +0xA0, +0xE0 | matrices: world to camera, the rotation, a product, the projection |
+| +0x2A0 | the origin |
+| +0x2AC | the view direction, `(cos p cos y, cos p sin y, sin p)` from the sine table at `0x0330C5BC` |
+| +0x2DC | the view actor |
+| +0x2E8 | the rotation: pitch, yaw, roll, 65536 to the turn |
+| +0x2F4, +0x304 | the field of view and the second one, degrees, horizontal |
+| +0x2F8, +0x2FC | the frame's width and height (viewport +4A0h, +4A4h) |
+| +0x300 | the pixel aspect |
+
+The constructors end in the matrix update `0x0058FD70(near, far)`, which builds the
+projection with `0x0162B590`:
+
+```
+t  = tan(fov / 2)                     fov in degrees, horizontal
+sx = 1 / t
+sy = (1 / t) * (width * pixelAspect / height)
+flag 4 (viewport +4F0h != 0): a rectangle [L, R] x [B, T] cut out of that frustum,
+       in fractions of its half extents (viewport +4F4h L, +4F8h R, +4FCh T, +500h B,
+       the frame the frustum belongs to at +504h, +508h):
+  sx *= 2 / (R - L)      ox = (R + L) / (L - R)
+  sy *= 2 / (T - B)      oy = (B + T) / (B - T)
+projection (row vectors):  [ sx 0 0 0 ] [ 0 sy 0 0 ] [ ox oy q 1 ] [ 0 0 -near*q 0 ],  q = far / (far - near)
+```
+
+Camera space is x right, y up, z forward (read: the axis swap in `0x0058FD70`). The
+engine uses the cut rectangle for a clipped third viewport (`0x00668F8E` and on). It is
+what gives an eye its asymmetric frustum without touching a matrix: `vr/EyeProjection.h`.
+
+`viewport +520h != 0` widens the field of view by the frame's aspect (`0x008C04A0`).
+
+The rotation's sense is **read for pitch and yaw** (the direction above) and
+**unverified for roll**: `vr/VrMath.h` assumes Unreal's rotation matrix (a positive roll
+is clockwise as the viewer sees it). To be settled with a tilted head in the harness.
+
+## Units
+
+Unverified: 100 world units to the metre. Derived from the near plane (2) and the far
+plane (100000) reading as centimetres. `[VR] WorldUnitsPerMetre` sets it.
+
+## Timings (measured, RTX 4090, 1920x1080, the Benghazi alley after the first checkpoint)
+
+| What | Value | Run |
+| --- | --- | --- |
+| Menu, threading on | about 240 frames a second | `first-light` |
+| Mission, vsync | 60 frames a second | `probe-stacks` |
+| Render thread, one frame: view pool reset to Present | 2.3 ms | `probe-tape` |
+| Threading off: scene built to Present returned | 2.8 ms | `threading-off` |
+| Threading off: tick's start to the scene | 1.3 ms | `threading-off` |
+
+One run each; the scene is light.
+
+## Fusion Fix findings used here
+
+From its Splitscreen.ixx, Camera.ixx and Mouse.ixx, each checked against the executable
+where BlacklistVR relies on it:
+
+- `GetEngine` (`0x00532210`); engine +44h the client, client +2Ch / +30h the viewports;
+  viewport +30h the player controller, +4A0h / +4A4h the size (checked: used the same way
+  at `0x005BBCB8`, `0x005ACD17`).
+- The four scene constructors and their argument lists (checked: `Sites.h`).
+- The split screen's problems with two views in one frame: shared visibility jobs,
+  cascade slots, flare queries, ambient occlusion on a view smaller than the buffers,
+  reflections that do not fit the view pool. BlacklistVR renders one view a frame and
+  does not meet them.
+- Mouse look arrives as `IK_MouseX` / `IK_MouseY` axis events through
+  `UWindowsViewport::CauseInputEvent` (vtable +78h). Not used yet (head-gaze aiming).

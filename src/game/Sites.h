@@ -45,6 +45,40 @@ enum class Site : UInt32 {
 	//   Resets the render context's view pool once a frame: ecx = context.
 	ViewPoolReset,             // 0x0175D520 / 0x019D6A90
 
+	// void RenderViewport(ViewInfo*): cdecl. Everything a viewport shows in
+	// one frame: the views of the world (the split screen's, the player's,
+	// the render targets'), the interface, and - with the renderer's
+	// threading off - the rendering and the present itself. Called by the
+	// engine's Draw (vtable +80h, 0x005BBAB0, at 0x005BBB29); read in Ghidra's
+	// decompile 2026-11-27, and seen at run time: the present's call stack
+	// with threading off is 0x01603614 < 0x016D83E7 < 0x006693CF (inside this
+	// function) < 0x005BBB2E.
+	RenderViewport,            // 0x00668D10 / 0x00907B30
+	// void SubmitView(ViewInfo*, views*, renderTarget*): cdecl. Builds the
+	// camera scene (the Fov2NearFar constructor, at 0x006688D2) for one view
+	// and renders the world through it. RenderViewport calls it once for
+	// each view; the player's own with a null render target (0x00668EB9).
+	SubmitView,                // 0x006687D0 / 0x009075F0
+	// Inside the function that reads the [l3d] settings (0x0052B850), where
+	// the value read for "Threading" is about to become the renderer's
+	// threading flag (options +1D3h, stored at 0x0052B922): [ebp-4] holds it.
+	ThreadingRead,             // 0x0052B91B / 0x007D5B4B
+
+	// The renderer's frame and its command queues (decompiled 2026-11-27;
+	// docs/engine.md "The frame's command queues" has the whole picture).
+	//   char RenderFrame(renderer*, scene*): cdecl. Runs what the game side
+	//   queued (0x0161D0C0), renders the queued views and presents. Called by
+	//   RenderViewport when the renderer's threading is off (0x006693CA), and
+	//   by the render thread's job otherwise (0x0161D48C).
+	RenderFrame,               // 0x0161D210 / 0x018AABB0
+	//   void FlipQueues(): swaps the queues' two sides - what the game side
+	//   wrote becomes what the renderer runs next. One caller, the main loop's
+	//   end-of-tick function (0x0052E663).
+	FlipQueues,                // 0x0161CA80 / 0x018AA420
+	//   void AdvanceFrame(): the queue frame counter and the queues' upkeep;
+	//   the main loop calls it right after the flip (0x0052E668).
+	AdvanceFrame,              // 0x0161CAA0 / 0x018AA440
+
 	Count
 };
 
@@ -70,6 +104,20 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	 nullptr, 0},
 	{"PrepareViewIndexSet", "8B 07 89 82 6C 02 00 00 8B 0E 8B 41 14 8A 90 E9 01 00 00", 8, 1, 0, nullptr, 0},
 	{"ViewPoolReset", "33 C0 89 81 ? ? 00 00 89 41 1C 89 81 ? ? 00 00", 0, 1, 0, nullptr, 0},
+	{"RenderViewport",
+	 "68 ? ? ? ? 64 A1 00 00 00 00 50 81 EC A0 00 00 00 53 56 57 A1 ? ? ? ? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 "
+	 "E8 ? ? ? ? 50 E8 ? ? ? ? 33 DB 83 C4 04",
+	 -5, 1, 0, nullptr, 0},
+	{"SubmitView",
+	 "83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC 6A FF 68 ? ? ? ? 64 A1 00 00 00 00 50 53 81 EC ? ? 00 00 "
+	 "A1 ? ? ? ? 33 C5 89 45 EC 56 57 50 8D 45 F4 64 A3 00 00 00 00 8B 7B 08 8B 07 83 B8 BC 06 00 00 00 8B 73 0C",
+	 -6, 1, 0, nullptr, 0},
+	{"ThreadingRead", "83 7D FC 00 0F 95 C1 88 8E D3 01 00 00", 0, 1, 0, nullptr, 0},
+	{"RenderFrame",
+	 "E8 ? ? ? ? E8 ? ? ? ? 8B F8 8B CF E8 ? ? ? ? 8B F0 8B 06 8B 90 C4 00 00 00 8B CE FF D2 80 3D ? ? ? ? 00 0F 85",
+	 -5, 1, 0, nullptr, 0},
+	{"FlipQueues", "B8 01 00 00 00 31 05 ? ? ? ? 31 05 ? ? ? ? C3", 0, 1, 0, nullptr, 0},
+	{"AdvanceFrame", "FF 05 ? ? ? ? 53 33 DB E8 ? ? ? ? 85 C0 7E 33 56 57 33 F6 6A 00 53 56 E8", 0, 1, 0, nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole
@@ -80,6 +128,15 @@ inline constexpr UInt8 kRenderViewEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08
 inline constexpr UInt8 kPrepareViewSite[5] = {0x8B, 0x0E, 0x8B, 0x41, 0x14};
 //   ViewPoolReset:       xor eax, eax; mov [ecx+20D0h], eax   (the offset differs per executable)
 constexpr UInt32 kViewPoolResetLength = 8;
+
+// The entries BlacklistVR detours, and the game's own bytes of them.
+//   RenderViewport: push ebp; mov ebp, esp; push -1          (as the scene constructors)
+//   SubmitView:     push ebx; mov ebx, esp; sub esp, 8
+inline constexpr UInt8 kSubmitViewEntry[6] = {0x53, 0x8B, 0xDC, 0x83, 0xEC, 0x08};
+//   RenderFrame:    push ebp; mov ebp, esp; push esi; push edi
+inline constexpr UInt8 kRenderFrameEntry[5] = {0x55, 0x8B, 0xEC, 0x56, 0x57};
+//   ThreadingRead:  cmp dword ptr [ebp-4], 0; setne cl
+inline constexpr UInt8 kThreadingReadSite[7] = {0x83, 0x7D, 0xFC, 0x00, 0x0F, 0x95, 0xC1};
 
 #undef BLVR_SCENE_NODE_PATTERN
 
