@@ -11,6 +11,7 @@
 #include "core/Settings.h"
 #include "game/GameImage.h"
 #include "platform/Paths.h"
+#include "probe/AccessWatch.h"
 #include "probe/CameraProbe.h"
 #include "probe/SceneProbe.h"
 #include "render/DeviceHook.h"
@@ -46,6 +47,9 @@ void Start() {
 	vr::InstallDirector(g_image, g_sites, g_settings);
 	if (g_settings.cameraProbeAtSecond != 0) {
 		probe::InstallCameraProbe(g_sites, g_settings);
+	}
+	if (g_settings.watchAtSecond != 0) {
+		probe::InstallAccessWatch(g_sites, g_settings);
 	}
 	if (g_settings.sceneProbe) {
 		probe::InstallSceneProbe(g_image, g_sites, g_settings.tapeFrames, g_settings.tapeAtSecond);

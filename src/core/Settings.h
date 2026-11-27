@@ -13,10 +13,9 @@ struct Settings {
 	// "Stereo": both eyes rendered every tick. "AER": one eye a tick, the
 	// eyes taking turns (vr/StereoPlan.h).
 	char stereoMode[16] = "Stereo";
-	// 1: the game's camera, and with it the aim, follows where the head looks;
-	// the mouse turns the body and cannot look up or down (vr/HeadAim.h).
-	// 0: the head only looks around, the game's camera stays the mouse's or
-	// the stick's.
+	// 1: the aim is where the head looks; the camera stays the mouse's or the
+	// stick's, which turn it round the player and cannot look up or down
+	// (vr/GazeAim.h). 0: the head only looks around, the aim is the camera's.
 	bool headAim = true;
 	// The key that takes where the head looks now as "straight ahead" (a
 	// letter, F1 to F24, a name like Home, a code like 0x78; None: no key).
@@ -98,6 +97,12 @@ struct Settings {
 	UInt32 keyLog = 0;
 	// The camera probe (probe/CameraProbe.h): 0 seconds is off.
 	UInt32 cameraProbeAtSecond = 0;
+	// The access watch (probe/AccessWatch.h): who writes and reads four bytes
+	// of the player's camera. 0: off.
+	UInt32 watchAtSecond = 0;
+	char watchHolder[16] = "camera";
+	char watchOffset[16] = "88";
+	UInt32 watchTicks = 3;
 	// After the probe: the sweep that finds where the game keeps the camera's
 	// heading (probe/CameraProbe.cpp).
 	bool cameraSweep = false;

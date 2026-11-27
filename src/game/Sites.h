@@ -155,6 +155,17 @@ enum class Site : UInt32 {
 	// (the bytes of both executables read 2026-11-27).
 	HudViewport,               // 0x016DB3BC / 0x0195AFE9
 
+	// Rotator* CameraRotation(cameraActor, Rotator* out): thiscall, ret 4.
+	// Where the player's camera looks, for the game's logic: the rotation the
+	// camera object (actor +61Ch) keeps at +1530h, or zeros without one.
+	// Read in the decompile (55 bytes). MEASURED with the access watch (run
+	// win-watch-1534): once a tick the player controller's tick asks through
+	// it (0x00E7120F in the controller's own accessor 0x00E711D0, called at
+	// 0x00E822C4) and writes the answer to the controller's view rotation
+	// (+5D8h, 0x00E822D5); eight other callers (0x01416890 ... 0x014BB540).
+	// The camera's own update and the renderer do not go through it.
+	CameraRotation,            // 0x00D1BE90 / 0x00FB1B10
+
 	Count
 };
 
@@ -215,6 +226,8 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	 -5, 1, 0, nullptr, 0},
 	{"HudViewport", "50 8B 85 ? ? ? ? 51 52 50 57 E8 ? ? ? ? 83 C4 1C 8B CB E8", 0, 1, 0, nullptr, 0,
 	 "52 8B 95 ? ? ? ? 50 51 52 56 E8 ? ? ? ? 8B 8D ? ? ? ? 83 C4 1C E8"},
+	{"CameraRotation", "1C 06 00 00 8B 45 08 33 D2 3B CA 74 19 F3 0F 7E 81 30 15 00 00 8B 89 38 15 00 00 66 0F D6 00", -5, 1, 0,
+	 nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole
@@ -243,6 +256,8 @@ inline constexpr UInt8 kApplyOptionsEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x
 inline constexpr UInt8 kApplyOptionsEntryDx9[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08};
 //   Letterbox:      push ebp; mov ebp, esp; sub esp, 8
 inline constexpr UInt8 kLetterboxEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08};
+//   CameraRotation: push ebp; mov ebp, esp; mov ecx, [ecx+61Ch]
+inline constexpr UInt8 kCameraRotationEntry[9] = {0x55, 0x8B, 0xEC, 0x8B, 0x89, 0x1C, 0x06, 0x00, 0x00};
 //   InputUpdateKeys: cmp dword ptr [esi+84Ch], 0
 inline constexpr UInt8 kInputUpdateKeysSite[7] = {0x83, 0xBE, 0x4C, 0x08, 0x00, 0x00, 0x00};
 //   ThreadingRead:  cmp dword ptr [ebp-4], 0; setne cl

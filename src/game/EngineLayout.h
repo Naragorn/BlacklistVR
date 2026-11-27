@@ -115,16 +115,27 @@ constexpr UInt32 kControllerViewYaw = 0x5DC;
 // answer).
 constexpr UInt32 kCameraActorObject = 0x61C;
 constexpr UInt32 kCameraOwner = 0x1C;
-constexpr UInt32 kCameraObjectSize = 0xC0;       // as far as BlacklistVR reads it
-// In the camera object, engine units. MEASURED with the camera probe (run
-// win-camera-probe of 20:02): look input on the vertical axis alone moved
-// +84h from 0 to -15321, on the horizontal axis alone +88h from -207 to
-// 17036 - the direction without the camera's sway. +6Ch, +70h and +74h hold
-// pitch, yaw and roll WITH the sway (-12, -218, -61 at rest; 0x00D8E300
-// compares +6Ch and +70h with the camera mode's limits), +B8h and +BCh
-// follow +84h and +88h, +98h and +A8h hold the same angles in radians.
-constexpr UInt32 kCameraPitch = 0x84;
-constexpr UInt32 kCameraYaw = 0x88;
+constexpr UInt32 kCameraObjectSize = 0x153C;     // as far as BlacklistVR reads it
+// In the camera object, engine units.
+//   +1530h  the camera's rotation - pitch, yaw, roll. This is where the game
+//           KEEPS the direction: each tick's update starts from it (0x00DAE270
+//           copies it to +6Ch), adds the look input and writes it back
+//           (0x00D6D810: +1530h = +6Ch, before the sway is added). The game's
+//           logic reads it through CameraRotation (game/Sites.h).
+//   +6Ch    the rotation the update works on; after the update it holds the
+//           sway too (-218 for a heading of -207 at rest) and is what the
+//           later steps of the update read.
+//   +84h    last tick's +1530h, kept for the camera's turning speed
+//           (0x00D2B520). An earlier reading took +84h / +88h for the
+//           direction itself; written at a tick's start they are overwritten.
+//   +E0h    the camera's place, three floats; +1524h a copy the update makes.
+// Read in the decompiles named; MEASURED with the access watch (runs
+// win-watch-yaw, win-watch-1534, win-watch-camera-70, win-watch-E0,
+// win-watch-camera-1524 of 2026-11-27: who writes and reads each, in a
+// tick's order) and with the camera probe (run win-camera-probe: look input
+// moved +84h / +88h, a tick behind).
+constexpr UInt32 kCameraRotation = 0x1530;
+constexpr UInt32 kCameraLocation = 0xE0;
 
 // The controller's camera flags: bit 2 is set while the game directs the
 // camera itself - a film, a scripted shot (Fusion Fix Camera.ixx: `cinematic

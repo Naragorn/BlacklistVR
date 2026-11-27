@@ -60,7 +60,7 @@ blvr_test(eye_frame EyeFrameTest.cpp)
 blvr_test(eye_projection EyeProjectionTest.cpp)
 blvr_test(frame_options FrameOptionsTest.cpp)
 blvr_test(key_names KeyNamesTest.cpp)
-blvr_test(head_aim HeadAimTest.cpp)
+blvr_test(gaze_aim GazeAimTest.cpp)
 
 # site-check: the site table against the game's executables on disk
 # (tools/site-check.cpp). A ctest entry only where the game is installed.
@@ -76,3 +76,4 @@ blvr_test(span_stats SpanStatsTest.cpp)
 blvr_test(present_policy PresentPolicyTest.cpp)
 blvr_test(hud_placement HudPlacementTest.cpp)
 blvr_test(flat_screen FlatScreenTest.cpp)
+blvr_test(access_ledger AccessLedgerTest.cpp)

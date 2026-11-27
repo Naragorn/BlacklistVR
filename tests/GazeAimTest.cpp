@@ -1,0 +1,108 @@
+// Checks head-gaze aiming (vr/GazeAim.h): when the game is told that its
+// camera looks where the head looks, what direction that is, and what
+// becomes of the player's own look input.
+
+#include <cstdio>
+#include <cstdlib>
+
+#include "vr/GazeAim.h"
+
+namespace {
+
+using namespace blvr;
+using namespace blvr::vr;
+
+int g_failures = 0;
+
+void Check(bool condition, const char* what) {
+	if (condition) {
+		std::printf("  ok    %s\n", what);
+	} else {
+		std::printf("  FAIL  %s\n", what);
+		++g_failures;
+	}
+}
+
+constexpr float kDegrees = 3.14159265358979f / 180.0f;
+
+bool Near(SInt32 a, SInt32 b, SInt32 within = 2) { return std::abs(a - b) <= within; }
+
+void TestWhen() {
+	std::printf("When the gaze aims\n");
+	GazeState state;
+	state.wanted = true;
+	state.reference = true;
+	state.headPose = true;
+	state.playersCamera = true;
+	Check(GazeAims(state), "wanted, a reference, a head pose, the player's own camera: it aims");
+	GazeState off = state;
+	off.wanted = false;
+	Check(!GazeAims(off), "[VR] HeadAim=0: the game's camera aims");
+	off = state;
+	off.reference = false;
+	Check(!GazeAims(off), "no reference yet: straight ahead is not known");
+	off = state;
+	off.headPose = false;
+	Check(!GazeAims(off), "no head pose: nothing to aim with");
+	off = state;
+	off.playersCamera = false;
+	Check(!GazeAims(off), "no camera of the player's own: a menu, a loading screen");
+	off = state;
+	off.cinematic = true;
+	Check(!GazeAims(off), "a film or a scripted shot: the camera is the game's");
+}
+
+void TestDirection() {
+	std::printf("Where the gaze looks\n");
+	const game::Rotator camera = {1200, -207, 35};  // the game's own pitch, heading and roll
+	game::Rotator gaze = GazeRotation(camera, Pose{});
+	Check(gaze.yaw == -207, "the head straight ahead: the camera's heading");
+	Check(gaze.pitch == 0, "and level - the camera's own pitch is not the gaze's");
+	Check(gaze.roll == 35, "the camera's roll stays the camera's");
+
+	gaze = GazeRotation(camera, YawPose(30.0f * kDegrees));  // to the left
+	Check(Near(gaze.yaw, -207 - 5461) && gaze.pitch == 0, "30 degrees to the left: 5461 units less heading");
+	gaze = GazeRotation(camera, PitchPose(20.0f * kDegrees));
+	Check(Near(gaze.pitch, 3641) && Near(gaze.yaw, -207), "20 degrees up: 3641 units of pitch, the heading as it was");
+	gaze = GazeRotation(camera, Compose(YawPose(-40.0f * kDegrees), PitchPose(-15.0f * kDegrees)));
+	Check(Near(gaze.yaw, -207 + 7282) && Near(gaze.pitch, -2731), "40 degrees to the right and 15 down");
+	gaze = GazeRotation(camera, RollPose(25.0f * kDegrees));
+	Check(Near(gaze.yaw, -207) && gaze.pitch == 0 && gaze.roll == 35, "a tilted head aims where an upright one does");
+
+	// The heading is the camera's own number plus the head's turn: no jump
+	// where the camera's heading has gone round more than once.
+	const game::Rotator far = {0, 70000, 0};
+	gaze = GazeRotation(far, YawPose(-90.0f * kDegrees));
+	Check(Near(gaze.yaw, 70000 + 16384), "a heading beyond a full turn keeps its count");
+	const game::Rotator behind = {0, 32000, 0};
+	gaze = GazeRotation(behind, YawPose(-10.0f * kDegrees));
+	Check(Near(gaze.yaw, 32000 + 1820), "across the half turn: on, not round the other way");
+
+	Pose leaning;
+	leaning.position = {0.3f, -0.1f, 0.2f};
+	gaze = GazeRotation(camera, leaning);
+	Check(gaze.yaw == -207 && gaze.pitch == 0, "leaning moves the eye, not the direction");
+}
+
+void TestLookInput() {
+	std::printf("The player's look input while the gaze aims\n");
+	Check(SortLookEvent(true, true, true) == LookEvent::Dropped, "up and down: dropped - that is the head's alone");
+	Check(SortLookEvent(true, true, false) == LookEvent::Pass, "sideways: the game's, it turns the camera round the player");
+	Check(SortLookEvent(true, false, true) == LookEvent::Pass, "a key or a button with the same number: passes");
+	Check(SortLookEvent(false, true, true) == LookEvent::Pass && SortLookEvent(false, true, false) == LookEvent::Pass,
+	      "while the gaze does not aim everything is the game's");
+}
+
+}  // namespace
+
+int main() {
+	TestWhen();
+	TestDirection();
+	TestLookInput();
+	if (g_failures != 0) {
+		std::printf("%d check(s) failed\n", g_failures);
+		return 1;
+	}
+	std::printf("all checks passed\n");
+	return 0;
+}

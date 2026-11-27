@@ -27,6 +27,7 @@ add_library(BlacklistVR SHARED
 	src/game/TickTap.cpp
 	src/platform/ImportHook.cpp
 	src/platform/Paths.cpp
+	src/probe/AccessWatch.cpp
 	src/probe/CameraProbe.cpp
 	src/probe/SceneProbe.cpp
 	src/render/DeviceHook.cpp
