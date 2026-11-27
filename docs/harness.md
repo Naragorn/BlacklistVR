@@ -1,7 +1,8 @@
 # The harness
 
 `tools/blvr-run.py` runs Splinter Cell Blacklist with a BlacklistVR build under test,
-beside the player's game and without a headset. Linux only so far.
+beside the player's game and without a headset. `tools/blvr-run-win.py` is its
+counterpart on Windows ("On Windows" below).
 
 ```
 tools/blvr-run.py --name first-light --seconds 90 --ini Debug.SceneProbe=1
@@ -62,6 +63,53 @@ shows the pictures, reprojection, its timing. A headset run is the only test of 
 | `EyeCamera=0` | the eyes keep the game's camera (no head, no eye offset) |
 | `EyeProjection=0` | the eyes keep the game's projection |
 | `OpenVRLibrary=name.dll` | a stand-in runtime beside the plugin |
+
+## On Windows
+
+`tools/blvr-run-win.py` does the same on Windows (Python 3.12, the build in
+`build-msvc`). The options are the Linux runner's where they mean the same.
+
+```
+python tools/blvr-run-win.py --name stereo --vr --keep-connect --seconds 100 --ini Debug.EyeDumpCount=1 --ini Debug.EyeDumpAtSecond=88
+python tools/blvr-run-win.py --name headset --steamvr --window --sound --seconds 900
+python tools/blvr-run-win.py --end-connect
+```
+
+What differs, each measured on 2026-11-27 unless it says otherwise:
+
+- **A desktop of the run's own** stands in for gamescope: the game is started on the
+  desktop `blvr-harness` (`CreateDesktop`), which is on no screen. Nothing shows on the
+  player's desktop, no keyboard or mouse is taken, the game cannot put itself in front.
+  `--window` runs on the player's desktop instead.
+- **The mirror** lies in `<the game's drive>:\blvr-harness\slot-<n>\game`: junctions
+  for folders, hard links for large files, copies for the rest. `remove_tree` never
+  walks through a link (`tools/test_blvr_win.py`).
+- **The player's settings and saves are not in the mirror** on Windows: the game
+  writes `Documents\Ubisoft\Blacklist`, the 5th-echelon loader
+  `%APPDATA%\5th-Echolon\Saves`, Ubisoft Connect its `savegames\<account>\449`. A run
+  reads all three before the start and puts back what it finds changed afterwards (seen:
+  `videoSettings.ini` after a `--video` run).
+- **Ubisoft Connect is in the way of the start.** The game's loader starts it when it
+  does not run, ends the game, and Ubisoft Connect starts the game again - on the
+  desktop it was started on. It signs in with Steam's ticket (its log: "Login Type:
+  ticket, platform: Steam"; Steam has to run, and the game gets `-uplay_steam_mode`),
+  then asks which edition to start when the account has two (answered by the run,
+  `--edition`), and may ask for the account's password ("Re-enter your password"):
+  that only the player can type, and not on the run's desktop. A run that meets it
+  ends with a note and a picture of the dialog. `--keep-connect` leaves a Ubisoft
+  Connect the run started running for the next run; `--end-connect` ends it.
+- **Keys:** input sent system-wide (the Fusion Mod's `keybd_event` for the start
+  screen) does not reach a desktop that is not the input desktop (read: the Fusion
+  Mod's source; not yet seen in a run). `--key SECONDS=KEY` posts a key to the game's
+  window as messages.
+- **Pictures:** a window's picture taken with `PrintWindow` shows Direct3D content as
+  black on that desktop; dialogs come out. The eyes' pictures come from the plugin's
+  dumps as on Linux.
+- **Sound** is off through the mirror's `Blacklist.ini` (`[Engine.GameEngine]
+  UseSound=False`; `--sound` leaves it on). Not yet confirmed by a run that reached
+  the game.
+- The game's window being on no screen makes DXGI answer "occluded"; the plugin keeps
+  that from the game while a headset shows the frames (`render/PresentPolicy.h`).
 
 ## Other sessions
 
