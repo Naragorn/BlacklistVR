@@ -8,6 +8,7 @@
 #include "core/Hook.h"
 #include "core/KeyNames.h"
 #include "core/Log.h"
+#include "core/SpanStats.h"
 #include "game/EngineLayout.h"
 #include "game/Rtti.h"
 #include "game/TickTap.h"
@@ -92,6 +93,43 @@ struct TickState {
 	UInt32 flatFrames = 0;
 };
 TickState g;
+
+// [Debug] FrameTimes: how long the tick's steps take.
+struct TickTimes {
+	SpanStats wait, eye[2], submit, whole;
+	UInt64 frequency = 0;
+	DWORD lastReport = 0;
+};
+TickTimes g_times;
+
+UInt64 Clock() {
+	LARGE_INTEGER now;
+	QueryPerformanceCounter(&now);
+	return static_cast<UInt64>(now.QuadPart);
+}
+
+void ReportTimesIfDue() {
+	const DWORD now = GetTickCount();
+	if (g_times.lastReport == 0) {
+		g_times.lastReport = now;
+	}
+	if (now - g_times.lastReport < 5000) {
+		return;
+	}
+	const UInt64 f = g_times.frequency;
+	BLVR_LOG("Times: %u tick(s) in %u ms - mean / worst ms: wait %.2f / %.2f, left eye %.2f / %.2f (%u), right eye "
+	         "%.2f / %.2f (%u), submit %.2f / %.2f, tick's VR part %.2f / %.2f",
+	         g_times.whole.count, now - g_times.lastReport, g_times.wait.MeanMs(f), g_times.wait.WorstMs(f),
+	         g_times.eye[0].MeanMs(f), g_times.eye[0].WorstMs(f), g_times.eye[0].count, g_times.eye[1].MeanMs(f),
+	         g_times.eye[1].WorstMs(f), g_times.eye[1].count, g_times.submit.MeanMs(f), g_times.submit.WorstMs(f),
+	         g_times.whole.MeanMs(f), g_times.whole.WorstMs(f));
+	g_times.wait.Reset();
+	g_times.eye[0].Reset();
+	g_times.eye[1].Reset();
+	g_times.submit.Reset();
+	g_times.whole.Reset();
+	g_times.lastReport = now;
+}
 
 // The projection fields of a viewport BlacklistVR writes for an eye.
 struct ViewportProjection {
@@ -258,7 +296,10 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 	g.inTick = true;
 	g.thread = GetCurrentThreadId();
 	g.viewport = info->viewport;
+	const UInt64 started = Clock();
 	BeginTick();
+	UInt64 mark = Clock();
+	g_times.wait.Add(mark - started);
 	const TickPlan plan = PlanTick(g_mode, g.tick);
 	for (UInt32 i = 0; i < plan.count; ++i) {
 		if (i != 0) {
@@ -268,9 +309,18 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 		}
 		g.eye = plan.eyes[i];
 		g_renderViewport(info);
+		const UInt64 now = Clock();
+		g_times.eye[plan.eyes[i]].Add(now - mark);
+		mark = now;
 	}
 	g.eye = -1;
 	EndTick();
+	const UInt64 ended = Clock();
+	g_times.submit.Add(ended - mark);
+	g_times.whole.Add(ended - started);
+	if (g_settings.frameTimes) {
+		ReportTimesIfDue();
+	}
 	g.inTick = false;
 	LeaveCriticalSection(&g_lock);
 }
@@ -504,6 +554,9 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		return;
 	}
 	g_recenterKey = KeyByName(settings.recenterKey);
+	LARGE_INTEGER frequency;
+	QueryPerformanceFrequency(&frequency);
+	g_times.frequency = static_cast<UInt64>(frequency.QuadPart);
 	bool known = false;
 	g_mode = StereoModeByName(settings.stereoMode, &known);
 	if (!known) {

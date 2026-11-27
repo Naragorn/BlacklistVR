@@ -42,6 +42,9 @@ struct Settings {
 	// they keep the game's own projection (no eye frustum).
 	bool eyeCamera = true;
 	bool eyeProjection = true;
+	// Every five seconds a log line with how long the tick's steps took: the
+	// wait for the poses, each eye's render, the submit - mean and worst.
+	bool frameTimes = false;
 	// Writes both eye textures as bitmaps into BlacklistVR-dumps beside the
 	// plugin: EyeDumpCount times, the first EyeDumpAtSecond seconds after the
 	// start, then every EyeDumpEverySeconds.

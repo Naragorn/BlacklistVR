@@ -70,3 +70,4 @@ if(EXISTS "${BLVR_GAME_SYSTEM}/Blacklist_DX11_game.exe")
 	add_test(NAME sites_in_both_executables COMMAND site_check
 		"${BLVR_GAME_SYSTEM}/Blacklist_DX11_game.exe" "${BLVR_GAME_SYSTEM}/Blacklist_game.exe")
 endif()
+blvr_test(span_stats SpanStatsTest.cpp)
