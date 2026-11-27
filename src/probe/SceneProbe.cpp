@@ -10,6 +10,7 @@
 #include "core/Log.h"
 #include "core/StackWalk.h"
 #include "game/EngineTypes.h"
+#include "game/Rtti.h"
 #include "probe/CallLedger.h"
 #include "probe/FrameTape.h"
 #include "render/DeviceHook.h"
@@ -35,11 +36,13 @@ FovNearFarFn g_fovNearFar = nullptr;
 
 enum Kind : UInt32 {
 	kFov, kFov2, kFov2NearFar, kFovNearFar,  // the four constructors, in the site table's order
-	kPresent, kPresentTest, kRenderView, kPrepareView, kViewPoolReset,
+	kPresent, kPresentTest, kRenderView, kPrepareView, kViewPoolReset, kCommands, kCommand,
 	kKindCount
 };
 const char* const kKindNames[kKindCount] = {"Fov", "Fov2", "Fov2NearFar", "FovNearFar", "Present",
-                                            "PresentTest", "RenderView", "PrepareView", "ViewPoolReset"};
+                                            "PresentTest", "RenderView", "PrepareView", "ViewPoolReset",
+                                            "Commands", "Command"};
+game::GameImage g_image;
 
 // Viewport members read in the first constructor (0x005ACD17, 0x005ACD23).
 constexpr UInt32 kViewportSizeX = 0x4A0;
@@ -139,6 +142,14 @@ void WriteTape() {
 		if (e.kind <= kFovNearFar) {
 			BLVR_LOG("Tape: %8.3f  %5u  %-13s from %08X viewport=%08X fov=%.2f far=%.0f", e.microseconds / 1000.0,
 			         e.thread, kKindNames[e.kind], e.a, e.b, value, static_cast<double>(e.d));
+		} else if (e.kind == kCommand) {
+			// a: the command object's vtable, b: its size, c: how many of this class in a row.
+			const char* name = game::ClassNameOf(&e.a, g_image.base, g_image.end);
+			BLVR_LOG("Tape: %8.3f  %5u    command %s (%u bytes) x%u", e.microseconds / 1000.0, e.thread,
+			         name != nullptr ? name : "(no class name)", e.b, e.c);
+		} else if (e.kind == kCommands) {
+			BLVR_LOG("Tape: %8.3f  %5u  %-13s queue side %08X: %u bytes, run from %08X", e.microseconds / 1000.0, e.thread,
+			         kKindNames[e.kind], e.a, e.b, e.c);
 		} else {
 			BLVR_LOG("Tape: %8.3f  %5u  %-13s %08X %08X %08X %08X", e.microseconds / 1000.0, e.thread,
 			         kKindNames[e.kind], e.a, e.b, e.c, e.d);
@@ -292,6 +303,40 @@ void __cdecl PrepareViewTap(mem::TapContext* context) {
 	        *reinterpret_cast<UInt32*>(view), context->ebx);
 }
 
+// The commands one side of a queue holds, as the renderer is about to run
+// them: one tape event for every run of the same class.
+void __cdecl RunCommandsTap(mem::TapContext* context) {
+	EnterCriticalSection(&g_lock);
+	if (g_tape.GetState() == FrameTape::State::Recording) {
+		const UInt32 side = context->Stack(1);
+		const UInt32 data = *reinterpret_cast<UInt32*>(side + 8);
+		const UInt32 size = *reinterpret_cast<UInt32*>(side + 0x10);
+		TapeAdd(kCommands, side, size, context->Stack(0), 0);
+		UInt32 lastClass = 0, lastSize = 0, run = 0;
+		for (UInt32 at = data; at < data + size;) {
+			const UInt32 commandClass = *reinterpret_cast<UInt32*>(at);
+			const UInt32 commandSize = *reinterpret_cast<UInt32*>(at + 4);
+			if (commandClass != lastClass || commandSize != lastSize) {
+				if (run != 0) {
+					TapeAdd(kCommand, lastClass, lastSize, run, 0);
+				}
+				lastClass = commandClass;
+				lastSize = commandSize;
+				run = 0;
+			}
+			++run;
+			if (commandSize == 0) {
+				break;  // not a command list as understood: stop rather than loop
+			}
+			at += commandSize;
+		}
+		if (run != 0) {
+			TapeAdd(kCommand, lastClass, lastSize, run, 0);
+		}
+	}
+	LeaveCriticalSection(&g_lock);
+}
+
 void __cdecl ViewPoolResetTap(mem::TapContext* context) {
 	NoteTap(kViewPoolReset, context->Stack(0), context->ebp, context->ecx, 0, 0);
 }
@@ -332,8 +377,10 @@ void Install(const game::SiteTable& sites, game::Site site, Fn& original, void* 
 
 }  // namespace
 
-void InstallSceneProbe(const game::SiteTable& sites, UInt32 tapeFrames, UInt32 tapeAtSecond) {
+void InstallSceneProbe(const game::GameImage& image, const game::SiteTable& sites, UInt32 tapeFrames,
+                       UInt32 tapeAtSecond) {
 	InitializeCriticalSection(&g_lock);
+	g_image = image;
 	QueryPerformanceFrequency(&g_frequency);
 	g_tapeFrames = tapeFrames;
 	g_tapeAtTick = GetTickCount() + tapeAtSecond * 1000;
@@ -347,6 +394,8 @@ void InstallSceneProbe(const game::SiteTable& sites, UInt32 tapeFrames, UInt32 t
 	                sizeof(game::kPrepareViewSite), &PrepareViewTap);
 	mem::InstallTap("ViewPoolReset", sites.Get(game::Site::ViewPoolReset), nullptr, game::kViewPoolResetLength,
 	                &ViewPoolResetTap);
+	mem::InstallTap("RunCommands", sites.Get(game::Site::RunCommands), game::kRunCommandsEntry,
+	                sizeof(game::kRunCommandsEntry), &RunCommandsTap);
 	render::SetPresentObserver(&NotePresent);
 	BLVR_LOG("SceneProbe: on - camera scenes, view steps and presents are counted, nothing is changed");
 }

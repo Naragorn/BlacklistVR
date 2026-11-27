@@ -13,7 +13,7 @@ namespace blvr::probe {
 // Fixed size, no heap. Not thread-safe by itself; the probe that owns it
 // holds a lock around every call.
 
-constexpr UInt32 kTapeEvents = 1536;
+constexpr UInt32 kTapeEvents = 8192;
 
 struct TapeEvent {
 	UInt32 kind = 0;

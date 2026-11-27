@@ -83,6 +83,11 @@ enum class Site : UInt32 {
 	//   pending list and empties the list. What the flag means is not known;
 	//   BlacklistVR calls it where the main loop does, after a flip.
 	MarkFlipped,               // 0x0161D5F0 / 0x018AAF80
+	//   int RunCommands(queueSide*): cdecl. Runs every command object of one
+	//   side of a queue - each one's first virtual, then its second with 0 -
+	//   the side's data at +8, its size at +10h, a command's own size at +4
+	//   (read: 0x0163A310). A reconnaissance tap only.
+	RunCommands,               // 0x0163A310 / 0x018C6AF0
 
 	// Inside UWindowsViewport's input update (vtable +68h, 0x01AF2880), once a
 	// frame on the game's thread, after the mouse and before the keys: esi =
@@ -141,6 +146,7 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"AdvanceFrame", "FF 05 ? ? ? ? 53 33 DB E8 ? ? ? ? 85 C0 7E 33 56 57 33 F6 6A 00 53 56 E8", 0, 1, 0, nullptr, 0},
 	{"MarkFlipped", "33 C9 39 0D ? ? ? ? 7E 21 BA 00 00 00 04 56 A1 ? ? ? ? 8B 04 88 8B 70 38 09 50 34 41 89 70 38", 0, 1, 0,
 	 nullptr, 0},
+	{"RunCommands", "55 8B EC 8B 45 08 53 8B 58 10 56 8B 70 08 03 DE 33 C0 89 45 08 3B F3 73 2A 57", 0, 1, 0, nullptr, 0},
 	{"InputUpdateKeys", "83 BE 4C 08 00 00 00 74 10 66 C7 85 FD FE FF FF", 0, 1, 0, nullptr, 0},
 	{"GetActorCamera", "80 79 4D 02 75 03 33 C0 C3 8B 81 A4 06 00 00 C3", 0, 1, 0, nullptr, 0},
 	{"SetRes", "83 7D 0C 00 53 56 57 8B F1 7F 09 8B 86 B4 00 00 00 89 45 0C", -6, 1, 0, nullptr, 0,
@@ -162,6 +168,8 @@ constexpr UInt32 kViewPoolResetLength = 8;
 inline constexpr UInt8 kSubmitViewEntry[6] = {0x53, 0x8B, 0xDC, 0x83, 0xEC, 0x08};
 //   RenderFrame:    push ebp; mov ebp, esp; push esi; push edi
 inline constexpr UInt8 kRenderFrameEntry[5] = {0x55, 0x8B, 0xEC, 0x56, 0x57};
+//   RunCommands:    push ebp; mov ebp, esp; mov eax, [ebp+8]
+inline constexpr UInt8 kRunCommandsEntry[6] = {0x55, 0x8B, 0xEC, 0x8B, 0x45, 0x08};
 //   SetRes:         push ebp; mov ebp, esp; sub esp, 2Ch
 inline constexpr UInt8 kSetResEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x2C};
 //   InputUpdateKeys: cmp dword ptr [esi+84Ch], 0

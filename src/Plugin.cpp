@@ -48,7 +48,7 @@ void Start() {
 		probe::InstallCameraProbe(g_sites, g_settings);
 	}
 	if (g_settings.sceneProbe) {
-		probe::InstallSceneProbe(g_sites, g_settings.tapeFrames, g_settings.tapeAtSecond);
+		probe::InstallSceneProbe(g_image, g_sites, g_settings.tapeFrames, g_settings.tapeAtSecond);
 	}
 }
 
