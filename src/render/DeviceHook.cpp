@@ -13,6 +13,7 @@
 #include "core/Log.h"
 #include "core/StackWalk.h"
 #include "platform/ImportHook.h"
+#include "render/PresentPolicy.h"
 
 namespace blvr::render {
 namespace {
@@ -41,18 +42,26 @@ HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* swapChain, UINT syncInterv
 	if (const PresentObserver observer = g_observer.load(std::memory_order_relaxed)) {
 		observer(_ReturnAddress(), BLVR_CALLER_FRAME(), test);
 	}
-	if (!test) {
-		if (const PresentHandler handler = g_handler.load(std::memory_order_relaxed)) {
-			const PresentDecision decision = handler(swapChain);
-			if (decision.skip) {
-				return S_OK;
-			}
-			if (decision.overrideInterval) {
-				syncInterval = decision.interval;
-			}
+	// A handler is there exactly while a headset shows the frames.
+	const PresentHandler handler = g_handler.load(std::memory_order_relaxed);
+	if (!test && handler != nullptr) {
+		const PresentDecision decision = handler(swapChain);
+		if (decision.skip) {
+			return S_OK;
+		}
+		if (decision.overrideInterval) {
+			syncInterval = decision.interval;
 		}
 	}
-	return g_presentOriginal(swapChain, syncInterval, flags);
+	const HRESULT real = g_presentOriginal(swapChain, syncInterval, flags);
+	const HRESULT answer = static_cast<HRESULT>(PresentAnswer(real, handler != nullptr));
+	if (answer != real) {
+		static std::atomic<bool> s_noted{false};
+		if (!s_noted.exchange(true)) {
+			BLVR_LOG("D3D11: the game's window is occluded - not passed on while the headset shows the frames");
+		}
+	}
+	return answer;
 }
 
 void HookPresent(IDXGISwapChain* swapChain) {
