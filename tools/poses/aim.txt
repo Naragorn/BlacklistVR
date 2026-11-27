@@ -1,0 +1,21 @@
+# Head-gaze aiming: the head looks one way after the other, each held for ten
+# seconds, the body still. The stand-in's clock starts with the runtime, four
+# to five seconds after the plugin's; with
+#   --ini VR.HeadAim=1 --ini Debug.AimLog=1
+#   --ini Debug.EyeDumpCount=5 --ini Debug.EyeDumpAtSecond=56 --ini Debug.EyeDumpEverySeconds=10
+# the dumps fall in the middle of each hold:
+#   dump 0  straight ahead
+#   dump 1  30 degrees to the left
+#   dump 2  20 degrees up
+#   dump 3  40 degrees to the right and 15 down
+#   dump 4  straight ahead again
+# <seconds> <yaw> <pitch> <roll> <x> <y> <z>
+0      0   0  0   0   1.2  0
+54.9   0   0  0   0   1.2  0
+55    30   0  0   0   1.2  0
+64.9  30   0  0   0   1.2  0
+65     0  20  0   0   1.2  0
+74.9   0  20  0   0   1.2  0
+75   -40 -15  0   0   1.2  0
+84.9 -40 -15  0   0   1.2  0
+85     0   0  0   0   1.2  0

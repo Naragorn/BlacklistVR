@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Tuple
 
-BLOCK_NAMES = ("controller", "camera")
+BLOCK_NAMES = ("controller", "camera", "camera object")
 
 
 def parse_dump(data: bytes) -> List[Tuple[int, bytes]]:

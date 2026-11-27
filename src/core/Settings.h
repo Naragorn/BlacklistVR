@@ -73,6 +73,9 @@ struct Settings {
 	bool aimLog = false;
 	// The camera probe (probe/CameraProbe.h): 0 seconds is off.
 	UInt32 cameraProbeAtSecond = 0;
+	// After the probe: the sweep that finds where the game keeps the camera's
+	// heading (probe/CameraProbe.cpp).
+	bool cameraSweep = false;
 	float lookInjectX = 20.0f;
 	float lookInjectY = 20.0f;
 	// Counts who builds camera scenes and logs it (probe/SceneProbe.h).

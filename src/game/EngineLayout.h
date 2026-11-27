@@ -37,6 +37,18 @@ constexpr UInt32 kViewportFullY = 0x508;
 constexpr UInt32 kViewportPixelAspect = 0x50C;   // != 0: the pixel aspect comes from the client (0x005ACD2F)
 constexpr UInt32 kViewportFovByAspect = 0x520;   // != 0: the field of view is widened by the aspect (0x005ACC9D)
 
+// --- UWindowsViewport: input ---------------------------------------------------
+// int CauseInputEvent(input, key, action, float delta, controller, ?):
+// thiscall, the viewport's virtual +78h. Mouse look arrives through it as
+// axis events (action 6) on the keys IK_MouseX and IK_MouseY, with the
+// viewport's input object (+58h) (Fusion Fix Mouse.ixx; MEASURED: the camera
+// probe sends exactly this and the camera turns, runs win-camera-probe).
+constexpr UInt32 kViewportCauseInputEventSlot = 0x78 / 4;
+constexpr UInt32 kViewportInput = 0x58;
+constexpr int kKeyMouseX = 0xE4;
+constexpr int kKeyMouseY = 0xE5;
+constexpr int kInputActionAxis = 6;
+
 // --- The video options block (LeadVideoOptions) ----------------------------
 // (ApplyOptions 0x0066FB10 reads the mode at [1Dh], the mode's width at
 // [21h + mode] and height at [25h + mode], dwords, and copies 55h dwords;
@@ -64,24 +76,48 @@ constexpr SInt32 kModeBorderless = 2;
 constexpr UInt32 kActorLocation = 0x9C;          // FVector
 constexpr UInt32 kActorRotation = 0xA8;          // FRotator
 
-// --- The player's camera object (GetActorCamera, controller +6A4h) ---------
-// Fusion Fix Camera.ixx calls it CameraImpl: its owner at +1Ch, the camera
-// mode's entity at +2Ch with the kind at +8 and the mode at +0Ch.
-constexpr UInt32 kCameraEntity = 0x2C;
-constexpr UInt32 kCameraEntityKind = 0x08;
-constexpr UInt32 kCameraEntityMode = 0x0C;
-// The heading and the pitch the camera is steered to, engine units. READ in
-// 0x00D71E80 only (the look input is added to them there: +6Ch with the
-// horizontal axis, +70h with the vertical); UNVERIFIED at run time until the
-// camera probe has shown them move.
-constexpr UInt32 kCameraYaw = 0x6C;
-constexpr UInt32 kCameraPitch = 0x70;
+// --- The player controller's view direction ---------------------------------
+// Where the player's look input ends up, engine units (65536 to the turn).
+// MEASURED with the camera probe (run win-camera-probe, 2026-11-27, the
+// Paladin): look input on the horizontal axis alone moved +5DCh from -207 to
+// 17198 and the actor's yaw (+ACh) with it, to the same value; on the
+// vertical axis alone it moved +5D8h from 0 to -15310 and the actor's pitch
+// (+A8h) to -15320. A positive vertical input looks down.
+// Second source: the run win-head-aim - written at a tick's start they stay
+// what was written and the controller's rotation follows (docs/engine.md).
+constexpr UInt32 kControllerViewPitch = 0x5D8;
+constexpr UInt32 kControllerViewYaw = 0x5DC;
+// They are the game's OUTPUT, not where it keeps the direction: written at a
+// tick's start they are back at the game's own values a tick later and the
+// camera does not follow (run win-head-aim of 19:57, 2026-11-27).
 
-// A camera the game directs itself - a film, a scripted shot: kind 8, or kind
-// 2 with one of three modes (Fusion Fix CameraFrame.ixx, Cinematic).
-inline bool IsCinematicCamera(SInt32 kind, SInt32 mode) {
-	return kind == 8 || (kind == 2 && (mode == 248 || mode == 249 || mode == 250));
-}
+// --- The camera ---------------------------------------------------------------
+// What GetActorCamera (controller +6A4h) returns is the camera's ACTOR - it
+// has an actor's place and direction at +9Ch and +A8h - and not the camera
+// object the Fusion Fix calls CameraImpl. An earlier reading took one for
+// the other. The actor holds the camera object at +61Ch, and the object
+// names the actor as its owner at +1Ch (MEASURED: the camera probe looks for
+// exactly that pair, run win-camera-probe of 20:01; Fusion Fix Camera.ixx
+// reads the owner at camera +1Ch and compares it with GetActorCamera's
+// answer).
+constexpr UInt32 kCameraActorObject = 0x61C;
+constexpr UInt32 kCameraOwner = 0x1C;
+constexpr UInt32 kCameraObjectSize = 0xC0;       // as far as BlacklistVR reads it
+// In the camera object, engine units. MEASURED with the camera probe (run
+// win-camera-probe of 20:02): look input on the vertical axis alone moved
+// +84h from 0 to -15321, on the horizontal axis alone +88h from -207 to
+// 17036 - the direction without the camera's sway. +6Ch, +70h and +74h hold
+// pitch, yaw and roll WITH the sway (-12, -218, -61 at rest; 0x00D8E300
+// compares +6Ch and +70h with the camera mode's limits), +B8h and +BCh
+// follow +84h and +88h, +98h and +A8h hold the same angles in radians.
+constexpr UInt32 kCameraPitch = 0x84;
+constexpr UInt32 kCameraYaw = 0x88;
+
+// The controller's camera flags: bit 2 is set while the game directs the
+// camera itself - a film, a scripted shot (Fusion Fix Camera.ixx: `cinematic
+// = ... || (*(controller + 0x3A4) & 4)`; UNVERIFIED in a run).
+constexpr UInt32 kControllerCameraFlags = 0x3A4;
+inline bool InCinematic(UInt32 cameraFlags) { return (cameraFlags & 4) != 0; }
 
 // --- The view a viewport is rendered with (built by 0x00664A10) ---------
 // The render functions take a pointer to this; BlacklistVR changes the place

@@ -50,6 +50,26 @@ UInt32 ReadableBytes(const void* address, UInt32 size) {
 	return left < size ? left : size;
 }
 
+// The camera object whose owner (+1Ch) the camera's actor is (Fusion Fix
+// Camera.ixx: CameraImpl), looked for among the pointers the actor and the
+// controller hold: every one whose target points back to the actor at +1Ch is
+// logged with where it lies and the heading and pitch its target keeps at
+// +6Ch and +70h (read in 0x00D8E300: compared there with the camera mode's
+// limits).
+void LogCameraObjects(UInt32 index, const char* holderName, void* holder, void* cameraActor) {
+	const UInt32 readable = ReadableBytes(holder, kDumpBytes);
+	for (UInt32 offset = 0; offset + 4 <= readable; offset += 4) {
+		void* candidate = Field<void*>(holder, offset);
+		if (candidate == nullptr || candidate == holder || ReadableBytes(candidate, 0x74) < 0x74 ||
+		    Field<void*>(candidate, 0x1C) != cameraActor) {
+			continue;
+		}
+		BLVR_LOG("CameraProbe: snapshot %u - %s +%03Xh holds %p, whose +1Ch is the camera's actor: its +6Ch is %d, its "
+		         "+70h %d",
+		         index, holderName, offset, candidate, Field<SInt32>(candidate, 0x6C), Field<SInt32>(candidate, 0x70));
+	}
+}
+
 void Snapshot(UInt32 index, void* viewport) {
 	void* controller = Field<void*>(viewport, game::kViewportActor);
 	void* camera = controller != nullptr ? g_getActorCamera(controller) : nullptr;
@@ -58,6 +78,10 @@ void Snapshot(UInt32 index, void* viewport) {
 		const game::Rotator& rotation = Field<game::Rotator>(controller, game::kActorRotation);
 		BLVR_LOG("CameraProbe: snapshot %u - controller %p at (%.1f %.1f %.1f) rotation (%d %d %d), camera %p", index,
 		         controller, location.x, location.y, location.z, rotation.pitch, rotation.yaw, rotation.roll, camera);
+		if (camera != nullptr) {
+			LogCameraObjects(index, "the camera's actor", camera, camera);
+			LogCameraObjects(index, "the controller", controller, camera);
+		}
 	}
 	char folder[MAX_PATH], path[MAX_PATH + 32];
 	if (!platform::PluginFilePath("BlacklistVR-dumps", folder, sizeof(folder))) {
@@ -69,8 +93,14 @@ void Snapshot(UInt32 index, void* viewport) {
 	if (file == INVALID_HANDLE_VALUE) {
 		return;
 	}
-	// Two blocks, each: the object's address, the bytes that follow, the bytes.
-	const void* objects[2] = {controller, camera};
+	// Three blocks, each: the object's address, the bytes that follow, the bytes.
+	// The camera's own object, where the actor holds it (found by
+	// LogCameraObjects, 2026-11-27: +61Ch) and it points back.
+	void* cameraObject = camera != nullptr && ReadableBytes(camera, 0x620) >= 0x620 ? Field<void*>(camera, 0x61C) : nullptr;
+	if (cameraObject != nullptr && (ReadableBytes(cameraObject, 0x20) < 0x20 || Field<void*>(cameraObject, 0x1C) != camera)) {
+		cameraObject = nullptr;
+	}
+	const void* objects[3] = {controller, camera, cameraObject};
 	for (const void* object : objects) {
 		const UInt32 readable = ReadableBytes(object, kDumpBytes);
 		const UInt32 header[2] = {reinterpret_cast<UInt32>(object), readable};
@@ -92,8 +122,87 @@ void Inject(void* viewport, int key, float delta) {
 	causeInputEvent(viewport, input, key, kActionAxis, delta, 0, 0);
 }
 
+// The sweep: which of the camera object's fields is where the game KEEPS the
+// heading. Each field the look input moved (the X-only fields of a probe run,
+// tools/camdiff.py) gets a turn added at a tick's start, alone and in groups;
+// six ticks later the log says what the field holds and where the controller
+// looks. A field the game merely writes is back at its old value and nothing
+// has turned; the one it keeps has turned the camera.
+struct SweepStep {
+	const char* name;
+	UInt32 intOffsets[4];    // engine units added to each, 0 ends the list
+	UInt32 floatOffsets[3];  // radians added to each, 0 ends the list
+};
+constexpr SweepStep kSweep[] = {
+	{"+70h", {0x70}, {}},
+	{"+7Ch", {0x7C}, {}},
+	{"+88h", {0x88}, {}},
+	{"+BCh", {0xBC}, {}},
+	{"+98h", {}, {0x98}},
+	{"+9Ch", {}, {0x9C}},
+	{"+A0h", {}, {0xA0}},
+	{"+98h +9Ch +A0h", {}, {0x98, 0x9C, 0xA0}},
+	{"+88h +BCh", {0x88, 0xBC}, {}},
+	{"all seven", {0x70, 0x7C, 0x88, 0xBC}, {0x98, 0x9C, 0xA0}},
+};
+constexpr SInt32 kSweepUnits = 3000;       // 16.5 degrees
+constexpr float kSweepRadians = 0.2876f;   // the same turn
+constexpr UInt32 kSweepTicks = 6;
+bool g_sweepWanted = false;
+bool g_sweep = false;
+UInt32 g_sweepTick = 0;
+
+void* CameraObject(void* viewport) {
+	void* controller = Field<void*>(viewport, game::kViewportActor);
+	void* actor = controller != nullptr ? g_getActorCamera(controller) : nullptr;
+	if (actor == nullptr || ReadableBytes(actor, game::kCameraActorObject + 4) < game::kCameraActorObject + 4) {
+		return nullptr;
+	}
+	void* camera = Field<void*>(actor, game::kCameraActorObject);
+	return camera != nullptr && ReadableBytes(camera, 0xC0) >= 0xC0 && Field<void*>(camera, game::kCameraOwner) == actor
+	           ? camera
+	           : nullptr;
+}
+
+void Sweep(void* viewport) {
+	void* controller = Field<void*>(viewport, game::kViewportActor);
+	void* camera = CameraObject(viewport);
+	const UInt32 step = g_sweepTick / kSweepTicks;
+	if (camera == nullptr || controller == nullptr || step >= sizeof(kSweep) / sizeof(kSweep[0])) {
+		g_sweep = false;
+		BLVR_LOG("CameraProbe: sweep done");
+		return;
+	}
+	const SweepStep& current = kSweep[step];
+	const SInt32 yaw = Field<game::Rotator>(controller, game::kActorRotation).yaw;
+	if (g_sweepTick % kSweepTicks == 0) {
+		for (const UInt32 offset : current.intOffsets) {
+			if (offset != 0) {
+				Field<SInt32>(camera, offset) += kSweepUnits;
+			}
+		}
+		for (const UInt32 offset : current.floatOffsets) {
+			if (offset != 0) {
+				Field<float>(camera, offset) += kSweepRadians;
+			}
+		}
+		BLVR_LOG("CameraProbe: sweep %s - a turn of %d units added; the controller's yaw is %d", current.name, kSweepUnits, yaw);
+	} else if (g_sweepTick % kSweepTicks == 1 || g_sweepTick % kSweepTicks == kSweepTicks - 1) {
+		BLVR_LOG("CameraProbe: sweep %s - %u tick(s) later the controller's yaw is %d; +70h %d, +7Ch %d, +88h %d, +BCh %d, "
+		         "+98h %.4f, +9Ch %.4f, +A0h %.4f",
+		         current.name, g_sweepTick % kSweepTicks, yaw, Field<SInt32>(camera, 0x70), Field<SInt32>(camera, 0x7C),
+		         Field<SInt32>(camera, 0x88), Field<SInt32>(camera, 0xBC), Field<float>(camera, 0x98),
+		         Field<float>(camera, 0x9C), Field<float>(camera, 0xA0));
+	}
+	++g_sweepTick;
+}
+
 // At the start of a tick, on the game's thread (game/TickTap.h).
 void OnTick(void* viewport) {
+	if (g_sweep) {
+		Sweep(viewport);
+		return;
+	}
 	if (g_done) {
 		return;
 	}
@@ -119,6 +228,7 @@ void OnTick(void* viewport) {
 	} else if (frame == yEnd + kRestFrames) {
 		Snapshot(2, viewport);
 		g_done = true;
+		g_sweep = g_sweepWanted;
 		BLVR_LOG("CameraProbe: done");
 	}
 }
@@ -130,6 +240,7 @@ void InstallCameraProbe(const game::SiteTable& sites, const Settings& settings) 
 	g_startAtTick = GetTickCount() + settings.cameraProbeAtSecond * 1000;
 	g_injectX = settings.lookInjectX;
 	g_injectY = settings.lookInjectY;
+	g_sweepWanted = settings.cameraSweep;
 	if (game::OnTickStart(sites, &OnTick)) {
 		BLVR_LOG("CameraProbe: on - look input X %.1f, Y %.1f from second %u", g_injectX, g_injectY,
 		         settings.cameraProbeAtSecond);

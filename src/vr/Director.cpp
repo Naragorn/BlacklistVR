@@ -50,6 +50,24 @@ VoidFn g_flipQueues = nullptr;
 VoidFn g_advanceFrame = nullptr;
 VoidFn g_markFlipped = nullptr;
 GetActorCameraFn g_getActorCamera = nullptr;
+// thiscall, the viewport in ecx; the replacement is fastcall with edx unused.
+using CauseInputEventFn = int(__thiscall*)(void*, void*, int, int, float, int, int);
+CauseInputEventFn g_causeInputEvent = nullptr;
+// The player's horizontal look input withheld from the game since the last
+// tick's start, and whether the look input on its way is BlacklistVR's own.
+float g_playerTurn = 0.0f;
+bool g_sendingLook = false;
+
+// Whether `size` bytes at an address can be read: committed, not guarded.
+bool Readable(const void* address, UInt32 size) {
+	MEMORY_BASIC_INFORMATION info;
+	if (address == nullptr || VirtualQuery(address, &info, sizeof(info)) == 0 || info.State != MEM_COMMIT ||
+	    (info.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0) {
+		return false;
+	}
+	const UInt32 end = reinterpret_cast<UInt32>(info.BaseAddress) + static_cast<UInt32>(info.RegionSize);
+	return end - reinterpret_cast<UInt32>(address) >= size;
+}
 HeadAim g_aim;
 bool g_runtimeTried = false;
 
@@ -595,64 +613,111 @@ render::PresentDecision OnPresent(void* swapChain) {
 	return decision;
 }
 
+// The camera object of a player controller: the controller's camera actor
+// (GetActorCamera) holds it, and it names that actor as its owner
+// (game/EngineLayout.h). Anything else - no actor, memory that cannot be
+// read, an object that does not point back - is no camera.
+void* CameraObjectOf(void* controller) {
+	void* actor = g_getActorCamera != nullptr ? g_getActorCamera(controller) : nullptr;
+	if (actor == nullptr || !Readable(actor, game::kCameraActorObject + 4)) {
+		return nullptr;
+	}
+	void* camera = Field<void*>(actor, game::kCameraActorObject);
+	if (camera == nullptr || !Readable(camera, game::kCameraObjectSize) || Field<void*>(camera, game::kCameraOwner) != actor) {
+		return nullptr;
+	}
+	return camera;
+}
+
+// The player's look input on its way into the game (UWindowsViewport's
+// CauseInputEvent, the viewport's virtual +78h). While the camera is steered
+// (AimAtTickStart) the mouse's horizontal axis turns the body and its
+// vertical axis is dropped (vr/HeadAim.h, SortLookEvent); what the steering
+// sends itself, and everything while it does not steer, passes as it is.
+int __fastcall CauseInputEventHook(void* viewport, void*, void* input, int key, int action, float delta, int controller,
+                                   int unknown) {
+	if (!g_sendingLook && viewport == g.viewport) {
+		switch (SortLookEvent(g.aimActive, action == game::kInputActionAxis, key == game::kKeyMouseX,
+		                      key == game::kKeyMouseY)) {
+		case LookEvent::TurnsBody:
+			g_playerTurn += delta;
+			return 0;
+		case LookEvent::Dropped:
+			return 0;
+		case LookEvent::Pass:
+			break;
+		}
+	}
+	return g_causeInputEvent(viewport, input, key, action, delta, controller, unknown);
+}
+
+void SendLook(void* viewport, int key, float delta) {
+	void* input = Field<void*>(viewport, game::kViewportInput);
+	if (input == nullptr || delta == 0.0f) {
+		return;
+	}
+	g_sendingLook = true;
+	g_causeInputEvent(viewport, input, key, game::kInputActionAxis, delta, 0, 0);
+	g_sendingLook = false;
+}
+
 // Head-gaze aiming, at the start of a tick, before the game's logic and its
-// camera update (game/TickTap.h): the camera is told where the head looks, so
-// this tick's aim, crosshair and camera place already follow it. The head's
-// pose is the one predicted for now; the picture is rendered later in the
-// tick with the pose the compositor hands out then.
+// camera update (game/TickTap.h): the camera is steered to where the head
+// looks with look input (vr/HeadAim.h), so the aim, the crosshair and the
+// camera's place follow the head. The head's pose is the one predicted for
+// now; the picture is rendered later in the tick with the pose the
+// compositor hands out then.
 void AimAtTickStart(void* viewport) {
 	if (viewport == nullptr || viewport != MainViewport()) {
 		return;  // another viewport's input update: not the player's tick
 	}
+	const float playerTurn = g_playerTurn;
+	g_playerTurn = 0.0f;
 	g.aimActive = false;
 	if (!RuntimeActive() || !g_settings.headAim || !g.referenceSet) {
 		return;
 	}
 	void* controller = Field<void*>(viewport, game::kViewportActor);
-	void* camera = controller != nullptr ? g_getActorCamera(controller) : nullptr;
-	void* entity = camera != nullptr ? Field<void*>(camera, game::kCameraEntity) : nullptr;
+	void* camera = controller != nullptr ? CameraObjectOf(controller) : nullptr;
 	openvr::HmdMatrix34 head;
-	if (entity == nullptr ||
-	    game::IsCinematicCamera(Field<SInt32>(entity, game::kCameraEntityKind), Field<SInt32>(entity, game::kCameraEntityMode)) ||
+	if (camera == nullptr || game::InCinematic(Field<UInt32>(controller, game::kControllerCameraFlags)) ||
 	    !HeadPoseNow(0.0f, head)) {
-		// No camera of the player's own, a film, or no pose: the camera is
-		// left to the game, and aiming starts afresh when it comes back.
+		// No camera of the player's own, a film, or no pose: the camera and
+		// the mouse are left to the game, and aiming starts afresh when it
+		// comes back.
 		g_aim.Restart();
+		return;
+	}
+	if (g_causeInputEvent == nullptr &&
+	    !mem::ReplaceVtableSlot("CauseInputEvent", *reinterpret_cast<UInt32*>(viewport), game::kViewportCauseInputEventSlot,
+	                            reinterpret_cast<void*>(&CauseInputEventHook),
+	                            reinterpret_cast<void**>(&g_causeInputEvent))) {
 		return;
 	}
 	const Pose relative = RelativeTo(FromMatrix(head), g.referenceYaw, g.referencePosition);
 	const game::Rotator headAngles = ToEngineCamera(relative, {0.0f, 0.0f, 0.0f}, 0.0f, 1.0f).rotation;
-	SInt32& yaw = Field<SInt32>(camera, game::kCameraYaw);
-	SInt32& pitch = Field<SInt32>(camera, game::kCameraPitch);
-	const SInt32 foundYaw = yaw, foundPitch = pitch;
-	const AimTarget target = g_aim.Update(yaw, headAngles.yaw, headAngles.pitch);
-	// The game may keep its heading unwrapped; it is moved the short way
-	// round from where it stands, never set to a wrapped value.
-	yaw += WrapUnits(target.cameraYaw - yaw);
-	pitch = target.cameraPitch;
+	const SInt32 gameYaw = Field<SInt32>(camera, game::kCameraYaw);
+	const SInt32 gamePitch = Field<SInt32>(camera, game::kCameraPitch);
+	const AimStep step = g_aim.Update(gameYaw, gamePitch, headAngles.yaw, headAngles.pitch, playerTurn);
+	SendLook(viewport, game::kKeyMouseX, step.lookX);
+	SendLook(viewport, game::kKeyMouseY, step.lookY);
 	if (g_settings.aimLog) {
-		// Once a second: what the camera held when the tick began (what was
-		// written last tick, moved by what the game did with it since), the
-		// head's direction, and what is written now.
+		// Twice a second: where the game's camera looked, where the head
+		// looks, what was sent, and what the game's answers have taught.
 		static DWORD s_last = 0;
 		const DWORD now = GetTickCount();
-		if (now - s_last >= 1000) {
+		if (now - s_last >= 500) {
 			s_last = now;
-			const Rotator& view = Field<Rotator>(controller, game::kActorRotation);
-			BLVR_LOG("Aim: camera found at yaw %d pitch %d, head yaw %d pitch %d, body %d - written yaw %d pitch %d; the "
-			         "controller's rotation is pitch %d yaw %d (kind %d mode %d)",
-			         foundYaw, foundPitch, headAngles.yaw, headAngles.pitch, target.bodyYaw, yaw, pitch, view.pitch, view.yaw,
-			         Field<SInt32>(entity, game::kCameraEntityKind), Field<SInt32>(entity, game::kCameraEntityMode));
+			BLVR_LOG("Aim: the camera at yaw %d pitch %d, the head at yaw %d pitch %d, the body at %d, the player's turn "
+			         "%.1f - sent x %.2f y %.2f (gain %.1f, %.1f)",
+			         gameYaw, gamePitch, headAngles.yaw, headAngles.pitch, step.bodyYaw, playerTurn, step.lookX, step.lookY,
+			         g_aim.GainX(), g_aim.GainY());
 		}
 	}
-	g.bodyYaw = target.bodyYaw;
+	g.bodyYaw = step.bodyYaw;
 	g.aimActive = true;
 }
 
-// Starts the VR runtime, once: at the game's first resolution change
-// (vr/FrameHooks.h) - on the game's thread, at the engine's start, before the
-// device exists - or, where that hook is missing, where the renderer's
-// settings are read.
 // The tap that gives the interface its place (HudViewportTap). Planted only
 // once a runtime runs: its bytes are part of the pattern the Fusion Mod and
 // the Fusion Fix find the site before it by, so a tap planted before they
@@ -678,6 +743,10 @@ void PlantHudTap() {
 	             : "nobody else is at the site");
 }
 
+// Starts the VR runtime, once: at the game's first resolution change
+// (vr/FrameHooks.h) - on the game's thread, at the engine's start, before the
+// device exists - or, where that hook is missing, where the renderer's
+// settings are read.
 bool EnsureRuntime() {
 	if (!g_runtimeTried) {
 		g_runtimeTried = true;
