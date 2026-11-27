@@ -122,7 +122,15 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   game from the start screen into the last save (`win-vr-mission`: the Paladin).
   `--key SECONDS=KEY:HELD` holds a key down for HELD seconds. The game takes such keys
   as its own (`win-keys`: Enter and F9 arrive at its input as a press and a release),
-  the plugin's recenter key among them (`win-recenter`).
+  the plugin's recenter key among them (`win-recenter`). A key that is only posted is
+  released by the game within a tick, held or not: a held key is one step, not a walk.
+- **A gamepad:** `--pad FILE` puts a stand-in `xinput1_3.dll` (`tools/mock-xinput`)
+  beside the mirror's executable - the game imports XInput by ordinal from the file of
+  that name - and plays pad 0 from the script (`tools/mock-xinput/PadScript.h`:
+  sticks, triggers and buttons by time, counted from the game's start;
+  `tools/pads/sticks.txt` is an example). `xinput_mock.log` in the run's folder says
+  what the pad did and whether the game asked. A stick, unlike a posted key, can be
+  held.
 - **Pictures:** a window's picture taken with `PrintWindow` shows Direct3D content as
   black on that desktop; dialogs come out. The eyes' pictures come from the plugin's
   dumps as on Linux.

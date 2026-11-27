@@ -49,7 +49,7 @@ void Start() {
 		probe::InstallCameraProbe(g_sites, g_settings);
 	}
 	if (g_settings.watchAtSecond != 0) {
-		probe::InstallAccessWatch(g_sites, g_settings);
+		probe::InstallAccessWatch(g_sites, g_settings, &vr::PlayerFigure);
 	}
 	if (g_settings.sceneProbe) {
 		probe::InstallSceneProbe(g_image, g_sites, g_settings.tapeFrames, g_settings.tapeAtSecond);

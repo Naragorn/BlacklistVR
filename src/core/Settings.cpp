@@ -123,14 +123,15 @@ void LoadSettings(Settings& out) {
 	out.aimLog = ReadBool(path, "Debug", "AimLog", out.aimLog);
 	out.keyLog = ReadNumber(path, "Debug", "KeyLog", out.keyLog);
 	out.gazeWalks = ReadBool(path, "Debug", "GazeWalks", out.gazeWalks);
+	out.pitchInput = ReadBool(path, "Debug", "PitchInput", out.pitchInput);
 	out.cameraProbeAtSecond = ReadNumber(path, "Debug", "CameraProbeAtSecond", out.cameraProbeAtSecond);
 	out.watchAtSecond = ReadNumber(path, "Debug", "WatchAtSecond", out.watchAtSecond);
-	ReadText(path, "Debug", "WatchHolder", out.watchHolder, sizeof(out.watchHolder));
-	ReadText(path, "Debug", "WatchOffset", out.watchOffset, sizeof(out.watchOffset));
+	ReadText(path, "Debug", "Watch", out.watch, sizeof(out.watch));
 	out.watchTicks = ReadNumber(path, "Debug", "WatchTicks", out.watchTicks);
 	out.cameraSweep = ReadBool(path, "Debug", "CameraSweep", out.cameraSweep);
 	out.lookInjectX = ReadFloat(path, "Debug", "LookInjectX", out.lookInjectX);
 	out.lookInjectY = ReadFloat(path, "Debug", "LookInjectY", out.lookInjectY);
+	out.stickInjectY = ReadFloat(path, "Debug", "StickInjectY", out.stickInjectY);
 	out.sceneProbe = ReadBool(path, "Debug", "SceneProbe", out.sceneProbe);
 	out.tapeFrames = ReadNumber(path, "Debug", "TapeFrames", out.tapeFrames);
 	out.tapeAtSecond = ReadNumber(path, "Debug", "TapeAtSecond", out.tapeAtSecond);

@@ -1,0 +1,15 @@
+# The stand-in gamepad for the shot test (tools/mock-xinput/PadScript.h), to
+# go with tools/poses/aim-mission.txt and the keys that bring the game from
+# the Paladin into the mission (docs/harness.md, "Into a mission"): the
+# mission is reached about 375 seconds after the game's start.
+#   384  the left trigger held: aiming
+#   390  the right trigger for a second: a shot, the head straight ahead
+#   401  the right trigger for a second: a shot, the head 25 degrees to the left
+# <seconds> <left x> <left y> <right x> <right y> [buttons] [left trigger] [right trigger]
+0    0 0  0 0
+384  0 0  0 0  0  1 0
+390  0 0  0 0  0  1 1
+391  0 0  0 0  0  1 0
+401  0 0  0 0  0  1 1
+402  0 0  0 0  0  1 0
+410  0 0  0 0

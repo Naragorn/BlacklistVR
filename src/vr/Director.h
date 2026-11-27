@@ -30,4 +30,8 @@ namespace blvr::vr {
 // Without a runtime nothing is changed and the game runs flat.
 void InstallDirector(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings);
 
+// The actor the player's view was last rendered for - the player's figure -
+// or null. For the reconnaissance probes.
+void* PlayerFigure();
+
 }  // namespace blvr::vr

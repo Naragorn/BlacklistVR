@@ -95,6 +95,10 @@ struct Settings {
 	// which way the player walks - the keys then move the player where the
 	// head looks. For measuring; the player walks by the camera.
 	bool gazeWalks = false;
+	// 1: with head-gaze aiming the up-and-down part of the player's look
+	// input is left in - mouse and stick then tilt the camera. For measuring
+	// what the hook that takes it out does.
+	bool pitchInput = false;
 	// How many of the game's key events (its viewport's CauseInputEvent, the
 	// axes left out) are written to the log: which keys reach the game, and
 	// as what. 0: none.
@@ -104,14 +108,16 @@ struct Settings {
 	// The access watch (probe/AccessWatch.h): who writes and reads four bytes
 	// of the player's camera. 0: off.
 	UInt32 watchAtSecond = 0;
-	char watchHolder[16] = "camera";
-	char watchOffset[16] = "88";
+	char watch[96] = "camera+1534";
 	UInt32 watchTicks = 3;
 	// After the probe: the sweep that finds where the game keeps the camera's
 	// heading (probe/CameraProbe.cpp).
 	bool cameraSweep = false;
 	float lookInjectX = 20.0f;
 	float lookInjectY = 20.0f;
+	// The camera probe's stick: the right stick's up-and-down axis at this
+	// value (-1 to 1) for a second after the mouse's two parts. 0: no stick.
+	float stickInjectY = 0.0f;
 	// Counts who builds camera scenes and logs it (probe/SceneProbe.h).
 	bool sceneProbe = false;
 	// With the probe: record this many frames in order (probe/FrameTape.h)

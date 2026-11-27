@@ -1,5 +1,7 @@
 #include "vr/GazeHooks.h"
 
+#include <cstdio>
+
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -25,17 +27,26 @@ using CauseInputEventFn = int(__thiscall*)(void*, void*, int, int, float, int, i
 // with edx unused.
 using CameraRotationFn = Rotator*(__thiscall*)(void*, Rotator*);
 using MoveDirectionFn = void(__thiscall*)(void*);
+using CameraLookFn = void(__thiscall*)(void*);
 
 GetActorCameraFn g_getActorCamera = nullptr;
 CauseInputEventFn g_causeInputEvent = nullptr;
 CameraRotationFn g_cameraRotation = nullptr;
 MoveDirectionFn g_moveDirection = nullptr;
+CameraLookFn g_cameraLook = nullptr;
 
 Settings g_settings;
 GazeHost g_host;
 UInt32 g_recenterKey = 0;
 UInt32 g_keysLogged = 0;
 KeyLatch g_recenter;
+// With [Debug] AimLog: the axis events the game got since the last log line,
+// by key - which axes a mouse or a pad sends, and how much.
+struct AxisSeen {
+	UInt32 count = 0;
+	float sum = 0.0f;
+};
+AxisSeen g_axes[256];
 
 // Head-gaze aiming as decided at the tick's start (GazeAtTickStart). All of
 // it is the game's thread's.
@@ -43,6 +54,7 @@ struct GazeTick {
 	bool aims = false;           // the game is told its camera looks where the head looks
 	Pose head;                   // the head it is told, against the recenter reference
 	void* actor = nullptr;       // the player's camera actor
+	void* camera = nullptr;      // its camera object
 	void* controller = nullptr;  // and the player's controller
 	void* viewport = nullptr;    // the player's viewport
 	DWORD thread = 0;            // the game's thread
@@ -79,9 +91,7 @@ void* CameraObjectOf(void* controller) {
 
 // The player's keys and look input on their way into the game
 // (UWindowsViewport's CauseInputEvent, the viewport's virtual +78h). The
-// plugin's own key is noted. While the gaze aims (GazeAtTickStart) the
-// mouse's vertical axis is dropped - looking up and down is the head's alone
-// (vr/GazeAim.h, SortLookEvent); everything else passes as it is.
+// plugin's own key is noted; everything passes as it is.
 int __fastcall CauseInputEventHook(void* viewport, void*, void* input, int key, int action, float delta, int controller,
                                    int unknown) {
 	g_recenter.OnEvent(g_recenterKey, key, action, game::kInputActionPress);
@@ -94,9 +104,10 @@ int __fastcall CauseInputEventHook(void* viewport, void*, void* input, int key, 
 		         key, action, delta, controller, (GetAsyncKeyState(key & 0xFF) & 0x8000) != 0 ? "down" : "up",
 		         process == GetCurrentProcessId() ? "the game's" : "another program's");
 	}
-	if (viewport == g.viewport &&
-	    SortLookEvent(g.aims, action == game::kInputActionAxis, key == game::kKeyMouseY) == LookEvent::Dropped) {
-		return 0;
+	if (g_settings.aimLog && action == game::kInputActionAxis) {
+		AxisSeen& seen = g_axes[key & 0xFF];
+		++seen.count;
+		seen.sum += delta;
 	}
 	return g_causeInputEvent(viewport, input, key, action, delta, controller, unknown);
 }
@@ -111,6 +122,18 @@ Rotator* __fastcall CameraRotationHook(void* actor, void*, Rotator* out) {
 		*out = GazeRotation(*out, g.head);
 	}
 	return answer;
+}
+
+// The camera about to turn by the player's look input (game/Sites.h,
+// CameraLook). While the gaze aims, the up-and-down part of that input is
+// taken out here, for the player's own camera: the mouse's, the stick's,
+// whatever they are bound to. Sideways stays the game's.
+void __fastcall CameraLookHook(void* camera, void*) {
+	if (GetCurrentThreadId() == g.thread && HeadOwnsPitch(g.aims && !g_settings.pitchInput, camera, g.camera)) {
+		LookInput& look = Field<LookInput>(camera, game::kCameraLookInput);
+		look = WithoutPitch(look);
+	}
+	g_cameraLook(camera);
 }
 
 // Which way the player walks (game/Sites.h, MoveDirection): the game asks
@@ -157,10 +180,26 @@ void LogGaze(void* controller, void* camera) {
 	const Rotator own = Field<Rotator>(camera, game::kCameraRotation);
 	const Rotator told = GazeRotation(own, g.head);
 	const Vector place = Field<Vector>(camera, game::kCameraLocation);
+	void* figure = g_host.viewActor != nullptr ? g_host.viewActor() : nullptr;
+	const bool known = figure != nullptr && Readable(figure, game::kActorRotation + sizeof(Rotator));
+	const Rotator facing = known ? Field<Rotator>(figure, game::kActorRotation) : Rotator{};
 	BLVR_LOG("Gaze: the camera at yaw %d pitch %d, place (%.0f %.0f %.0f); the game is told yaw %d pitch %d; the "
-	         "controller's view is yaw %d pitch %d",
+	         "controller's view is yaw %d pitch %d; the figure faces yaw %d%s",
 	         own.yaw, own.pitch, place.x, place.y, place.z, told.yaw, told.pitch,
-	         Field<SInt32>(controller, game::kControllerViewYaw), Field<SInt32>(controller, game::kControllerViewPitch));
+	         Field<SInt32>(controller, game::kControllerViewYaw), Field<SInt32>(controller, game::kControllerViewPitch),
+	         facing.yaw, known ? "" : " (not known)");
+	char axes[256];
+	int length = 0;
+	for (UInt32 key = 0; key < 256 && length < static_cast<int>(sizeof(axes)) - 40; ++key) {
+		if (g_axes[key].count != 0) {
+			length += std::snprintf(axes + length, sizeof(axes) - static_cast<size_t>(length), " %02Xh x%u sum %.2f;", key,
+			                        g_axes[key].count, g_axes[key].sum);
+			g_axes[key] = AxisSeen{};
+		}
+	}
+	if (length != 0) {
+		BLVR_LOG("Axes: the game got%s", axes);
+	}
 }
 
 // Head-gaze aiming, at the start of a tick, before the game's logic
@@ -199,6 +238,7 @@ void GazeAtTickStart(void* viewport) {
 	}
 	g.head = RelativeTo(FromMatrix(head), referenceYaw, referencePosition);
 	g.actor = g_getActorCamera(controller);
+	g.camera = camera;
 	g.controller = controller;
 	g.aims = true;
 	if (g_settings.aimLog) {
@@ -226,6 +266,13 @@ void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, co
 	                             sizeof(game::kCameraRotationEntry), reinterpret_cast<void*>(&CameraRotationHook),
 	                             reinterpret_cast<void**>(&g_cameraRotation))) {
 		return;
+	}
+	// Looking up and down is the head's alone: said where the hook that
+	// keeps it so is missing.
+	if (!mem::InstallEntryDetour("CameraLook", sites.Get(game::Site::CameraLook), game::kCameraLookEntry,
+	                             sizeof(game::kCameraLookEntry), reinterpret_cast<void*>(&CameraLookHook),
+	                             reinterpret_cast<void**>(&g_cameraLook))) {
+		BLVR_LOG("VR: the camera's look step is not hooked - mouse and stick can still look up and down");
 	}
 	// Walking stays the camera's; without this hook it would follow the head,
 	// which is said rather than left to be found.

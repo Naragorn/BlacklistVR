@@ -66,6 +66,20 @@ else()
 	target_compile_options(BlacklistVR PRIVATE -Wall -Wextra)
 endif()
 
+# xinput1_3.dll for the harness: a gamepad played from a script
+# (tools/mock-xinput). In a folder of its own - beside the game's executable
+# it stands in XInput's place, and that is where only a harness run puts it.
+add_library(xinput_mock SHARED tools/mock-xinput/MockXInput.cpp tools/mock-xinput/xinput_mock.def)
+target_include_directories(xinput_mock PRIVATE src tools/mock-xinput)
+set_target_properties(xinput_mock PROPERTIES OUTPUT_NAME "xinput1_3" PREFIX "" SUFFIX ".dll"
+	RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/mock-xinput"
+	LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/mock-xinput")
+if(MSVC)
+	target_compile_options(xinput_mock PRIVATE /W4 /permissive-)
+	set_property(TARGET xinput_mock PROPERTY
+		MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 # openvr_mock.dll: a stand-in OpenVR runtime for the harness, with no SteamVR
 # and no headset behind it (tools/mock-openvr). BlacklistVR loads it only when
 # [Debug] OpenVRLibrary names it. Built with the plugin's compiler and

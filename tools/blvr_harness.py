@@ -304,7 +304,7 @@ def changed_files(before: Dict[str, bytes], after: Dict[str, bytes]) -> Tuple[Li
 
 _NAMED_KEYS = {"enter": 0x0D, "return": 0x0D, "escape": 0x1B, "esc": 0x1B, "space": 0x20, "tab": 0x09,
                "backspace": 0x08, "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28, "shift": 0x10,
-               "ctrl": 0x11, "alt": 0x12, "home": 0x24, "end": 0x23}
+               "ctrl": 0x11, "alt": 0x12, "home": 0x24, "end": 0x23, "lmb": 0x01, "rmb": 0x02}
 
 
 def virtual_key(name: str) -> int:
@@ -355,6 +355,22 @@ def due_keys(script: Sequence[Tuple[float, int, str]], last: float, now: float) 
     """The (key, what) entries of a script whose time lies after `last` and at or
     before `now`."""
     return [(key, what) for seconds, key, what in script if last < seconds <= now]
+
+
+# The mouse's buttons among the keys: their messages going down and up, and
+# the flag wParam carries while the button is down.
+_MOUSE_BUTTONS = {0x01: (0x0201, 0x0202, 0x0001), 0x02: (0x0204, 0x0205, 0x0002)}
+
+
+def key_messages(key: int, what: str, scan_code: int) -> List[Tuple[int, int, int]]:
+    """The window messages of one script entry as (message, wParam, lParam):
+    WM_KEYDOWN / WM_KEYUP for a key, the button's own messages for a mouse
+    button (at the window's corner); "tap" is both halves, "down" and "up" one."""
+    halves = [released for released, wanted in ((False, ("tap", "down")), (True, ("tap", "up"))) if what in wanted]
+    if key in _MOUSE_BUTTONS:
+        down, up, flag = _MOUSE_BUTTONS[key]
+        return [(up, 0, 0) if released else (down, flag, 0) for released in halves]
+    return [(0x0101 if released else 0x0100, key, key_message_parameter(scan_code, released)) for released in halves]
 
 
 def key_message_parameter(scan_code: int, released: bool) -> int:

@@ -136,6 +136,20 @@ constexpr UInt32 kCameraObjectSize = 0x153C;     // as far as BlacklistVR reads 
 // moved +84h / +88h, a tick behind).
 constexpr UInt32 kCameraRotation = 0x1530;
 constexpr UInt32 kCameraLocation = 0xE0;
+//   +470h   the player's look input of the tick, two floats: sideways, then up
+//           and down. The camera's look update fills them from the input's
+//           axes and shapes them (0x00D8E190: zeroed, then 0x00D0F190(&+470h,
+//           &+474h)); CameraLook hands them to the camera mode, which turns
+//           the rotation at +6Ch by them (game/Sites.h). Read in both
+//           decompiles. MEASURED for the mouse (runs win-pitch-held,
+//           win-pitch-free of 23:20): with +474h set to zero where CameraLook
+//           begins, 150 units of the mouse's vertical axis leave the camera's
+//           pitch at 0; without, they take it to -4313. NOT measured for a
+//           stick: the probe's stick (JoyAxis, key E9h, a second) moved the
+//           pitch in neither run - why it does nothing there is not known -
+//           so that the stick's look input comes through +474h too is derived
+//           from the one reader the camera has for look input.
+constexpr UInt32 kCameraLookInput = 0x470;
 
 // The controller's camera flags: bit 2 is set while the game directs the
 // camera itself - a film, a scripted shot (Fusion Fix Camera.ixx: `cinematic

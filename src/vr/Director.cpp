@@ -64,6 +64,7 @@ struct TickState {
 	bool inTick = false;
 	DWORD thread = 0;
 	void* viewport = nullptr;
+	void* viewActor = nullptr;    // the actor the player's view was last rendered for
 	// A tick is a row of renders, each submitting a view and presenting the
 	// view of the render before it (vr/StereoPlan.h).
 	bool inRender = false;        // inside one of the tick's renders
@@ -204,6 +205,9 @@ bool Reference(float& yaw, Vec3& position) {
 	position = g.referencePosition;
 	return g.referenceSet;
 }
+
+// The actor the player's view was last rendered for - the player's figure.
+void* ViewActor() { return g.viewActor; }
 
 void BeginTick() {
 	openvr::HmdMatrix34 head;
@@ -440,6 +444,7 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 	const bool anEye = g.view == openvr::kEyeLeft || g.view == openvr::kEyeRight;
 	void* viewport = info->viewport;
 	NoteViewClasses(Field<void*>(viewport, game::kViewportActor), info->viewActor);
+	g.viewActor = info->viewActor;
 	const Vector location = info->location;
 	const Rotator rotation = info->rotation;
 	const ViewportProjection projection = ReadProjection(viewport);
@@ -655,6 +660,7 @@ void FlatFrame(void* swapChain) {
 	g.hasPicture[0] = g.hasPicture[1] = true;
 	g.freshPose[0] = g.freshPose[1] = true;
 	SubmitEyes();
+	DumpIfDue();  // a dump that falls due during a loading screen shows it
 	g.freshPose[0] = g.freshPose[1] = false;
 	openvr::HmdMatrix34 head;
 	if (WaitPoses(head)) {
@@ -753,6 +759,8 @@ void __cdecl ThreadingReadTap(mem::TapContext* context) {
 
 }  // namespace
 
+void* PlayerFigure() { return ViewActor(); }
+
 void InstallDirector(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings) {
 	g_settings = settings;
 	g_image = image;
@@ -801,7 +809,7 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		BLVR_LOG("VR: the threading tap is missing - the runtime is not started, the game runs flat");
 		return;
 	}
-	InstallGazeHooks(sites, settings, {&MainViewport, &Reference});
+	InstallGazeHooks(sites, settings, {&MainViewport, &Reference, &ViewActor});
 	InstallFrameHooks(image, sites, settings, &EnsureRuntime);
 }
 

@@ -11,8 +11,9 @@ namespace blvr::vr {
 //   - the tick's start: whether the gaze aims this tick, and with which head;
 //   - the game's question where its camera looks: answered with the gaze;
 //   - the game's reckoning of which way the player walks: kept the camera's;
-//   - the viewport's input: the recenter key noted, the player's vertical
-//     look input dropped while the gaze aims.
+//   - the camera's look step: the up-and-down part of the player's look
+//     input taken out while the gaze aims;
+//   - the viewport's input: the recenter key noted.
 // Without a VR runtime none of them changes anything.
 
 // What the hooks ask of the director.
@@ -22,6 +23,9 @@ struct GazeHost {
 	// The recenter reference - its heading (radians) and place - and whether
 	// there is one.
 	bool (*reference)(float& yaw, Vec3& position) = nullptr;
+	// The actor the player's view is rendered for (the player's figure), or
+	// null; for the log only.
+	void* (*viewActor)() = nullptr;
 };
 
 void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, const GazeHost& host);

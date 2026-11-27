@@ -234,6 +234,24 @@ class KeyScriptTest(unittest.TestCase):
         self.assertEqual(logic.due_keys(script, 2.0, 4.9), [])
         self.assertEqual(logic.due_keys(script, 4.9, 60.0), [(0x41, "up")])
 
+    def test_mouse_buttons_have_names(self):
+        self.assertEqual(logic.virtual_key("LMB"), 0x01)
+        self.assertEqual(logic.virtual_key("rmb"), 0x02)
+
+    def test_key_messages_of_a_key(self):
+        scan = 0x1C
+        down = (0x0100, 0x0D, 0x001C0001)
+        up = (0x0101, 0x0D, 0xC01C0001)
+        self.assertEqual(logic.key_messages(0x0D, "tap", scan), [down, up])
+        self.assertEqual(logic.key_messages(0x0D, "down", scan), [down])
+        self.assertEqual(logic.key_messages(0x0D, "up", scan), [up])
+
+    def test_key_messages_of_a_mouse_button(self):
+        # The mouse's own messages: the button's flag in wParam while it is down.
+        self.assertEqual(logic.key_messages(0x01, "tap", 0), [(0x0201, 0x0001, 0), (0x0202, 0, 0)])
+        self.assertEqual(logic.key_messages(0x02, "down", 0), [(0x0204, 0x0002, 0)])
+        self.assertEqual(logic.key_messages(0x02, "up", 0), [(0x0205, 0, 0)])
+
     def test_key_message_parameter(self):
         # Repeat count 1, the scan code in bits 16-23; a release sets bits 30 and 31.
         self.assertEqual(logic.key_message_parameter(0x1C, False), 0x001C0001)

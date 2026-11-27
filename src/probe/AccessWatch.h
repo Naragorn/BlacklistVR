@@ -5,23 +5,28 @@
 
 namespace blvr::probe {
 
-// Reconnaissance: which of the game's code writes and reads four bytes of
-// the player's camera, in what order within a tick. Switched on with
+// Reconnaissance: which of the game's code reads and writes up to four
+// fields of the player's camera, controller or figure, and in which tick.
+// Switched on with
 //   [Debug] WatchAtSecond=<seconds after the start>
-//           WatchHolder=camera | actor | controller
-//           WatchOffset=<hexadecimal offset in that object>
+//           Watch=camera+1534,figure+AC      (holder + hexadecimal offset)
 //           WatchTicks=<how many ticks, 3 by default>
 // "camera" is the camera object (game/EngineLayout.h, kCameraActorObject),
-// "actor" the camera's actor, "controller" the player's controller.
+// "actor" the camera's actor, "controller" the player's controller, "figure"
+// the actor the player's view is rendered for.
 //
 // It arms the processor's debug registers on the game's thread
 // (probe/AccessLedger.h) and writes, when the ticks are over, a line to the
-// log for every place that touched the field: the address after the
-// instruction, write or read, how often, the field's value after the first
-// and the last time, and the return addresses up the stack.
+// log for every place that touched a field: the address after the
+// instruction, how often and how often it changed the field, the watch's
+// ticks of its first and last time, the field's value after those, and the
+// return addresses up the stack. A place first seen in the tick of an event -
+// a shot - is that event's.
 //
-// Only the game's thread is watched: what another thread does to the field
-// is not seen.
-void InstallAccessWatch(const game::SiteTable& sites, const Settings& settings);
+// Only the game's thread is watched: what another thread does to a field is
+// not seen.
+//
+// figure: the actor the player's view is rendered for, or null.
+void InstallAccessWatch(const game::SiteTable& sites, const Settings& settings, void* (*figure)());
 
 }  // namespace blvr::probe

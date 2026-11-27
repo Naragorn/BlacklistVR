@@ -191,6 +191,14 @@ class Run:
         else:
             ini.append("VR.Enabled=0")
         (self.scripts / "BlacklistVR.ini").write_text(logic.plugin_ini(ini), encoding="utf-8")
+        if self.args.pad:
+            # A gamepad that is not there, played from a script: XInput's place
+            # beside the game's executable (tools/mock-xinput).
+            pad = self.build / "mock-xinput" / "xinput1_3.dll"
+            if not pad.is_file():
+                raise SystemExit(f"no stand-in gamepad at {pad} - build it first")
+            shutil.copy2(pad, self.system / "xinput1_3.dll")
+            shutil.copy2(self.args.pad, self.system / "xinput_mock_pad.txt")
         # The mirror's own copies of the game's and the other plugins' settings
         # take the run's changes.
         game_ini = list(self.args.game_ini) + ([] if self.args.sound else ["Engine.GameEngine.UseSound=False"])
@@ -406,7 +414,7 @@ class Run:
                         handle.write(line + "\n")
                 since = now - window_seen_at
                 for key, what in logic.due_keys(self.keys, last_keys, since):
-                    self.desktop.press(window["window"], key, logic.key_message_parameter, what)
+                    self.desktop.press(window["window"], key, logic.key_messages, what)
                     say(f"key {key:#04x} {what} posted at {since:.1f} s")
                 last_keys = since
             time.sleep(0.25)
@@ -456,6 +464,8 @@ class Run:
             self.notes.append("BlacklistVR.log was not written - the plugin did not load")
         if (self.scripts / "openvr_mock.log").is_file():
             shutil.copy2(self.scripts / "openvr_mock.log", self.run_dir / "openvr_mock.log")
+        if (self.system / "xinput_mock.log").is_file():
+            shutil.copy2(self.system / "xinput_mock.log", self.run_dir / "xinput_mock.log")
         dumps = self.scripts / "BlacklistVR-dumps"
         # The plugin's eye dumps and the run's window pictures as PNGs, each pair
         # of eyes side by side; the camera probe's memory snapshots as they are
@@ -549,6 +559,8 @@ def parse() -> argparse.Namespace:
     p.add_argument("--hz", default="", help="the stand-in's display rate over the headset's own")
     p.add_argument("--ipd", default="", help="the stand-in's eye distance in millimetres")
     p.add_argument("--poses", default="", metavar="FILE", help="the stand-in's head over time (tools/mock-openvr/MockRuntime.h)")
+    p.add_argument("--pad", default="", metavar="FILE",
+                   help="a gamepad played from a script, in XInput's place (tools/mock-xinput/PadScript.h)")
     p.add_argument("--shot-every", type=float, default=15.0)
     p.add_argument("--shot-width", type=int, default=1280)
     p.add_argument("--window", action="store_true", help="on the player's desktop instead of the run's own")

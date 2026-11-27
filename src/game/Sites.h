@@ -180,6 +180,23 @@ enum class Site : UInt32 {
 	// questions alone, still 31 degrees off; with the view yaw the camera's
 	// own for the call as well, along the camera's heading again.
 	MoveDirection,             // 0x00E71240 / 0x01106820
+	// void CameraLook(camera): thiscall on the camera object. The step of the
+	// camera's update that turns the camera by the player's look input: it
+	// keeps the rotation it starts from (+78h = +6Ch) and calls the camera
+	// mode's virtual +74h with the tick's look input (camera +470h, +474h) and
+	// the rotation (+6Ch). Read in the decompile; MEASURED with the access
+	// watch (run win-watch-camera-70): the writes to the working yaw between
+	// 0x00DA4042 and 0x00DA480E, called from the update at 0x00DB1949.
+	CameraLook,                // 0x00DA4030 / 0x01039A90
+	// void JoyAxis(viewport, input, key, value, seconds): thiscall, ret 10h.
+	// How a gamepad's sticks and triggers reach the input: the viewport's
+	// input update reads XInput and calls this for the keys E0h, E1h (left
+	// stick), E2h, E9h (right stick, E9h up and down, negated) and E3h, E8h
+	// (triggers) - not CauseInputEvent (read: 0x01AF2B6E ff.). It only does so
+	// for a pad DirectInput has listed as an XInput device (0x01AF24E0), so a
+	// stand-in xinput1_3.dll alone is never asked (MEASURED: run win-shot of
+	// 22:54, the stand-in's log). The camera probe calls it to play a stick.
+	JoyAxis,                   // 0x008BE2E0 / 0x00B590C0
 
 	Count
 };
@@ -246,6 +263,11 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"MoveDirection",
 	 "56 8B F1 F7 86 60 05 00 00 00 00 00 10 57 0F 85 ? ? 00 00 A1 ? ? ? ? 8B 8E 80 05 00 00 F3 0F 7E 86 78 05 00 00 66 0F D6 86 88 05 00 00",
 	 -6, 1, 0, nullptr, 0},
+	{"CameraLook", "53 56 8B F1 8B 46 74 F3 0F 7E 46 6C 8B 4E 24 8D 5E 6C 66 0F D6 46 78 89 86 80 00 00 00 8B 11 8B 82 F4 04 00 00 57 FF D0",
+	 -6, 1, 0, nullptr, 0},
+	{"JoyAxis",
+	 "55 8B EC F3 0F 10 45 14 56 57 8B 7D 0C 83 EC 08 F3 0F 11 44 24 04 F3 0F 10 45 10 8B F1 8B 4D 08 F3 0F 11 04 24 57 E8 ? ? ? ? 8B 06 8B 90 A8 00 00 00",
+	 0, 1, 0, nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole
@@ -276,6 +298,8 @@ inline constexpr UInt8 kApplyOptionsEntryDx9[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC,
 inline constexpr UInt8 kLetterboxEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08};
 //   CameraRotation: push ebp; mov ebp, esp; mov ecx, [ecx+61Ch]
 inline constexpr UInt8 kCameraRotationEntry[9] = {0x55, 0x8B, 0xEC, 0x8B, 0x89, 0x1C, 0x06, 0x00, 0x00};
+//   CameraLook:     push ebp; mov ebp, esp; sub esp, 10h
+inline constexpr UInt8 kCameraLookEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10};
 //   MoveDirection:  push ebp; mov ebp, esp; sub esp, 44h
 inline constexpr UInt8 kMoveDirectionEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x44};
 //   InputUpdateKeys: cmp dword ptr [esi+84Ch], 0

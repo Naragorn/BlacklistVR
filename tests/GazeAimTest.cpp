@@ -99,11 +99,15 @@ void TestDirection() {
 
 void TestLookInput() {
 	std::printf("The player's look input while the gaze aims\n");
-	Check(SortLookEvent(true, true, true) == LookEvent::Dropped, "up and down: dropped - that is the head's alone");
-	Check(SortLookEvent(true, true, false) == LookEvent::Pass, "sideways: the game's, it turns the camera round the player");
-	Check(SortLookEvent(true, false, true) == LookEvent::Pass, "a key or a button with the same number: passes");
-	Check(SortLookEvent(false, true, true) == LookEvent::Pass && SortLookEvent(false, true, false) == LookEvent::Pass,
-	      "while the gaze does not aim everything is the game's");
+	const void* camera = &g_failures;
+	const void* other = &camera;
+	LookInput look = {120.0f, -45.0f};
+	Check(HeadOwnsPitch(true, camera, camera), "the gaze aims, the player's camera: up and down is the head's alone");
+	Check(!HeadOwnsPitch(false, camera, camera), "the gaze does not aim: the look input is the game's");
+	Check(!HeadOwnsPitch(true, other, camera), "another camera: its look input is its own");
+	Check(!HeadOwnsPitch(true, nullptr, nullptr), "no camera: nothing to hold");
+	look = WithoutPitch(look);
+	Check(look.sideways == 120.0f && look.upDown == 0.0f, "sideways stays - it turns the camera round the player - up and down goes");
 }
 
 }  // namespace

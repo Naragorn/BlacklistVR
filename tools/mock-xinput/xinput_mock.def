@@ -1,0 +1,6 @@
+LIBRARY xinput1_3
+EXPORTS
+	XInputGetState=MockGetState @2
+	XInputSetState=MockSetState @3
+	XInputGetCapabilities=MockGetCapabilities @4
+	XInputEnable=MockEnable @5

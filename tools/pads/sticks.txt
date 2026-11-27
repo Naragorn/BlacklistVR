@@ -1,0 +1,20 @@
+# The stand-in gamepad for a first look at what the game does with a pad
+# (tools/mock-xinput/PadScript.h). The seconds count from the game's start;
+# the Paladin is reached about 20 seconds in.
+#   50  the right stick to the right        - the camera should turn
+#   54  the right stick up                  - with head-gaze aiming: nothing
+#   58  the right stick down                - with head-gaze aiming: nothing
+#   62  the left stick forward              - the player walks
+#   66  the right stick pressed in          - a button, for the key log
+# <seconds> <left x> <left y> <right x> <right y> [buttons] [left trigger] [right trigger]
+0    0 0  0 0
+50   0 0  1 0
+52   0 0  0 0
+54   0 0  0 1
+56   0 0  0 0
+58   0 0  0 -1
+60   0 0  0 0
+62   0 1  0 0
+64   0 0  0 0
+66   0 0  0 0  0x0080
+67   0 0  0 0

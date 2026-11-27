@@ -13,7 +13,8 @@ namespace blvr::vr {
 // is not the head's: mouse and stick turn it round the player as in the flat
 // game, the player's figure stays where they put it and walks by the camera,
 // and the head looks about freely from the camera's place. Looking up and
-// down is the head's alone: the player's vertical look input is dropped.
+// down is the head's alone: the up-and-down part of the player's look input
+// is taken out where the camera takes it, mouse or stick.
 //
 // How. The game's logic asks one function where the camera looks
 // (game/Sites.h, CameraRotation); the camera's own update and the renderer
@@ -58,13 +59,24 @@ inline game::Rotator GazeRotation(const game::Rotator& camera, const Pose& head)
 	return {turned.pitch, camera.yaw + turned.yaw, camera.roll};
 }
 
-// What becomes of a look event of the player's on its way into the game:
-// while the gaze aims, the vertical axis is dropped; everything else, and
-// everything while the gaze does not aim, passes.
-enum class LookEvent { Pass, Dropped };
+// The player's look input of a tick as the camera is about to take it
+// (game/EngineLayout.h, kCameraLookInput): the mouse's and the stick's,
+// whatever they are bound to, after the game has shaped them.
+struct LookInput {
+	float sideways = 0.0f;
+	float upDown = 0.0f;
+};
 
-inline LookEvent SortLookEvent(bool gazeAims, bool axisEvent, bool vertical) {
-	return gazeAims && axisEvent && vertical ? LookEvent::Dropped : LookEvent::Pass;
+// Whether the up-and-down part is taken out before the camera gets it: while
+// the gaze aims, for the player's own camera. Looking up and down is then
+// the head's alone - the camera keeps its pitch, whichever device asks.
+inline bool HeadOwnsPitch(bool gazeAims, const void* camera, const void* playersCamera) {
+	return gazeAims && camera != nullptr && camera == playersCamera;
+}
+
+inline LookInput WithoutPitch(LookInput look) {
+	look.upDown = 0.0f;
+	return look;
 }
 
 }  // namespace blvr::vr

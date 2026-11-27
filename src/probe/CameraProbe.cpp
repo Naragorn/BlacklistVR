@@ -31,7 +31,14 @@ using CauseInputEventFn = int(__thiscall*)(void* viewport, void* input, int key,
                                            int controller, int unknown);
 using GetActorCameraFn = void*(__thiscall*)(void* actor);
 
+// thiscall on the viewport, ret 10h (game/Sites.h, JoyAxis).
+using JoyAxisFn = void(__thiscall*)(void* viewport, void* input, int key, float value, float seconds);
+constexpr int kKeyRightStickY = 0xE9;
+constexpr UInt32 kStickFrames = 90;
+
 GetActorCameraFn g_getActorCamera = nullptr;
+JoyAxisFn g_joyAxis = nullptr;
+float g_stickY = 0.0f;
 DWORD g_startAtTick = 0;
 float g_injectX = 0.0f;
 float g_injectY = 0.0f;
@@ -223,10 +230,26 @@ void OnTick(void* viewport) {
 		Snapshot(1, viewport);
 		BLVR_LOG("CameraProbe: look Y %.1f a frame for %u frames", g_injectY, kInjectFrames);
 	}
+	// The stick, where one is asked for: the right stick up or down for a
+	// second, the way the game's own input update hands a gamepad's axes on
+	// (game/Sites.h, JoyAxis).
+	const UInt32 stickBegin = yEnd + kRestFrames;
+	const UInt32 stickEnd = stickBegin + (g_stickY != 0.0f ? kStickFrames : 0);
 	if (frame >= yBegin && frame < yEnd) {
 		Inject(viewport, kKeyMouseY, g_injectY);
-	} else if (frame == yEnd + kRestFrames) {
+	} else if (frame == stickBegin) {
 		Snapshot(2, viewport);
+		if (g_stickY != 0.0f) {
+			BLVR_LOG("CameraProbe: the right stick's up-and-down axis at %.2f for %u frames", g_stickY, kStickFrames);
+		}
+	}
+	if (frame >= stickBegin && frame < stickEnd) {
+		void* input = Field<void*>(viewport, kViewportInput);
+		if (input != nullptr && g_joyAxis != nullptr) {
+			g_joyAxis(viewport, input, kKeyRightStickY, g_stickY, 1.0f / 90.0f);
+		}
+	}
+	if (frame == stickEnd) {
 		g_done = true;
 		g_sweep = g_sweepWanted;
 		BLVR_LOG("CameraProbe: done");
@@ -241,6 +264,8 @@ void InstallCameraProbe(const game::SiteTable& sites, const Settings& settings) 
 	g_injectX = settings.lookInjectX;
 	g_injectY = settings.lookInjectY;
 	g_sweepWanted = settings.cameraSweep;
+	g_stickY = settings.stickInjectY;
+	g_joyAxis = reinterpret_cast<JoyAxisFn>(sites.Get(game::Site::JoyAxis));
 	if (game::OnTickStart(sites, &OnTick)) {
 		BLVR_LOG("CameraProbe: on - look input X %.1f, Y %.1f from second %u", g_injectX, g_injectY,
 		         settings.cameraProbeAtSecond);
