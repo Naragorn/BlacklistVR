@@ -100,6 +100,36 @@ bool InstallEntryDetour(const char* name, UInt32 address, const UInt8* expected,
 	return true;
 }
 
+bool InstallTap(const char* name, UInt32 address, const UInt8* expected, UInt32 siteLength,
+                TapCallback callback) {
+	if (address == 0 || siteLength < 5 || siteLength > kMaxEntryLength) {
+		BLVR_LOG("Tap %s: not installed - no address or a site length of %u", name, siteLength);
+		return false;
+	}
+	const auto* current = reinterpret_cast<const UInt8*>(address);
+	if (expected != nullptr && PlanEntry(current, address, expected, siteLength).state != EntryState::Pristine) {
+		BLVR_LOG("Tap %s: at %08X the bytes are %02X %02X %02X %02X %02X %02X - not the game's own; left alone",
+		         name, address, current[0], current[1], current[2], current[3], current[4], current[5]);
+		return false;
+	}
+	auto* stub = static_cast<UInt8*>(
+		VirtualAlloc(nullptr, kTapStubMaxSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+	if (stub == nullptr) {
+		BLVR_LOG("Tap %s: no executable memory for the stub", name);
+		return false;
+	}
+	UInt8 patch[kMaxEntryLength];
+	if (BuildTapStub(stub, kTapStubMaxSize, reinterpret_cast<UInt32>(stub), address, current, siteLength,
+	                 reinterpret_cast<UInt32>(callback)) == 0 ||
+	    BuildEntryPatch(patch, sizeof(patch), address, reinterpret_cast<UInt32>(stub), siteLength) == 0 ||
+	    !SafeWrite(address, patch, siteLength)) {
+		BLVR_LOG("Tap %s: the site at %08X could not be written", name, address);
+		return false;
+	}
+	BLVR_LOG("Tap %s: installed at %08X", name, address);
+	return true;
+}
+
 bool ReplaceVtableSlot(const char* name, UInt32 vtable, UInt32 index, void* replacement,
                        void** original) {
 	const UInt32 slot = vtable + index * 4;

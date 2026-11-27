@@ -13,3 +13,4 @@ __pycache__/
 *.log
 !docs/verification/*.log
 .claude/settings.local.json
+compile_commands.json

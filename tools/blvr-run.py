@@ -212,25 +212,48 @@ class Run:
                 next_shot = now + self.args.shot_every
             time.sleep(0.5)
 
+    def slot_processes(self) -> List[tuple]:
+        """(pid, name) of everything that runs in the slot's prefix: every process
+        Proton started carries the prefix in its environment."""
+        marker = f"STEAM_COMPAT_DATA_PATH={self.prefix}".encode()
+        found = []
+        for entry in os.scandir("/proc"):
+            if not entry.name.isdigit() or int(entry.name) == os.getpid():
+                continue
+            try:
+                with open(f"/proc/{entry.name}/environ", "rb") as handle:
+                    if marker not in handle.read().split(b"\0"):
+                        continue
+                with open(f"/proc/{entry.name}/comm", "r", encoding="utf-8", errors="replace") as handle:
+                    found.append((int(entry.name), handle.read().strip()))
+            except OSError:
+                continue
+        return found
+
     def stop(self) -> None:
         self.shot("end")
-        # wineserver -k through Proton ends everything in the slot's prefix:
-        # the game, Ubisoft Connect and its helpers.
-        env = logic.launch_environment(dict(os.environ), str(self.prefix), str(STEAM), [])
-        try:
-            subprocess.run([str(RUNTIME_ENTRY), "--verb=run", "--", str(PROTON), "run", "wineserver", "-k"],
-                           env=env, capture_output=True, timeout=60.0)
-        except subprocess.TimeoutExpired:
-            self.notes.append("wineserver -k did not return within 60 s")
+        # Wine's server ends its prefix when asked to terminate: the game,
+        # Ubisoft Connect and its helpers go with it. What is left after that
+        # (gamescope, the runtime's launcher) is ended directly.
+        for wanted, sig, patience in (("wineserver", signal.SIGTERM, 20.0), ("", signal.SIGTERM, 10.0),
+                                      ("", signal.SIGKILL, 5.0)):
+            targets = [pid for pid, name in self.slot_processes() if wanted in name]
+            for pid in targets:
+                try:
+                    os.kill(pid, sig)
+                except ProcessLookupError:
+                    pass
+            deadline = time.time() + patience
+            while time.time() < deadline and any(wanted in name for _, name in self.slot_processes()):
+                time.sleep(0.5)
+        left = self.slot_processes()
+        if left:
+            self.notes.append("still running after the stop: " + ", ".join(f"{name} ({pid})" for pid, name in left))
         if self.process is not None and self.process.poll() is None:
             try:
-                self.process.wait(timeout=20.0)
+                self.process.wait(timeout=10.0)
             except subprocess.TimeoutExpired:
-                os.killpg(self.process.pid, signal.SIGTERM)
-                try:
-                    self.process.wait(timeout=10.0)
-                except subprocess.TimeoutExpired:
-                    os.killpg(self.process.pid, signal.SIGKILL)
+                self.process.kill()
 
     def collect(self) -> int:
         lines: List[str] = []

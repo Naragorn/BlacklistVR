@@ -1,6 +1,7 @@
 #include "render/DeviceHook.h"
 
 #include <atomic>
+#include <intrin.h>
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -10,6 +11,7 @@
 
 #include "core/Hook.h"
 #include "core/Log.h"
+#include "core/StackWalk.h"
 #include "platform/ImportHook.h"
 
 namespace blvr::render {
@@ -28,9 +30,16 @@ constexpr UInt32 kPresentSlot = 8;
 CreateDeviceAndSwapChainFn g_createOriginal = nullptr;
 PresentFn g_presentOriginal = nullptr;
 std::atomic<UInt32> g_presented{0};
+std::atomic<PresentObserver> g_observer{nullptr};
 
 HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* swapChain, UINT syncInterval, UINT flags) {
-	g_presented.fetch_add(1, std::memory_order_relaxed);
+	const bool test = (flags & DXGI_PRESENT_TEST) != 0;
+	if (!test) {
+		g_presented.fetch_add(1, std::memory_order_relaxed);
+	}
+	if (const PresentObserver observer = g_observer.load(std::memory_order_relaxed)) {
+		observer(_ReturnAddress(), BLVR_CALLER_FRAME(), test);
+	}
 	return g_presentOriginal(swapChain, syncInterval, flags);
 }
 
@@ -76,6 +85,8 @@ void InstallDeviceHook() {
 	                        reinterpret_cast<void*>(&CreateDeviceAndSwapChainHook),
 	                        reinterpret_cast<void**>(&g_createOriginal));
 }
+
+void SetPresentObserver(PresentObserver observer) { g_observer.store(observer, std::memory_order_relaxed); }
 
 UInt32 PresentedFrames() { return g_presented.load(std::memory_order_relaxed); }
 

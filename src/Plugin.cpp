@@ -42,7 +42,7 @@ void Start() {
 
 	render::InstallDeviceHook();
 	if (g_settings.sceneProbe) {
-		probe::InstallSceneProbe(g_sites);
+		probe::InstallSceneProbe(g_sites, g_settings.tapeFrames, g_settings.tapeAtSecond);
 	}
 }
 

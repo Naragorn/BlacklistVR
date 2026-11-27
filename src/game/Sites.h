@@ -33,6 +33,18 @@ enum class Site : UInt32 {
 	//   (..., float fov, float nearPlane, float farPlane)                                          ret 1Ch
 	SceneNodeFovNearFar,       // 0x005AD210 / 0x00851810
 
+	// The renderer's per-view steps (Fusion Fix Splitscreen.ixx `renderView`,
+	// `prepareView`, `viewPoolReset`; the patterns are unique in both
+	// executables). Reconnaissance taps only so far.
+	//   Renders one view: thiscall, the renderer in ecx, the view's
+	//   parameters at ecx+20FCh, its index at parameters+26Ch.
+	RenderView,                // 0x016DBA90 / 0x0195B6D0
+	//   Inside the function that prepares a view, right after the new view's
+	//   index (from [edi]) is stored: esi -> the render context pointer.
+	PrepareViewIndexSet,       // 0x0174B486 / 0x019C4E46
+	//   Resets the render context's view pool once a frame: ecx = context.
+	ViewPoolReset,             // 0x0175D520 / 0x019D6A90
+
 	Count
 };
 
@@ -53,7 +65,21 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"SceneNodeFov2", BLVR_SCENE_NODE_PATTERN, -5, 4, 1, "C2 18 00", 560},
 	{"SceneNodeFov2NearFar", BLVR_SCENE_NODE_PATTERN, -5, 4, 2, "C2 20 00", 554},
 	{"SceneNodeFovNearFar", BLVR_SCENE_NODE_PATTERN, -5, 4, 3, "C2 1C 00", 562},
+	{"RenderView",
+	 "55 8B EC 83 EC 08 A1 ? ? ? ? 33 C5 89 45 FC 57 8B F9 8B 87 FC 20 00 00 83 B8 6C 02 00 00 FF 0F 84", 0, 1, 0,
+	 nullptr, 0},
+	{"PrepareViewIndexSet", "8B 07 89 82 6C 02 00 00 8B 0E 8B 41 14 8A 90 E9 01 00 00", 8, 1, 0, nullptr, 0},
+	{"ViewPoolReset", "33 C0 89 81 ? ? 00 00 89 41 1C 89 81 ? ? 00 00", 0, 1, 0, nullptr, 0},
 };
+
+// The instructions the reconnaissance taps displace at these sites: whole
+// instructions, nothing relative (disassembly of both executables).
+//   RenderView:          push ebp; mov ebp, esp; sub esp, 8
+inline constexpr UInt8 kRenderViewEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08};
+//   PrepareViewIndexSet: mov ecx, [esi]; mov eax, [ecx+14h]
+inline constexpr UInt8 kPrepareViewSite[5] = {0x8B, 0x0E, 0x8B, 0x41, 0x14};
+//   ViewPoolReset:       xor eax, eax; mov [ecx+20D0h], eax   (the offset differs per executable)
+constexpr UInt32 kViewPoolResetLength = 8;
 
 #undef BLVR_SCENE_NODE_PATTERN
 

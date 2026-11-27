@@ -9,6 +9,10 @@ namespace blvr::probe {
 // builds a camera scene, with what, how often a frame and on which thread.
 // The first appearance of every caller is logged with its arguments; every
 // few seconds a table of the calls per presented frame follows.
-void InstallSceneProbe(const game::SiteTable& sites);
+//
+// tapeFrames != 0: once the plugin has run for tapeAtSecond seconds, that many
+// frames are recorded event by event - scene constructors, the renderer's
+// view steps, presents - and written to the log in order.
+void InstallSceneProbe(const game::SiteTable& sites, UInt32 tapeFrames, UInt32 tapeAtSecond);
 
 }  // namespace blvr::probe

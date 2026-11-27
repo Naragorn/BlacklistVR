@@ -17,6 +17,14 @@ bool ReadBool(const char* path, const char* section, const char* key, bool fallb
 	return value;
 }
 
+UInt32 ReadNumber(const char* path, const char* section, const char* key, UInt32 fallback) {
+	const UInt32 value = GetPrivateProfileIntA(section, key, static_cast<int>(fallback), path);
+	if (value != fallback) {
+		BLVR_LOG("Settings: [%s] %s=%u", section, key, value);
+	}
+	return value;
+}
+
 }  // namespace
 
 void LoadSettings(Settings& out) {
@@ -28,6 +36,8 @@ void LoadSettings(Settings& out) {
 	const bool exists = GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
 	BLVR_LOG("Settings: %s%s", path, exists ? "" : " (not there - defaults)");
 	out.sceneProbe = ReadBool(path, "Debug", "SceneProbe", out.sceneProbe);
+	out.tapeFrames = ReadNumber(path, "Debug", "TapeFrames", out.tapeFrames);
+	out.tapeAtSecond = ReadNumber(path, "Debug", "TapeAtSecond", out.tapeAtSecond);
 }
 
 }  // namespace blvr

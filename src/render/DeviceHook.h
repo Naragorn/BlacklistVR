@@ -10,7 +10,16 @@ namespace blvr::render {
 // one, with a line in the log.
 void InstallDeviceHook();
 
-// Frames presented since the start (IDXGISwapChain::Present calls).
+// Called at every Present before it is passed on, with the address the game
+// called it from, that function's frame pointer (core/StackWalk.h) and
+// whether it is a test (DXGI_PRESENT_TEST: the game's main thread asks once a
+// frame whether the window is occluded, 0x016035A0, and shows nothing). One
+// observer; nullptr for none.
+using PresentObserver = void (*)(void* caller, UInt32 callerFrame, bool test);
+void SetPresentObserver(PresentObserver observer);
+
+// Frames presented since the start: IDXGISwapChain::Present calls that show
+// a picture, the tests not counted.
 UInt32 PresentedFrames();
 
 }  // namespace blvr::render

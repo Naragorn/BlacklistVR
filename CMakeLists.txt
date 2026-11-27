@@ -22,6 +22,7 @@ add_library(BlacklistVR SHARED
 	src/core/Hook.cpp
 	src/core/Log.cpp
 	src/core/Settings.cpp
+	src/core/TapStub.cpp
 	src/game/GameImage.cpp
 	src/platform/ImportHook.cpp
 	src/platform/Paths.cpp
@@ -43,7 +44,10 @@ set_target_properties(BlacklistVR PROPERTIES
 )
 
 if(MSVC)
-	target_compile_options(BlacklistVR PRIVATE /W4 /permissive-)
+	# /Oy-: every function keeps its ebp frame. The hooks read the game's
+	# frame pointer through their own (core/StackWalk.h), and a crash inside
+	# the plugin can be walked.
+	target_compile_options(BlacklistVR PRIVATE /W4 /permissive- /Oy-)
 	# A linker map beside the plugin, so a crash address inside it can be read
 	# back to a function.
 	target_link_options(BlacklistVR PRIVATE "/MAP:$<TARGET_FILE_DIR:BlacklistVR>/BlacklistVR.map")
