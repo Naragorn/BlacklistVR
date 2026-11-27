@@ -217,6 +217,70 @@ def windows_mirror_steps(plan: Dict[str, str], folders: Iterable[str]) -> List[T
     return steps
 
 
+# The game's link to Ubisoft Connect, and the name a replacement keeps the
+# original under (5th-echelon's installer: uplay_r1_loader.orig.dll).
+LOADER = "uplay_r1_loader.dll"
+LOADER_ORIGINAL = "uplay_r1_loader.orig.dll"
+
+
+def loader_source(system_files: Iterable[str], keep_players: bool) -> str:
+    """Which file of the player's src/SYSTEM becomes the mirror's loader: Ubisoft's
+    own when the player's game has another in its place and kept the original
+    beside it, the player's otherwise or when asked for. A replacement loader
+    can stop a run by itself - 5th-echelon's ends the game when its own server
+    is not reached and its message is answered (measured 2026-11-27) - and is
+    not what is under test. Names compare without case."""
+    names = {name.lower(): name for name in system_files}
+    if not keep_players and LOADER_ORIGINAL in names:
+        return names[LOADER_ORIGINAL]
+    return names.get(LOADER, LOADER)
+
+
+# 5th-echelon's loader (github.com/unixoide/5th-echelon, hooks-config) hands
+# the game's start on to Ubisoft Connect only while its uplay.toml names no CD
+# key under [User]; it then uses this placeholder itself. With a key in the
+# file it answers the start itself, and the game needs no Ubisoft Connect, no
+# sign-in and no password (read in its source at b9cb74f, where line 527 is
+# the "Passing startup to original dll" the player's trace shows).
+LOADER_CONFIG = "uplay.toml"
+CD_KEY_PLACEHOLDER = "ABCD-EFGH-IJKL-MNOP"
+
+LOADER_MODES = ("offline", "ubisoft", "player")
+
+
+def loader_mode(system_files: Iterable[str], asked: str) -> str:
+    """The loader a mirror gets: what was asked for where the player's game can
+    give it, the player's own otherwise.
+      'offline'  the player's 5th-echelon loader with a CD key in the mirror's
+                 uplay.toml: no Ubisoft Connect (needs its uplay.toml)
+      'ubisoft'  Ubisoft's own loader, kept beside a replacement (needs the
+                 .orig file)
+      'player'   whatever the player's game has, as it is"""
+    if asked not in LOADER_MODES:
+        raise ValueError(f"not a loader mode: {asked!r}")
+    names = {name.lower() for name in system_files}
+    if asked == "offline" and LOADER_CONFIG not in names:
+        return "player"
+    if asked == "ubisoft" and LOADER_ORIGINAL not in names:
+        return "player"
+    return asked
+
+
+def with_cd_key(config: str) -> str:
+    """5th-echelon's uplay.toml with a CD key under [User]: the placeholder
+    where the file names none, the file as it is where it names one."""
+    inside = False
+    for line in config.replace("\r\n", "\n").split("\n"):
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            inside = stripped[1:-1].strip().lower() == "user"
+            continue
+        name, separator, value = stripped.partition("=")
+        if inside and separator and name.strip().lower() == "cdkeys" and '"' in value:
+            return config
+    return set_ini_value(config, "User", "CdKeys", f'["{CD_KEY_PLACEHOLDER}"]')
+
+
 def changed_files(before: Dict[str, bytes], after: Dict[str, bytes]) -> Tuple[List[str], List[str], List[str]]:
     """What a run did to a folder of the player's: (changed, added, removed)
     relative paths, each list sorted, from the files' contents before and after."""

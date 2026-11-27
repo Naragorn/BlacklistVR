@@ -248,6 +248,58 @@ class EditionDialogTest(unittest.TestCase):
                 logic.edition_dialog_clicks(width, height, edition)
 
 
+class LoaderSourceTest(unittest.TestCase):
+    def test_the_original_when_the_player_has_a_replacement(self):
+        files = ["Blacklist.ini", "uplay_r1_loader.dll", "Uplay_R1_Loader.orig.dll"]
+        self.assertEqual(logic.loader_source(files, keep_players=False), "Uplay_R1_Loader.orig.dll")
+
+    def test_the_players_when_asked_for(self):
+        files = ["uplay_r1_loader.dll", "uplay_r1_loader.orig.dll"]
+        self.assertEqual(logic.loader_source(files, keep_players=True), "uplay_r1_loader.dll")
+
+    def test_an_untouched_game_keeps_its_loader(self):
+        self.assertEqual(logic.loader_source(["Uplay_r1_loader.dll"], keep_players=False), "Uplay_r1_loader.dll")
+        self.assertEqual(logic.loader_source([], keep_players=False), "uplay_r1_loader.dll")
+
+
+class LoaderModeTest(unittest.TestCase):
+    ECHELON = ["uplay_r1_loader.dll", "uplay_r1_loader.orig.dll", "Uplay.toml"]
+
+    def test_what_was_asked_where_the_game_can_give_it(self):
+        for mode in logic.LOADER_MODES:
+            self.assertEqual(logic.loader_mode(self.ECHELON, mode), mode)
+
+    def test_an_untouched_game_keeps_its_loader(self):
+        for mode in logic.LOADER_MODES:
+            self.assertEqual(logic.loader_mode(["uplay_r1_loader.dll"], mode), "player")
+
+    def test_refusal(self):
+        with self.assertRaises(ValueError):
+            logic.loader_mode(self.ECHELON, "cracked")
+
+
+class CdKeyTest(unittest.TestCase):
+    def test_added_under_user(self):
+        config = 'ForwardAllCalls = false\r\n\r\n[User]\r\nUsername = "A"\r\nPassword = "b"\r\n\r\n[Save]\r\nSaveDir = "Roaming"\r\n'
+        self.assertEqual(logic.with_cd_key(config),
+                         'ForwardAllCalls = false\r\n\r\n[User]\r\nUsername = "A"\r\nPassword = "b"\r\n'
+                         'CdKeys=["ABCD-EFGH-IJKL-MNOP"]\r\n\r\n[Save]\r\nSaveDir = "Roaming"\r\n')
+
+    def test_a_key_of_the_players_stays(self):
+        config = '[User]\nUsername = "A"\nCdKeys = ["1111-2222"]\n'
+        self.assertEqual(logic.with_cd_key(config), config)
+
+    def test_an_empty_list_gets_the_placeholder(self):
+        self.assertEqual(logic.with_cd_key('[User]\nCdKeys = []\n'), '[User]\nCdKeys=["ABCD-EFGH-IJKL-MNOP"]\n')
+
+    def test_a_key_elsewhere_does_not_count(self):
+        config = '[Other]\nCdKeys = ["x"]\n'
+        self.assertIn('[User]\nCdKeys=["ABCD-EFGH-IJKL-MNOP"]', logic.with_cd_key(config))
+
+    def test_no_user_section(self):
+        self.assertEqual(logic.with_cd_key('A = 1\n'), 'A = 1\n\n[User]\nCdKeys=["ABCD-EFGH-IJKL-MNOP"]\n')
+
+
 class ChangedFilesTest(unittest.TestCase):
     def test_nothing_changed(self):
         same = {"videoSettings.ini": b"a", "Save/x": b"b"}

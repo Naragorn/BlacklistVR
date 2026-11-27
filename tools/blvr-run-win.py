@@ -39,6 +39,7 @@ import blvr_win as win  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 GAME_FOLDER = "steamapps/common/Tom Clancy's Splinter Cell Blacklist"
 GAME_PROCESSES = ("Blacklist_DX11_game.exe", "Blacklist_game.exe")
+GAME_WINDOW_CLASS = "BlacklistUnrealWWindowsViewportWindow"
 # Ubisoft Connect: the game's loader starts it when it does not run, and the
 # game then comes from it.
 CONNECT_PROCESSES = ("upc.exe", "UbisoftGameLauncher.exe", "UbisoftGameLauncher64.exe", "UplayWebCore.exe",
@@ -132,6 +133,8 @@ class Run:
         self.launched_at = 0.0
         self.dialog_answered_at = 0.0
         self.dialog_stuck = False
+        self.loader = "player"
+        self.hidden_boxes: set = set()
         self.notes: List[str] = []
         self.shot_index = 0
         self.keys = logic.key_script(args.key)
@@ -148,6 +151,16 @@ class Run:
         win.remove_tree(str(self.game_dir))
         self.slot.mkdir(parents=True, exist_ok=True)
         win.build_mirror(logic.windows_mirror_steps(plan, folders), str(self.game), str(self.game_dir))
+        # The game's link to Ubisoft Connect (blvr_harness.loader_mode).
+        files = [name for name, is_folder, _ in system if not is_folder]
+        self.loader = logic.loader_mode(files, self.args.loader)
+        if self.loader == "ubisoft":
+            source = logic.loader_source(files, keep_players=False)
+            shutil.copy2(self.game / logic.SYSTEM / source, self.system / logic.LOADER)
+        elif self.loader == "offline":
+            config = self.system / logic.LOADER_CONFIG
+            config.write_bytes(logic.with_cd_key(config.read_bytes().decode("utf-8")).encode("utf-8"))
+        say(f"Loader: {self.loader}" + ("" if self.loader == self.args.loader else f" (asked: {self.args.loader})"))
         # The player's other plugins (the Fusion Mod) run in the mirror as they
         # do in the player's game; BlacklistVR's own files come from the build.
         scripts = self.game / logic.SYSTEM / "scripts"
@@ -241,8 +254,7 @@ class Run:
         (self.run_dir / "launch.txt").write_text(
             f"{executable} {' '.join(arguments)}\ncwd={working}\ndesktop={'the player' + chr(39) + 's' if self.args.window else DESKTOP}\n" +
             "".join(f"{k}={env[k]}\n" for k in sorted(env) if k.startswith(("Steam", "BLVR_"))), encoding="utf-8")
-        if not self.args.window:
-            self.desktop = win.Desktop(DESKTOP)
+        self.desktop = win.Desktop(None if self.args.window else DESKTOP)
         say(f"Starting {self.args.exe} " + ("on the player's desktop" if self.args.window else f"on the desktop '{DESKTOP}'"))
         self.launch_arguments = (str(executable), arguments, str(working), env, None if self.args.window else DESKTOP)
         self.launch()
@@ -257,22 +269,36 @@ class Run:
         return win.processes_under(str(self.game_dir))
 
     def game_window(self) -> Optional[Dict[str, object]]:
-        """The game's own window on the run's desktop: the largest visible one of
-        a process of the slot."""
+        """The game's own window on the run's desktop. On the way, a message box
+        of the player's loader is taken off the desktop: 5th-echelon's "PANIC"
+        (its server not reached) ends the game when it is answered, and only
+        then (read in its source, hooks/src/lib.rs: the message box, then
+        std::process::exit; measured 2026-11-27, both ways)."""
         if self.desktop is None:
             return None
         pids = {pid for pid, _path in self.slot_processes()}
         own = [w for w in self.desktop.windows() if w["pid"] in pids and w["visible"]]
-        if not own:
-            return None
-        return max(own, key=lambda w: (w["rect"][2] - w["rect"][0]) * (w["rect"][3] - w["rect"][1]))
+        for box in own:
+            if (box["class"] == "#32770" and box["title"] == "PANIC" and box["window"] not in self.hidden_boxes
+                    and not self.args.keep_boxes):
+                self.hidden_boxes.add(box["window"])
+                self.desktop.hide(box["window"])
+                say("The loader's PANIC message taken off the desktop, unanswered")
+        game = [w for w in own if w["class"] == GAME_WINDOW_CLASS]
+        return game[0] if game else None
 
     def shot(self, name: str) -> None:
         """A picture of the largest visible window on the run's desktop, whoever
         owns it: the game's, or what stands in its way (a sign-in, a dialog)."""
         if self.desktop is None:
             return
-        visible = [w for w in self.desktop.windows() if w["visible"] and w["rect"][2] - w["rect"][0] >= 200]
+        if self.args.window:
+            # On the player's desktop only the game's own window is anyone's
+            # business here.
+            game = self.game_window()
+            visible = [game] if game is not None else []
+        else:
+            visible = [w for w in self.desktop.windows() if w["visible"] and w["rect"][2] - w["rect"][0] >= 200]
         if not visible:
             return
         largest = max(visible, key=lambda w: (w["rect"][2] - w["rect"][0]) * (w["rect"][3] - w["rect"][1]))
@@ -284,7 +310,7 @@ class Run:
         """Ubisoft Connect asking which edition to start (an account with the
         game and its Deluxe Edition): answered with --edition, on the run's
         desktop, where nobody else can."""
-        if self.desktop is None or self.dialog_stuck:
+        if self.desktop is None or self.args.window or self.dialog_stuck:
             return False
         connect = {pid for pid, _path in win.processes_named(CONNECT_PROCESSES)}
         asked = [w for w in self.desktop.windows()
@@ -336,14 +362,20 @@ class Run:
             if game_seen_at is not None and not running:
                 if game_gone_at is None:
                     game_gone_at = now
-                    say(f"The game's process ended {now - game_seen_at:.0f} s after its start")
+                    code = win.exit_code(self.process) if self.process is not None else None
+                    said = "?" if code is None else f"{code} ({code:#010x})"
+                    say(f"The game's process ended {now - game_seen_at:.0f} s after its start - the process the run "
+                        f"started answers exit code {said}")
                 # Its loader starts Ubisoft Connect when that does not run, and
                 # ends; Ubisoft Connect then starts the game again - or does not
                 # (measured 2026-11-27: once after 50 s, once not within 120 s,
                 # signed in and showing its home page). Once it runs and is
                 # signed in, a start of the game goes straight on, so the game
-                # is started again when Ubisoft Connect has not done it.
-                handed_over = game_gone_at - game_seen_at < 30.0 and bool(win.processes_named(CONNECT_PROCESSES))
+                # is started again when Ubisoft Connect has not done it. The
+                # offline loader hands nothing over.
+                # Ubisoft Connect's starter shows up a moment after the game has gone.
+                handed_over = (self.loader != "offline" and game_gone_at - game_seen_at < 30.0 and
+                               (now - game_gone_at < 15.0 or bool(win.processes_named(CONNECT_PROCESSES))))
                 if not handed_over or now - started > self.args.start_timeout:
                     self.notes.append(f"the game ended by itself {game_gone_at - game_seen_at:.0f} s after its start" +
                                       (" and did not come back" if handed_over else ""))
@@ -386,8 +418,11 @@ class Run:
             # The slot's own processes, and Ubisoft Connect when this run
             # started it: it then sits on the run's desktop, where the player
             # cannot reach it.
+            # What has exited and is still listed goes too: left behind, it keeps
+            # the next start of the game from running.
             keep = self.connect_before or self.args.keep_connect
-            return self.slot_processes() + ([] if keep else win.processes_named(CONNECT_PROCESSES))
+            return (win.processes_under(str(self.game_dir), include_exited=True) +
+                    ([] if keep else win.processes_named(CONNECT_PROCESSES)))
 
         # Until nothing has been there for three seconds: Ubisoft Connect's
         # starter brings up the rest of it a while after it was started itself.
@@ -454,6 +489,13 @@ class Run:
             raise SystemExit("a game of this slot is still running - end it or take another --slot")
         if win.processes_named(GAME_PROCESSES):
             raise SystemExit("a game is running (the player's, or another slot's) - they share the player's Documents")
+        left = [(pid, path) for pid, path in win.processes(include_exited=True)
+                if os.path.basename(path) in GAME_PROCESSES]
+        for pid, path in left:
+            # Measured 2026-11-27: with such a rest listed, a new game ends at
+            # once with exit code 1.
+            say(f"what is left of an exited game is still listed ({path}, {pid}) - ending it")
+            win.terminate(pid)
         self.run_dir.mkdir(parents=True, exist_ok=True)
         self.mirror()
         self.deploy()
@@ -510,6 +552,10 @@ def parse() -> argparse.Namespace:
     p.add_argument("--shot-width", type=int, default=1280)
     p.add_argument("--window", action="store_true", help="on the player's desktop instead of the run's own")
     p.add_argument("--sound", action="store_true", help="leave the game's sound on")
+    p.add_argument("--keep-boxes", action="store_true", help="leave the loader's PANIC message on the desktop")
+    p.add_argument("--loader", choices=logic.LOADER_MODES, default="offline",
+                   help="the mirror's link to Ubisoft Connect: offline (5th-echelon's loader with a CD key in the mirror's "
+                        "uplay.toml - no Ubisoft Connect), ubisoft (Ubisoft's own loader), player (as the player's game has it)")
     args = p.parse_args()
     if args.steamvr:
         args.vr = True

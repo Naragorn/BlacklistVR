@@ -62,6 +62,8 @@ def _declare() -> None:
     user32.CloseDesktop.argtypes = [wintypes.HANDLE]
     user32.SetThreadDesktop.argtypes = [wintypes.HANDLE]
     user32.EnumDesktopWindows.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.LPARAM]
+    user32.EnumWindows.argtypes = [ctypes.c_void_p, wintypes.LPARAM]
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
     user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
     user32.GetWindowThreadProcessId.restype = wintypes.DWORD
     user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
@@ -140,8 +142,13 @@ def build_mirror(steps: Sequence[Tuple[str, str]], source: str, target: str) -> 
 
 # --- processes ----------------------------------------------------------------
 
-def processes() -> List[Tuple[int, str]]:
-    """(pid, the image's full path) of every process that can be asked."""
+def processes(include_exited: bool = False) -> List[Tuple[int, str]]:
+    """(pid, the image's full path) of every process that can be asked. A
+    process that has exited can stay listed while one of its threads has not
+    ended (seen 2026-11-27: the game after its loader called exit from another
+    thread during a resolution change; while it stayed, every new start of the
+    game ended at once with exit code 1). It runs no more and is left out,
+    unless asked for - to end what is left of it."""
     size = 4096
     while True:
         ids = (wintypes.DWORD * size)()
@@ -159,16 +166,17 @@ def processes() -> List[Tuple[int, str]]:
             continue
         buffer = ctypes.create_unicode_buffer(1024)
         length = wintypes.DWORD(len(buffer))
-        if kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(length)):
+        if ((include_exited or exit_code(handle) is None) and
+                kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(length))):
             found.append((int(pid), buffer.value))
         kernel32.CloseHandle(handle)
     return found
 
 
-def processes_under(folder: str) -> List[Tuple[int, str]]:
+def processes_under(folder: str, include_exited: bool = False) -> List[Tuple[int, str]]:
     """The processes whose image lies in a folder."""
     prefix = os.path.normcase(os.path.abspath(folder)) + os.sep
-    return [(pid, path) for pid, path in processes() if os.path.normcase(path).startswith(prefix)]
+    return [(pid, path) for pid, path in processes(include_exited) if os.path.normcase(path).startswith(prefix)]
 
 
 def processes_named(names: Sequence[str]) -> List[Tuple[int, str]]:
@@ -189,13 +197,16 @@ def terminate(pid: int) -> bool:
 
 class Desktop:
     """A desktop beside the player's (WinSta0\\<name>). It lasts as long as this
-    handle or a process on it."""
+    handle or a process on it. Without a name: the desktop the caller is on -
+    the player's - with the same calls."""
 
-    def __init__(self, name: str):
+    def __init__(self, name: Optional[str]):
         self.name = name
-        self.handle = user32.CreateDesktopW(name, None, None, 0, GENERIC_ALL, None)
-        if not self.handle:
-            raise _fail(f"CreateDesktop {name}")
+        self.handle = None
+        if name is not None:
+            self.handle = user32.CreateDesktopW(name, None, None, 0, GENERIC_ALL, None)
+            if not self.handle:
+                raise _fail(f"CreateDesktop {name}")
 
     def close(self) -> None:
         if self.handle:
@@ -205,6 +216,8 @@ class Desktop:
     def call(self, function: Callable[[], object]) -> object:
         """Runs a function on a thread that has joined the desktop: windows of a
         desktop take messages only from threads of the same one."""
+        if self.handle is None:
+            return function()
         result: Dict[str, object] = {}
 
         def body() -> None:
@@ -244,8 +257,16 @@ class Desktop:
             return True
 
         callback = callback_type(each)
-        self.call(lambda: user32.EnumDesktopWindows(self.handle, callback, 0))
+        if self.handle is None:
+            user32.EnumWindows(callback, 0)
+        else:
+            self.call(lambda: user32.EnumDesktopWindows(self.handle, callback, 0))
         return found
+
+    def hide(self, window: int) -> None:
+        """Takes a window off the desktop without answering it: a message box
+        hidden this way is never clicked."""
+        self.call(lambda: user32.ShowWindow(window, 0))
 
     def press(self, window: int, key: int, parameter: Callable[[int, bool], int]) -> None:
         """One press of a key, posted to a window as the keyboard's messages."""
