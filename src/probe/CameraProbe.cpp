@@ -5,9 +5,9 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-#include "core/Hook.h"
 #include "core/Log.h"
 #include "game/EngineLayout.h"
+#include "game/TickTap.h"
 #include "platform/Paths.h"
 
 namespace blvr::probe {
@@ -92,16 +92,14 @@ void Inject(void* viewport, int key, float delta) {
 	causeInputEvent(viewport, input, key, kActionAxis, delta, 0, 0);
 }
 
-// In the viewport's input update, once a frame, on the game's thread: esi is
-// the viewport (Fusion Fix Mouse.ixx hooks the same place for its raw input).
-void __cdecl InputUpdateTap(mem::TapContext* context) {
+// At the start of a tick, on the game's thread (game/TickTap.h).
+void OnTick(void* viewport) {
 	if (g_done) {
 		return;
 	}
 	if (g_frame == 0 && GetTickCount() - g_startAtTick >= 0x80000000u) {
 		return;
 	}
-	void* viewport = reinterpret_cast<void*>(context->esi);
 	const UInt32 frame = g_frame++;
 	const UInt32 xEnd = kInjectFrames;
 	const UInt32 yBegin = xEnd + kRestFrames;
@@ -132,8 +130,7 @@ void InstallCameraProbe(const game::SiteTable& sites, const Settings& settings) 
 	g_startAtTick = GetTickCount() + settings.cameraProbeAtSecond * 1000;
 	g_injectX = settings.lookInjectX;
 	g_injectY = settings.lookInjectY;
-	if (mem::InstallTap("InputUpdateKeys", sites.Get(game::Site::InputUpdateKeys), game::kInputUpdateKeysSite,
-	                    sizeof(game::kInputUpdateKeysSite), &InputUpdateTap)) {
+	if (game::OnTickStart(sites, &OnTick)) {
 		BLVR_LOG("CameraProbe: on - look input X %.1f, Y %.1f from second %u", g_injectX, g_injectY,
 		         settings.cameraProbeAtSecond);
 	}
