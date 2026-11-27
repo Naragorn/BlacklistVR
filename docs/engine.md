@@ -138,6 +138,41 @@ what gives an eye its asymmetric frustum without touching a matrix: `vr/EyeProje
 
 `viewport +520h != 0` widens the field of view by the frame's aspect (`0x008C04A0`).
 
+### An eye's frustum
+
+Measured 2026-11-27: with the cut rectangle giving each eye its own off-centre frustum
+the lighting differs between the eyes - a far house front sunlit in the left picture
+and in shadow in the right (run `stereo-flip`). With the game's own centred frustum in
+both eyes it is the same (`light-symmetric`). Leaving out the frame counter's advance
+at the hand flip changes nothing (`light-noadvance`). Why is not known; guessed: the
+lighting reckons positions from depth as if the frustum were centred. So the eyes are
+rendered with one centred frustum and each eye is a rectangle of the picture
+(`vr/EyeProjection.h`); the cut rectangle is not used.
+
+## The frame's size and shape
+
+All read in the decompile and seen in runs of 2026-11-27; the Fusion Fix's `Window.ixx`
+and `WidescreenFix.ixx` name the same functions.
+
+- **Video options** are one block of 154h bytes: the window mode at +74h (0 windowed,
+  1 exclusive fullscreen, 2 borderless), a width for each mode at +84h and a height at
+  +94h. A requested block (`0x0310C478`, set by `0x00669D70`) is applied in the next
+  tick (`0x0066FEC0` -> ApplyOptions `0x0066FB10`) and then copied to the applied block
+  (`0x0310C320`). The renderer's start (`0x00530A10`) applies the first block.
+  `0x0066AF40` writes a block to videoSettings.ini; it has six callers.
+- **SetRes** (`0x00A83640`) first lets `0x00A81C00` check the size: for a window it
+  puts a size made from the desktop in its place (`0x008E71A0`: 2834x1594 on a
+  3200x3200 desktop, 1645x926 on 1920x1080), for borderless the desktop's size
+  (`0x008D80B0`). Then the device, then the viewport's resize (`0x01AF3C60`), which
+  makes the window as large as the frame (windowed) or as the monitor (borderless).
+- **The letterbox** (device virtual +98h, `0x00A804E0`): the world is drawn into a 16:9
+  part of a frame of any other shape - 2986x1680 at (0, 670) of a 2986x3020 frame -
+  and the viewport's size (+4A0h, +4A4h) is that part's.
+- **Alt+Enter** (key handler at `0x01AF5F57`) toggles fullscreen (`0x01AF2420`): from
+  a window to fullscreen or borderless, from those to a window, by requesting options.
+- The interface is drawn as a 16:9 picture in the middle of the frame whatever the
+  letterbox says (seen at the start screen in a 2986x3020 frame).
+
 The rotation's sense is **read for pitch and yaw** (the direction above) and
 **unverified for roll**: `vr/VrMath.h` assumes Unreal's rotation matrix (a positive roll
 is clockwise as the viewer sees it). To be settled with a tilted head in the harness.

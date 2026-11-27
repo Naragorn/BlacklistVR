@@ -1,47 +1,94 @@
 # Status
 
-As of 2026-11-27. "Measured" means a harness run named here shows it; a run in a
-headset has not happened yet - nothing below is seen in one.
+As of 2026-11-27, 12:00. "Measured" means a harness run named here shows it (the runs
+lie under `artifacts/runs/<name>/`); a run in a headset has not happened yet - nothing
+below is seen in one. Work stopped mid-step on that day; "Where the work stopped" says
+what to pick up.
 
 ## Works (measured in the harness)
 
-- The plugin loads through the Ultimate ASI Loader beside the Fusion Fix, finds its
+- The plugin loads through the Ultimate ASI Loader beside the Fusion Mod, finds its
   sites in `Blacklist_DX11_game.exe` and logs them (`first-light`).
 - The harness starts the game headless beside the player's and reaches the mission
   without input in about 70 seconds (`first-light`).
 - A VR session against the stand-in runtime: the renderer moved to the game's thread,
-  the game held to the headset's 75 Hz, two eye textures submitted every tick
-  (`vr-first`: 75 left and 75 right pictures a second).
+  the game held to the headset's 75 Hz, two eye textures submitted every tick.
+- One render an eye with the queues flipped by hand (`stereo-flip`): each eye's frame
+  holds one view, both pictures show the whole alley. Before it (`vr-first`) two views
+  shared a frame and most buildings were missing.
+- Both eyes rendered with one centred frustum, each eye submitted as its rectangle of
+  the picture (`centred-1080`: a 1920x1080 frame, 128.44 degrees across, the eyes'
+  rectangles 917x919 and 920x922 pixels; left eye 2.96 ms, right eye 2.70 ms).
+- The head's yaw, pitch, roll and lean reach the camera (`angles`: five dumps, looked
+  at by eye at a small size, made with the cut-out frustum of before - the picture
+  turns, tilts and shifts the way the head does). Not looked at again with the
+  centred frustum, and not measured in angles.
+- The frame made for the headset: 2986x3020 for the stand-in Beyond, the eyes'
+  rectangles 2563x2568 and 2572x2577 (the headset recommends 2568x2568), the world
+  drawn into the whole frame, on a 3200x3200 and on a 1920x1080 virtual display
+  (`headset-frame-big`, `headset-frame-1080`, `headset-options`). **Only at the start
+  screen** - see below.
+
+## Where the work stopped
+
+The frame made for the headset does not reach the mission yet.
+
+- Measured: with the frame in a window the game stays at "PRESS ANY KEY"
+  (`headset-options`, `headset-borderless` - the second is misnamed, it ran in a
+  window too). The game is asked for fullscreen every 105 ms.
+- Read, the cause: the installed Fusion Mod (2024-10-27, `FullscreenAtStartup=1`, its
+  source of 2024-10-28) presses Alt+Enter every 100 ms while the game's window has a
+  border, and presses no Enter for the start screen as long as it does that. Alt+Enter
+  is the game's own fullscreen toggle (0x01AF2420, from the key handler at 0x01AF5F57).
+- Next step: `--ini Debug.FrameMode=2` sets the frame in borderless mode (no border;
+  the window is the monitor's size whatever the frame's is). Wired in
+  `vr/FrameHooks.cpp`, **never run**. If the mission is reached with it, make it the
+  default. If not: the toggle itself is the place (0x01AF2420).
+- Then: eye dumps in the mission at 2986x3020, the times of two 9-megapixel eyes, the
+  `angles` script and AER again.
 
 ## Built, not verified
 
-- One render an eye with the queues flipped by hand (Director.cpp, RenderFrameHook).
-  The first stereo run showed why it is needed (two views in one frame, most buildings
-  missing); the fix has not run yet.
-- AER (`[VR] StereoMode=AER`): unit-tested plan; in the first run the eyes were
-  swapped by the same frame of latency.
-- The head's pose into the camera: unit-tested arithmetic; the roll's sense is read in
-  the rotation matrix builder (0x005355E0), the order of the three angles assumed.
+- AER (`[VR] StereoMode=AER`): one eye a tick, the other submitted with its pose
+  (`aer-pair`: 75 pictures an eye a second, 37-38 of them with a pose). Its pictures
+  show a glare with spots all over that the Stereo runs do not show - not explained.
+  Not run since the centred frustum.
+- The player's video settings on disk keep the player's own window mode and
+  resolutions (`vr/FrameOptions.h`, the settings writer hooked): unit-tested, the
+  writer not seen called in a run.
+- The texture bounds' vertical direction (v from the top row): read for overlays in
+  Valve's wiki, taken to hold for `Submit`. A picture shifted up or down in the
+  headset would mean the opposite.
+- Head-gaze aiming (`[VR] HeadAim`, off): the camera's fields are read in one function
+  only; the camera probe has not run.
 
 ## Open, in the order planned
 
-1. Verify stereo and the head's angles in the harness (pose script `tools/poses/angles.txt`).
-2. Eye-sized frames: the game's resolution set to the headset's eye size (its `SetRes`,
-   0x00A83640), so the interface keeps its shape and the picture its sharpness. Until
-   then an eye is the game's 16:9 frame, squeezed.
-3. Head-gaze aiming: the game's aim follows the head. The camera probe
-   (`[Debug] CameraProbeAtSecond`) is built to find the camera's direction fields.
-4. The interface and the HUD at a depth instead of infinity; films and loading screens
-   on a screen in the room.
-5. A recenter key, settings for the eye distance scale and the world scale, comfort.
-6. Measure a heavy scene; decide on single pass from the numbers.
-7. Windows: build is the same file; nothing has run there. The DirectX 9 executable:
-   sites found, nothing run.
+1. The headset's frame into the mission (above).
+2. The interface: the game draws it as a 16:9 picture in the middle of the frame (seen
+   at the start screen). In the mission it lies at the same place of both eyes'
+   frames, which is far away and one picture, but its edges fall outside an eye's
+   rectangle (the left eye sees u 0..0.86, the right 0.13..1). It has to be drawn
+   into the part both eyes see, smaller; films and loading screens likewise or on a
+   screen in the room. The game's own markers on the world are placed with the game's
+   camera, not the eye's.
+3. Head-gaze aiming: run the camera probe (`[Debug] CameraProbeAtSecond`), then turn
+   it on.
+4. A run beside the current Fusion Fix (its source hooks SetRes, the size check and
+   the letterbox itself; in borderless mode it sets the monitor's size).
+5. A window or monitor smaller than the frame on Windows: nothing has run there. The
+   mouse in the menus when the frame and the window differ in size.
+6. A recenter by gamepad, the world scale, comfort.
+7. Measure a heavy scene; decide on single pass from the numbers.
+8. The DirectX 9 executable: sites found, nothing run.
 
 ## Not known
 
+- Why the lighting differs between the eyes with a frustum that is off centre
+  (`stereo-flip` against `light-symmetric`; the frame counter is not it:
+  `light-noadvance`). Guessed: the lighting reckons positions from depth with a
+  centred frustum. The centred frustum goes around it at the price of pixels (37 %
+  more than the eyes' own for the Beyond, 7 % for the Dream Air).
 - World units to the metre (100 assumed).
-- What the engine keeps per frame in the queues' two sides besides commands; the hand
-  flip assumes both eyes should render from the side the tick's logic wrote.
 - Whether SteamVR under Proton takes `Submit_TextureWithPose` with a Direct3D 11
   texture from a 32-bit game (AER needs it).
