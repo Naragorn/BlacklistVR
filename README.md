@@ -3,11 +3,12 @@
 VR for Tom Clancy's Splinter Cell Blacklist (2013).
 
 You sit, wear the headset and play with mouse and keyboard or a gamepad. The game is
-drawn once for each eye and your head moves the view. You aim where you look: the
-mouse turns you, and looking up and down is your head's alone. No motion controllers.
+drawn once for each eye and your head moves the view. You aim where you look. Mouse
+and stick turn the camera round Sam as before; looking up and down is your head's
+alone. No motion controllers.
 
-**State: early.** It runs against a stand-in headset in a test harness and starts
-against SteamVR. Nobody has looked at it in a headset yet.
+**State: early.** It runs in a headset (Pimax Dream Air, SteamVR) at the display's
+rate, in the game's hub. No mission has been played with it yet.
 [docs/status.md](docs/status.md) says what works.
 
 ## What it needs
@@ -35,10 +36,10 @@ To remove it, delete the three files. Without a headset the game runs as before.
 | --- | --- |
 | `Enabled` | 0 turns the mod off |
 | `StereoMode` | `Stereo` draws both eyes every frame. `AER` draws one eye a frame, in turns: half the work, but moving things can look doubled |
-| `HeadAim` | 1: you aim where you look, the mouse turns you. 0: the mouse aims as in the flat game |
+| `HeadAim` | 1: you aim where you look; the mouse turns the camera and cannot look up or down. 0: the mouse aims as in the flat game |
 | `Hud` | 1 puts the HUD and the menus on a screen floating in front of you |
 | `HudDistance`, `HudWidth`, `HudLower` | that screen: metres away, degrees wide, degrees below straight ahead |
-| `RecenterKey` | makes where you look "straight ahead" (default F9) |
+| `RecenterKey` | makes where you look "straight ahead" (default F9). The game's window has to have the keyboard |
 | `EyeSizedFrame` | 1 draws the picture at your headset's own size |
 | `RenderScale` | sharpness against speed: 1 is full size, 0.7 about half the work |
 | `Antialiasing`, `AmbientOcclusion` | the game's own two settings while VR runs, in the game's numbers. The defaults (1 and 0) are the cheap ones: the game's best (5 and 23) took a Pimax Dream Air from 90 to 30 pictures a second. -1 keeps what you set in the game |

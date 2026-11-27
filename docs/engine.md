@@ -238,22 +238,44 @@ and `WidescreenFix.ixx` name the same functions.
 - The actor holds the camera object at **+61Ch**; the object names the actor as its
   owner at +1Ch (measured: the probe's search, `win-camera-probe` of 20:01; the Fusion
   Fix calls the object CameraImpl and reads its owner at +1Ch).
-- In the camera object (measured with look input on one axis at a time,
-  `win-camera-probe` of 20:02): +6Ch, +70h, +74h are pitch, yaw and roll with the
-  camera's sway; +84h and +88h pitch and yaw without it; +B8h and +BCh follow those;
-  +98h..+A0h and +A8h..+B0h hold yaw and pitch in radians. `0x00D8E190` (the camera's
-  look update, read) compares +6Ch and +70h with the camera mode's limits and shapes
-  the look input; the mode's object is at +2Ch.
-- **None of those fields is where the game keeps the direction**: each is back at the
-  game's own value a tick after it was written, alone or together, and the camera
-  does not turn (measured: `win-camera-sweep`; the controller's +5D8h and +5DCh
-  likewise, `win-head-aim` of 19:57). Where it is kept is not known.
-- **Look input does turn it**: an axis event on `IK_MouseX` (0xE4) or `IK_MouseY`
+- **The camera object keeps its direction at +1530h** - pitch, yaw, roll, engine
+  units. Each tick's update (`0x00DC4A90`, from the camera's tick `0x00DC67C0`) starts
+  from it: `0x00DAE270` copies it to the rotation it works on (+6Ch), the look input is
+  added there, and `0x00D6D810` writes the result back to +1530h before the camera's
+  sway is added to +6Ch. +84h holds last tick's +1530h, for the camera's turning speed
+  (`0x00D2B520`); the camera's place is at +E0h, three floats. Read in those
+  decompiles; measured with the access watch, which lists who writes and reads a
+  field in a tick's order (`win-watch-yaw`, `win-watch-1534`, `win-watch-camera-70`,
+  `win-watch-E0`).
+- An earlier reading took +84h / +88h for the direction and found "no field keeps it":
+  they, +6Ch / +70h and the controller's +5D8h / +5DCh are copies, overwritten each
+  tick (`win-camera-sweep`, `win-head-aim` of 19:57). +1530h lay beyond what was dumped.
+- **The game's logic asks one function where the camera looks**: `CameraRotation`
+  (`0x00D1BE90`, on the camera's actor; 55 bytes: the object's +1530h, or zeros). Once a
+  tick the player controller asks through its own accessor (`0x00E711D0`, which answers
+  with the controller's +5F0h instead while its flag 80h at +560h is set) and writes
+  the answer to its view rotation, +5D8h (`0x00E822D5`). Eight other callers
+  (`0x01416890` ... `0x014BB540`) have not been read. The camera's own update and the
+  renderer do not go through it - they use +6Ch and +E0h.
+- **Which way the player walks** is reckoned in `MoveDirection` (`0x00E71240`, a
+  virtual of the controller): the keys' or the stick's direction turned by the
+  camera's heading, once from `CameraRotation`'s answer (to +578h) and once from the
+  view yaw +5DCh (to +5CCh). Measured: one press of a key moved the player 31 units
+  along the camera's heading; with the head turned 30 degrees and the gaze told to
+  this function, 31 degrees off it (`win-gaze-walk`); with both of its sources the
+  camera's own again, along the camera's heading (`win-gaze-walk-camera` of 22:01).
+- **Look input turns the camera**: an axis event on `IK_MouseX` (0xE4) or `IK_MouseY`
   (0xE5) through `UWindowsViewport::CauseInputEvent` (the viewport's virtual +78h,
-  action 6, with the viewport's input object at +58h). Measured: 600 units of X in 30
-  ticks turned the yaw by 17243 units, 60 units by 1335 - 29 and 22 units to one of
-  input; a positive Y looks down, to a limit of -15321. Head-gaze aiming learns the
-  gain as it goes (23 and 29 in `win-head-aim` of 20:14).
+  action 6, with the viewport's input object at +58h). Measured: 150 units of X turned
+  the yaw by 3423 units and moved the camera's place round the player
+  (`win-gaze-mouse`); a positive Y looks down, to a limit of -15321
+  (`win-camera-probe`).
+- **Keys** come the same way: a press is action 1, a release action 5, the key's number
+  Windows' virtual-key code (measured for Enter, F9 and S posted to the window as
+  `WM_KEYDOWN` / `WM_KEYUP`, `win-keys`). A key that is only posted is released by the
+  game itself within a tick (`win-gaze-walk`: action 5 a millisecond after action 1,
+  and again at the posted release) - guessed: the input update compares its keys with
+  the keyboard's real state, as Unreal Engine 2 does.
 
 The rotation's sense is **read for pitch and yaw** (the direction above) and
 **unverified for roll**: `vr/VrMath.h` assumes Unreal's rotation matrix (a positive roll
@@ -290,4 +312,5 @@ where BlacklistVR relies on it:
   reflections that do not fit the view pool. BlacklistVR renders one view a frame and
   does not meet them.
 - Mouse look arrives as `IK_MouseX` / `IK_MouseY` axis events through
-  `UWindowsViewport::CauseInputEvent` (vtable +78h). Not used yet (head-gaze aiming).
+  `UWindowsViewport::CauseInputEvent` (vtable +78h): the player's vertical look input
+  is dropped there, and the plugin's own key is read there.

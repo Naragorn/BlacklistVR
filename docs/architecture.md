@@ -27,9 +27,11 @@ Decisions, each with its reason:
 ```
 main loop
   Tick
-    input update                <- tap: head-gaze aiming steers the game's camera to
-                                   body + head with look input (vr/HeadAim.h)
-    game logic                          aim, animation, camera: the game's own
+    input update                <- tap: whether the gaze aims this tick, and with
+                                   which head (vr/GazeHooks.cpp)
+    game logic                          asks where the camera looks <- hook: where the
+                                   head looks (vr/GazeAim.h); walking: the camera's own
+    camera update                       the game's own: mouse and stick
     client tick -> Repaint -> Draw
       RenderViewport            <- hook: for the player's viewport, with a runtime
         WaitGetPoses                    the head pose for this tick, once
@@ -86,7 +88,7 @@ videoSettings.ini.
 ## The head and the camera
 
 `vr/VrMath.h`. The head's pose is taken relative to a reference (its heading and place
-at the first valid pose; a recenter key will set it again). The game's camera supplies
+at the first valid pose; the recenter key sets it again). The game's camera supplies
 the place and the heading that reference stands for; the head adds its turn, its tilt
 and its lean, the eye its offset from the head's middle.
 
@@ -94,23 +96,35 @@ The game's own camera pitch is left out of the picture: the horizon stays the ro
 
 ## Aiming where the head looks
 
-`vr/HeadAim.h`, `[VR] HeadAim` (on). The game's camera - and with it the aim, the
-crosshair and the way the third-person camera circles the player - is steered to the
-body's heading plus the head's direction, each tick before the game's logic.
+`vr/GazeAim.h`, `vr/GazeHooks.cpp`, `[VR] HeadAim` (on). The aim is where the head
+looks; the camera is not the head's. Mouse and stick turn the camera round the player
+as in the flat game, the player's figure stays where they put it and walks by the
+camera, and the head looks about freely from the camera's place - as in Luke Ross's
+mods and OBVR's VR View.
 
-Steered, not set: where the game keeps the camera's direction has not been found -
-every field that carries it is rewritten each tick (docs/engine.md, "The player's
-camera"). What turns the camera is look input, so the difference between where the
-camera looks and where it should goes in as look input, sized by the gain the game
-has shown so far. The picture is rendered from the body's heading plus the head's
-full pose and does not wait for that; the aim trails the head by a few ticks.
+The game's logic asks one function where its camera looks (docs/engine.md, "The
+player's camera"). While the gaze aims, that function answers with the camera's
+heading plus the head's direction - the direction the middle of the picture shows.
+The camera's own state is never written, so the camera neither follows the head nor
+circles the player with it, and there is nothing to steer and no lag.
 
-The player's own look input is caught on its way into the game (`CauseInputEvent`):
-the mouse's horizontal axis turns the body, its vertical axis is dropped. Looking up
-and down is the head's alone - the comfort rule of this kind of mod. A turn the game
-makes with the head still and nothing sent (a stick, a scripted turn) goes into the
-body. During a film, without a head pose, or where the player has no camera of their
-own, nothing is steered and nothing is caught.
+One asker gets the camera's own direction: the game's reckoning of which way the
+player walks. The controller's view rotation, which that reckoning also reads, holds
+the camera's own for the length of the call.
+
+The player's vertical look input is dropped on its way into the game
+(`CauseInputEvent`): looking up and down is the head's alone, the comfort rule of this
+kind of mod. During a film, without a head pose, or where the player has no camera of
+their own, the game is told nothing and nothing is dropped.
+
+The plugin's recenter key is taken from the same key events the game gets, not from
+the keyboard's state: it works when the game has the keyboard, and a test presses it
+the way it presses the game's keys.
+
+**Not measured yet: the shot.** That the game's aim follows what it is told is derived
+- the controller's view rotation follows the gaze to the unit (`win-gaze`), and its
+direction is what an Unreal Engine 2 game aims with - but no weapon has been fired in
+a run. The eight unread callers of `CameraRotation` are told the gaze too.
 
 ## The interface, and pictures that are not the world
 
@@ -136,7 +150,7 @@ interface's plane is open.
 | `src/game` | the site table, the engine's offsets and value types, the running executable's image |
 | `src/platform` | the import-table hook, paths |
 | `src/render` | the Direct3D 11 device and Present hook, the eye textures, the bitmap dump |
-| `src/vr` | the OpenVR interface mirror and session, the pose and projection arithmetic, the tick plan, the director |
-| `src/probe` | reconnaissance: who builds scenes, the view steps, a tape of a few frames |
+| `src/vr` | the OpenVR interface mirror and session, the pose and projection arithmetic, the tick plan, the director, head-gaze aiming and its hooks, the interface's plane, the frame's size and the game's video options |
+| `src/probe` | reconnaissance: who builds scenes, the view steps, a tape of a few frames, the camera probe, the access watch (who writes and reads a field, by the processor's debug registers) |
 | `tools` | the harness and its stand-in runtime, the executable readers |
 | `tests` | one test program a pure header |

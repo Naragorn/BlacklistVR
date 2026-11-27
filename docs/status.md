@@ -1,12 +1,14 @@
 # Status
 
-As of 2026-11-27, 21:15. "Measured" means a harness run named here shows it (the runs
+As of 2026-11-27, 22:10. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
-**Seen in a headset once** (the player, Pimax Dream Air, 20:21, run
-`win-steamvr-play`): a picture, in stereo, the head moves the view - and the player's
-own figure seen double. That was the eyes' pictures being each the other eye's, found
-and fixed afterwards (below); the fix has not been looked at in a headset yet.
+**Seen in a headset twice** (the player, Pimax Dream Air). 20:21: a picture, in
+stereo, the head moves the view - and the player's own figure seen double; the eyes'
+pictures were each the other eye's. 21:14, with that fixed and the game at the
+display's rate: "perfect" - the figure single, the picture smooth. Two things said
+then, both acted on since and neither seen in a headset yet: F9 did nothing, and
+head-gaze aiming is to move the aim, not the camera (below).
 
 The work runs on the Windows installation now (docs/harness.md, "On Windows"); the runs
 of the morning were made on Linux.
@@ -16,7 +18,7 @@ of the morning were made on Linux.
 - The plugin loads through the Ultimate ASI Loader beside the Fusion Mod and finds its
   sites in `Blacklist_DX11_game.exe`, on Linux (`first-light`) and on Windows
   (`win-first-light`). Tests and plugin build with clang-cl on Linux and with MSVC x86
-  on Windows; 23 of 23 tests pass there, the site table among them against both
+  on Windows; 25 of 25 tests pass there, the site table among them against both
   executables.
 - A VR session against the stand-in runtime: the renderer on the game's thread, the
   game held to the headset's rate, two eye textures submitted every tick, the queues
@@ -51,14 +53,25 @@ of the morning were made on Linux.
   screen and the Paladin's hint come out as a 16:9 plane in both eyes, whole,
   undistorted, 40 pixels apart between the eyes for 2 m. The Fusion Mod's own hook at
   the same site stays in place and runs first.
-- **Head-gaze aiming** (`win-head-aim` of 20:14, a scripted head, the Paladin): the
-  game's camera follows the head - 30 degrees left: yaw -5659 for a target of -5669;
-  20 degrees up: pitch 3636 for 3641; 40 degrees right and 15 down: 7063..7068 and
-  -2725 for 7074 and -2731 - and the body's heading stays (-208 throughout).
-- **The mouse turns the body and cannot look up or down** (`win-aim-mouse`): 150 units
-  of horizontal look input turned the body from -208 to 3254 and the camera with it;
-  150 units of vertical look input left the pitch at 0 (without head-gaze aiming the
-  same input took it to -15320, `win-camera-probe`).
+- **Head-gaze aiming moves the aim, not the camera** (`win-gaze-final` of 22:04, a
+  scripted head, the Paladin). The game's logic is told where the head looks, and its
+  view rotation follows to the unit - 30 degrees left: yaw -5668; 20 degrees up: pitch
+  3641; 40 degrees right and 15 down: 7075 and -2731 - while the camera's own heading
+  (-207) and place stay as they are: the player's figure is where the mouse put it,
+  out of the middle of the picture when the head turns away. Until 21:48 the camera
+  itself was steered to the head and circled the player with it.
+- **The player walks by the camera** (`win-gaze-walk-camera` of 22:01): one press of a
+  key moves the figure 31 units along the camera's heading, with the head straight
+  and with it turned 30 degrees. Before, the step went 31 degrees off with the head.
+- **The mouse turns the camera and cannot look up or down** (`win-gaze-mouse`): 150
+  units of horizontal look input turned the camera from -207 to 3216 and moved it
+  round the player; 150 units of vertical look input left the pitch at 0.
+- **The recenter key** (`win-recenter`, `win-gaze-final`): F9, posted to the game's
+  window while the scripted head is turned 40 degrees right, makes that "straight
+  ahead" (reference heading -40.0 degrees). It is taken from the key events the game
+  itself gets. Before, it was read from the keyboard's state and did nothing in the
+  headset session; why not there is not known - the next session's log says whether
+  the game's window had the keyboard and which keys reached the game.
 - A game window that DXGI reports as occluded no longer stops the eyes' frames
   (`render/PresentPolicy.h`; every run on the hidden desktop).
 
@@ -68,9 +81,12 @@ of the morning were made on Linux.
   (`aer-pair`). Its pictures showed a glare with spots that the Stereo runs do not
   show - not explained. Not run since the centred frustum, nor since the pictures
   were given to the right eyes.
-- Loading screens on the interface's plane (`PlaceFlatInterface`): built and
-  unit-tested; the loading screens met in the runs did not come through the
-  interface's viewport from another thread, so it has not acted yet.
+- Loading screens on the interface's plane (`PlaceFlatInterface`): it acts (`win-keys`:
+  "the interface's viewport outside an eye's render ... the plane as the head's middle
+  sees it"); the picture it gives has not been looked at.
+- The window mode of the headset's frame: a window (the default) and borderless both
+  reach the world on Windows (`win-frame-window`, `win-vr-mission`); the headset
+  sessions ran borderless.
 - The player's video settings on disk keep the player's own window mode and
   resolutions (`vr/FrameOptions.h`): unit-tested, the writer not seen called in a run.
 - The texture bounds' vertical direction (v from the top row): read for overlays in
@@ -87,10 +103,10 @@ of the morning were made on Linux.
    runs at the display's rate: whether the player's figure is one again, the world's
    scale (the figure's disparity fits 2 m at 100 units to the metre - derived), the
    interface's distance and size, aiming by head. Needs the player.
-2. Head-gaze aiming in a mission: aiming a weapon, cover, the scripted cameras. The
-   gamepad's stick: a turn it makes with the head still goes into the body, its
-   vertical axis is pulled back to the head's pitch by the steering - neither seen
-   with a real pad.
+2. Head-gaze aiming in a mission: **whether the shot goes where the head looks** has
+   not been measured - no weapon has been fired in a run. Cover, the scripted cameras.
+   The gamepad's stick: its vertical axis is not known to come through the viewport's
+   input, where the mouse's is dropped - not seen with a real pad.
 3. Pictures that are not the world - loading screens, films: still shown flat over
    the whole frame (`FlatFrame`), larger than an eye sees. They belong on the
    interface's plane.
@@ -108,9 +124,11 @@ of the morning were made on Linux.
 
 ## Not known
 
-- Where the game keeps the camera's direction. Every field found that carries it is
-  written anew each tick (`win-camera-sweep`); head-gaze aiming therefore steers
-  through look input.
+- Which of the game's code aims a weapon, and whether it takes the camera's direction
+  from what head-gaze aiming answers (docs/engine.md, "The player's camera").
+- Why a new start of the game ended once 26 s in with a jump to nowhere (21:31,
+  access violation executing 0x39, called from ntdll) right after a run that had
+  crashed in the access watch. It did not come again in the fifteen runs since.
 - Why the lighting differs between the eyes with a frustum that is off centre
   (`stereo-flip` against `light-symmetric`). The centred frustum goes around it at
   the price of pixels (37 % more than the eyes' own for the Beyond, 7 % for the Dream
