@@ -33,22 +33,24 @@ main loop
     client tick -> Repaint -> Draw
       RenderViewport            <- hook: for the player's viewport, with a runtime
         WaitGetPoses                    the head pose for this tick, once
-        for each eye of the tick's plan (vr/StereoPlan.h: both, or one in AER)
-          [flip the queues]             before every eye but the first
+        for each render of the tick's plan (vr/StereoPlan.h: the two eyes, a flush
+                                        after them where pictures come a view behind,
+                                        or one eye in AER)
+          [flip the queues]             before every render but the first
           RenderViewport (the game's)
             SubmitView          <- hook: the view's place and direction become the
-                                   eye's, the viewport's projection the eye's frustum;
-                                   all put back when it returns
-              FCameraSceneNode  <- hook: the field of view the frustum is cut from
+                                   eye's, the viewport's projection the centred
+                                   frustum; all put back when it returns
+              FCameraSceneNode  <- hook: the field of view; the flush sees nothing
             interface, HUD
             RenderFrame         <- hook: run what was queued before (its present
-                                   skipped), flip the queues, render this eye
+                                   skipped), flip the queues, render
               RenderHUD         <- tap: the interface's viewport becomes the place of
                                    its plane in this eye's picture
-              Present           <- hook: copy the back buffer into the eye's texture;
-                                   the left eye also goes to the monitor, sync 0
-        Submit both eyes                AER: the eye not rendered goes again, with the
-                                        pose it was rendered with
+              Present           <- hook: copy the back buffer into the texture of the
+                                   eye whose view the picture shows; the left eye
+                                   also goes to the monitor, sync 0
+        Submit both eyes                a picture of an older pose goes with that pose
   end-of-tick function                  the game's own flip, unchanged
 ```
 
@@ -64,6 +66,22 @@ forward to just before the eye's render, after first running what was queued ear
 Every command still runs once and in order. The flip before each eye but the first
 puts that eye's view on the side the tick's game logic wrote to, so both eyes render
 from the same tick's data, and the sides are the same at every tick's start.
+
+### Which picture is which eye's
+
+The picture a render presents is not always the view that render submits: with the
+game's antialiasing at 4 or 5 it is the view of the render before (docs/engine.md, "A
+view behind"). `vr/StereoPlan.h` decides from the antialiasing in force what a tick
+is: the two eyes, each picture the eye's own - or the two eyes and a flush, a third
+view that sees nothing and is submitted only to bring the right eye's picture out in
+the same tick, each picture going to the eye of the render before. Either way both
+eyes are of one tick's world and one head pose. The interface is drawn at once, so
+its place is always that of the eye whose picture the render presents.
+
+A VR session holds the game's antialiasing and ambient occlusion at values of its
+own (`[VR] Antialiasing`, `AmbientOcclusion`; `vr/FrameOptions.h`): they cost by the
+pixel, and a headset's frame has many. The player's own values stay in
+videoSettings.ini.
 
 ## The head and the camera
 

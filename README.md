@@ -41,6 +41,7 @@ To remove it, delete the three files. Without a headset the game runs as before.
 | `RecenterKey` | makes where you look "straight ahead" (default F9) |
 | `EyeSizedFrame` | 1 draws the picture at your headset's own size |
 | `RenderScale` | sharpness against speed: 1 is full size, 0.7 about half the work |
+| `Antialiasing`, `AmbientOcclusion` | the game's own two settings while VR runs, in the game's numbers. The defaults (1 and 0) are the cheap ones: the game's best (5 and 23) took a Pimax Dream Air from 90 to 30 pictures a second. -1 keeps what you set in the game |
 | `WorldUnitsPerMetre` | how large the world feels |
 
 ## For developers

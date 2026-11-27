@@ -1,8 +1,12 @@
 # Status
 
-As of 2026-11-27, 20:20. "Measured" means a harness run named here shows it (the runs
-lie under `artifacts/runs/<name>/`). **Nobody has looked at it in a headset yet** - the
-session against SteamVR below ran with the headset untracked and in standby.
+As of 2026-11-27, 21:15. "Measured" means a harness run named here shows it (the runs
+lie under `artifacts/runs/<name>/`).
+
+**Seen in a headset once** (the player, Pimax Dream Air, 20:21, run
+`win-steamvr-play`): a picture, in stereo, the head moves the view - and the player's
+own figure seen double. That was the eyes' pictures being each the other eye's, found
+and fixed afterwards (below); the fix has not been looked at in a headset yet.
 
 The work runs on the Windows installation now (docs/harness.md, "On Windows"); the runs
 of the morning were made on Linux.
@@ -15,9 +19,21 @@ of the morning were made on Linux.
   on Windows; 23 of 23 tests pass there, the site table among them against both
   executables.
 - A VR session against the stand-in runtime: the renderer on the game's thread, the
-  game held to the headset's rate, two eye textures submitted every tick, one render
-  an eye with the queues flipped by hand, both eyes with one centred frustum and each
-  eye submitted as its rectangle of the picture (`stereo-flip`, `centred-1080`).
+  game held to the headset's rate, two eye textures submitted every tick, the queues
+  flipped by hand, both eyes with one centred frustum and each eye submitted as its
+  rectangle of the picture (`stereo-flip`, `centred-1080`).
+- **Each eye gets its own view** (`win-stereo-aa1`, `win-stereo-aa5`,
+  `win-steamvr-defaults`): nearer things lie further right in the left eye's picture -
+  a far wall 208 pixels apart, the player's figure 223, a near rack 246, for a zero of
+  201. Until 20:37 every picture was the other eye's (197, 182, 156): with the game's
+  antialiasing at 4 or 5 a picture shows the view of the render before
+  (docs/engine.md, "A view behind"). A tick is now two renders, or three with those
+  settings, and each picture goes to the eye whose view it shows.
+- **90 pictures a second on the Dream Air** (`win-steamvr-defaults` of 21:11: 450
+  ticks in 5 s, the graphics card 6.4 ms a stereo frame, every frame shown once). The
+  session holds the game's antialiasing at 1 and its ambient occlusion at 0; with the
+  player's own 5 and 23 the card needed 26 ms and the compositor showed every frame
+  three times - the 30 a second of the headset session.
 - **The headset's frame reaches the game world**, in borderless mode
   (`win-vr-mission`: 2986x3020 for the stand-in Beyond, 75 ticks a second, left eye
   2.1 ms, right eye 1.65 ms, the same lighting in both eyes; `win-vr-dreamair`:
@@ -25,9 +41,9 @@ of the morning were made on Linux.
   hub); a mission has not been run there.
 - **Against the real SteamVR** (`win-steamvr-first`, Pimax Dream Air, 4036x3376 an eye
   recommended, 90 Hz): the session starts, the frame is 4326x3368, the compositor
-  takes both eyes (Submit answers 0), left eye 2.9 ms, right eye 2.6 ms. SteamVR's log:
-  "No base stations seen", "entering standby" - no valid head pose, the runtime paced
-  the game at 30 ticks a second.
+  takes both eyes (Submit answers 0). In the player's session the head's pose reached
+  the game and head-gaze aiming followed the real head (`win-steamvr-play`: the camera
+  at -1740 for a target of -1741).
 - The head's yaw, pitch, roll and lean reach the camera (`angles`, the morning's run,
   looked at by eye; with head-gaze aiming the turn and the pitch are measured in
   units, below).
@@ -50,7 +66,11 @@ of the morning were made on Linux.
 
 - AER (`[VR] StereoMode=AER`): one eye a tick, the other submitted with its pose
   (`aer-pair`). Its pictures showed a glare with spots that the Stereo runs do not
-  show - not explained. Not run since the centred frustum.
+  show - not explained. Not run since the centred frustum, nor since the pictures
+  were given to the right eyes.
+- Loading screens on the interface's plane (`PlaceFlatInterface`): built and
+  unit-tested; the loading screens met in the runs did not come through the
+  interface's viewport from another thread, so it has not acted yet.
 - The player's video settings on disk keep the player's own window mode and
   resolutions (`vr/FrameOptions.h`): unit-tested, the writer not seen called in a run.
 - The texture bounds' vertical direction (v from the top row): read for overlays in
@@ -63,9 +83,10 @@ of the morning were made on Linux.
 
 ## Open, in the order planned
 
-1. **A look in the headset**: whether the picture sits right (the bounds' direction),
-   the world's scale, comfort, the interface's distance and size. Needs the player and
-   a tracked headset.
+1. **A second look in the headset**, now that each eye has its own view and the game
+   runs at the display's rate: whether the player's figure is one again, the world's
+   scale (the figure's disparity fits 2 m at 100 units to the metre - derived), the
+   interface's distance and size, aiming by head. Needs the player.
 2. Head-gaze aiming in a mission: aiming a weapon, cover, the scripted cameras. The
    gamepad's stick: a turn it makes with the head still goes into the body, its
    vertical axis is pulled back to the head's pitch by the steering - neither seen
@@ -81,7 +102,9 @@ of the morning were made on Linux.
    Fusion Mod of 2024 cuts the viewport; the plane's shape follows what stands at the
    site (`vr/HudPlacement.h`, `ShapeFor`) - read in its source, not run.
 7. A recenter by gamepad, comfort settings.
-8. Measure a heavy scene; decide on single pass from the numbers.
+8. Measure a heavy scene - a mission, not the hub; decide on single pass from the
+   numbers. In the hub the game's thread needs 3.5 ms for both eyes and the card
+   6.4 ms at the Dream Air's size.
 
 ## Not known
 

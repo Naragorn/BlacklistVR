@@ -90,6 +90,43 @@ All read in the decompile; the order measured with the probe's tape (`probe-tape
   the level's buildings - the two views share the visibility jobs, which the Fusion Fix
   describes for the split screen (Splitscreen.ixx, "Software occlusion culling").
 
+### A view behind: the picture and the game's antialiasing
+
+With the game's antialiasing at 4 or 5 the picture a render presents shows the view
+of the render BEFORE it; with 0, 1, 2, 3 (and 6, 7) it shows the view the render
+submits. The interface is drawn at once either way.
+
+- Measured 2026-11-27 with one eye's camera lifted half a metre (`[Debug] EyeMark`)
+  and each picture taken as the view its render submitted: the lift shows in the left
+  picture with antialiasing 0 to 3, 6, 7 and in the right picture with 4 and 5 (runs
+  `win-behind-aa<n>-ao0`, the shift of a far wall between the pictures +37 or -52
+  pixels, `tools/win/disparity.ps1 -Vertical`). The game's ambient occlusion changes
+  nothing (`win-behind-aa1-ao23`).
+- The tape of such a tick (`win-eye-tape`, antialiasing 5) shows the order within a
+  render as it should be - the view's command (`Visibility`, 1088 bytes), then
+  `PrepareView`, `RenderView`, `Present` - so the lag is not in the command queues.
+  Guessed: those two settings work over several frames and show the frame before.
+- A render with no view in it moves nothing along (the same tape: the render of what
+  was queued before has no view step).
+- The consequence before it was found: every eye's picture was the other eye's, and
+  the left one a tick old. Nearer things lay further LEFT in the left eye's picture
+  (`win-hud-plane`: a far wall 197 pixels apart, the player's figure 182, a near rack
+  156, for a zero of 201); after the fix 208, 221 and 249 (`win-stereo-fixed`).
+  `vr/StereoPlan.h` has what a tick is made of in each case.
+
+What the two settings cost, measured against SteamVR for a 4326x3368 frame (Pimax
+Dream Air, RTX 4090, the Paladin; the compositor's `GetFrameTiming`):
+
+| Antialiasing | Ambient occlusion | Graphics card, a stereo frame | Ticks a second |
+| --- | --- | --- | --- |
+| 5 | 23 | 26 ms | 30 |
+| 5 | 0 | 19.9 ms | 45 |
+| 0 | 23 | 10.5 ms | 45 |
+| 1 | 0 | 6.4 to 8.5 ms | 90 |
+| 0 | 0 | 7.5 ms | 90 |
+
+They lie in the video options block at +148h and +120h (`EngineLayout.h`).
+
 ### The view steps on the render side
 
 - RenderFrame resets the render context's view pool (`0x0175D520`), then for each queued
