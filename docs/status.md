@@ -47,6 +47,33 @@ The frame made for the headset does not reach the mission yet.
 - Then: eye dumps in the mission at 2986x3020, the times of two 9-megapixel eyes, the
   `angles` script and AER again.
 
+## On Windows (2026-11-27, evening)
+
+The work moved to the Windows installation, where the headsets are.
+
+- Measured: the plugin and the tests build with MSVC x86 (Visual Studio 2022 Build
+  Tools, `build-msvc`, `build-msvc-tests`); 23 of 23 tests pass, the site table among
+  them against both executables of the Windows installation.
+- Measured: the plugin loads there beside the Fusion Mod and finds every site at the
+  Linux run's addresses (`win-first-light`).
+- Built: `tools/blvr-run-win.py`, the harness for Windows (docs/harness.md, "On
+  Windows"). Measured with it: the game started from the mirror on a desktop of its
+  own, rendered there (10928 frames in `win-first-light`, the start screen), and
+  Ubisoft Connect's edition question answered by the run.
+- **Blocked:** Ubisoft Connect then asks for the account's password ("Re-enter your
+  password to play this game"). Only the player can enter it. No run on Windows has
+  reached the mission yet, so `Debug.FrameMode=2` is still not run.
+- Fixed, unit-tested, not yet seen in a run: a game window DXGI reports as occluded
+  made the game present every frame as a test, which the eyes' capture skipped
+  (`render/PresentPolicy.h`).
+- Read for the interface (open point 2): `D3DRenderer::RenderHUD` is `0x016DAE60`
+  (decompiled); it sets the interface's viewport last at `0x016DB3B7` (x at
+  `[ebp-0ACh]`, y `edx`, width `ecx`, height `eax`; the Fusion Fix hooks the same
+  instruction), and the renderer's float at `+6AA0h` scales that viewport about the
+  frame's middle but blackens the rest of the frame when below 1. Built for it:
+  `vr/HudPlacement.h`, where a plane in the room lies in an eye's picture (logic and
+  tests only). Not wired in.
+
 ## Built, not verified
 
 - AER (`[VR] StereoMode=AER`): one eye a tick, the other submitted with its pose
