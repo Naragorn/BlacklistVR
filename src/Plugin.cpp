@@ -1,0 +1,59 @@
+// BlacklistVR: VR for Tom Clancy's Splinter Cell Blacklist.
+//
+// Loaded as an ASI plugin (Ultimate ASI Loader, the version.dll in the game's
+// src/SYSTEM folder, loads every .asi in src/SYSTEM/scripts) before the game's
+// own code runs.
+
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#include "core/Log.h"
+#include "core/Settings.h"
+#include "game/GameImage.h"
+#include "platform/Paths.h"
+#include "probe/SceneProbe.h"
+#include "render/DeviceHook.h"
+
+namespace blvr {
+namespace {
+
+Settings g_settings;
+game::GameImage g_image;
+game::SiteTable g_sites;
+
+void Start() {
+	log::Open("BlacklistVR.log");
+	BLVR_LOG("BlacklistVR %s", BLVR_VERSION_STRING);
+
+	if (!game::ReadGameImage(g_image)) {
+		BLVR_LOG("Start: the game executable's code section was not found - nothing installed");
+		return;
+	}
+	BLVR_LOG("Game: %s at %08X, code %08X + %X, %s", g_image.fileName, g_image.base, g_image.codeBase,
+	         g_image.codeSize, g_image.directX11 ? "DirectX 11" : "DirectX 9");
+
+	LoadSettings(g_settings);
+
+	const UInt32 missing = game::ResolveSites(g_image, g_sites);
+	if (missing != 0) {
+		BLVR_LOG("Start: %u site(s) not found - another game version? Nothing installed", missing);
+		return;
+	}
+
+	render::InstallDeviceHook();
+	if (g_settings.sceneProbe) {
+		probe::InstallSceneProbe(g_sites);
+	}
+}
+
+}  // namespace
+}  // namespace blvr
+
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
+	if (reason == DLL_PROCESS_ATTACH) {
+		DisableThreadLibraryCalls(module);
+		blvr::platform::SetPluginModule(module);
+		blvr::Start();
+	}
+	return TRUE;
+}

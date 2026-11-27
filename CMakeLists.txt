@@ -1,0 +1,55 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(BlacklistVR VERSION 0.0.1 LANGUAGES CXX)
+
+# BlacklistVR loads into Blacklist_DX11_game.exe / Blacklist_game.exe. Both are
+# 32 bit, so the plugin is too.
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+	message(FATAL_ERROR
+		"BlacklistVR must be built for x86 (32 bit), found: ${CMAKE_SIZEOF_VOID_P}*8 bit.\n"
+		"MSVC:  cmake -A Win32 ...\n"
+		"Linux: cmake --toolchain cmake/toolchain-linux-clang-cl.cmake ...")
+endif()
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+add_library(BlacklistVR SHARED
+	src/Plugin.cpp
+	src/core/CodeWriter.cpp
+	src/core/EntryDetour.cpp
+	src/core/Hook.cpp
+	src/core/Log.cpp
+	src/core/Settings.cpp
+	src/game/GameImage.cpp
+	src/platform/ImportHook.cpp
+	src/platform/Paths.cpp
+	src/probe/SceneProbe.cpp
+	src/render/DeviceHook.cpp
+)
+
+target_include_directories(BlacklistVR PRIVATE src)
+
+# The version the log opens with. Bump it here and nowhere else.
+target_compile_definitions(BlacklistVR PRIVATE BLVR_VERSION_STRING="${PROJECT_VERSION}")
+
+# An ASI plugin is a DLL with another extension: the Ultimate ASI Loader loads
+# every .asi in the game's scripts folder.
+set_target_properties(BlacklistVR PROPERTIES
+	OUTPUT_NAME "BlacklistVR"
+	PREFIX ""
+	SUFFIX ".asi"
+)
+
+if(MSVC)
+	target_compile_options(BlacklistVR PRIVATE /W4 /permissive-)
+	# A linker map beside the plugin, so a crash address inside it can be read
+	# back to a function.
+	target_link_options(BlacklistVR PRIVATE "/MAP:$<TARGET_FILE_DIR:BlacklistVR>/BlacklistVR.map")
+	# The static runtime: no redistributable to ask of a player.
+	set_property(TARGET BlacklistVR PROPERTY
+		MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+else()
+	target_compile_options(BlacklistVR PRIVATE -Wall -Wextra)
+endif()

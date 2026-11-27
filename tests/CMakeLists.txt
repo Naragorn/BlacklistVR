@@ -1,0 +1,49 @@
+cmake_minimum_required(VERSION 3.20)
+
+# A standalone project, not part of the plugin build: the plugin is compiled
+# for 32-bit Windows, the tests run natively on the development machine.
+#
+# Natively, but 32-bit: the tests check byte sequences and layouts that hold
+# for the pointer size the plugin is built for. clang, not GCC: mirrored
+# Windows interfaces are declared with the __stdcall / __thiscall keywords,
+# which GCC only knows as attributes.
+#
+#   cmake -S tests -B build-linux-tests -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_FLAGS=-m32   (Linux)
+#   cmake -S tests -B build-tests -A Win32                                                             (Windows)
+#   cmake --build build-linux-tests && ctest --test-dir build-linux-tests --output-on-failure
+
+project(BlacklistVRTests LANGUAGES CXX)
+
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+	message(FATAL_ERROR
+		"The BlacklistVR tests must be built 32-bit, found: ${CMAKE_SIZEOF_VOID_P}*8 bit.\n"
+		"Linux: cmake -S tests -B build-linux-tests -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_FLAGS=-m32\n"
+		"MSVC:  cmake -S tests -B build-tests -A Win32")
+endif()
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+	message(FATAL_ERROR "GCC cannot build the BlacklistVR tests (calling-convention keywords); use clang.")
+endif()
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+enable_testing()
+
+# blvr_test(<name> <sources...>): one executable, one ctest entry.
+function(blvr_test name)
+	add_executable(${name}_test ${ARGN})
+	target_include_directories(${name}_test PRIVATE ../src)
+	if(MSVC)
+		target_compile_options(${name}_test PRIVATE /W4 /permissive-)
+	else()
+		target_compile_options(${name}_test PRIVATE -Wall -Wextra -Werror)
+	endif()
+	add_test(NAME ${name} COMMAND ${name}_test)
+endfunction()
+
+blvr_test(pattern PatternTest.cpp)
+blvr_test(site_resolve SiteResolveTest.cpp)
+blvr_test(entry_plan EntryPlanTest.cpp)
+blvr_test(entry_detour EntryDetourTest.cpp ../src/core/EntryDetour.cpp ../src/core/CodeWriter.cpp)
+blvr_test(branch_decode BranchDecodeTest.cpp)
+blvr_test(call_ledger CallLedgerTest.cpp)
