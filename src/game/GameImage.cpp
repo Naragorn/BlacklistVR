@@ -31,6 +31,7 @@ bool ReadGameImage(GameImage& out) {
 	if (nt->Signature != IMAGE_NT_SIGNATURE) {
 		return false;
 	}
+	out.end = out.base + nt->OptionalHeader.SizeOfImage;
 	const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
 	for (UInt32 i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++section) {
 		if (std::memcmp(section->Name, ".text", 6) == 0) {

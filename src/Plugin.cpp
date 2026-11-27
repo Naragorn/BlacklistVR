@@ -42,7 +42,7 @@ void Start() {
 	}
 
 	render::InstallDeviceHook();
-	vr::InstallDirector(g_sites, g_settings);
+	vr::InstallDirector(g_image, g_sites, g_settings);
 	if (g_settings.sceneProbe) {
 		probe::InstallSceneProbe(g_sites, g_settings.tapeFrames, g_settings.tapeAtSecond);
 	}

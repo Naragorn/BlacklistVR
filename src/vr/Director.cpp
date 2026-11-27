@@ -8,6 +8,7 @@
 #include "core/Hook.h"
 #include "core/Log.h"
 #include "game/EngineLayout.h"
+#include "game/Rtti.h"
 #include "platform/Paths.h"
 #include "render/DeviceHook.h"
 #include "render/EyeTargets.h"
@@ -41,6 +42,7 @@ VoidFn g_flipQueues = nullptr;
 VoidFn g_advanceFrame = nullptr;
 
 Settings g_settings;
+game::GameImage g_image;
 StereoMode g_mode = StereoMode::Stereo;
 DWORD g_startTick = 0;
 
@@ -240,6 +242,26 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 	LeaveCriticalSection(&g_lock);
 }
 
+// Which classes the player's controller and the view's actor are, once for
+// every new pair: the mission's, a film's and the hub's cameras differ, and a
+// report's log should say which was in use.
+void NoteViewClasses(void* controller, void* viewActor) {
+	static const void* s_lastController = nullptr;
+	static const void* s_lastActor = nullptr;
+	const void* controllerClass = controller != nullptr ? *static_cast<void**>(controller) : nullptr;
+	const void* actorClass = viewActor != nullptr ? *static_cast<void**>(viewActor) : nullptr;
+	if (controllerClass == s_lastController && actorClass == s_lastActor) {
+		return;
+	}
+	s_lastController = controllerClass;
+	s_lastActor = actorClass;
+	const char* controllerName = game::ClassNameOf(controller, g_image.base, g_image.end);
+	const char* actorName = game::ClassNameOf(viewActor, g_image.base, g_image.end);
+	BLVR_LOG("VR: the view's controller is %s, its view actor %s (tick %u)",
+	         controllerName != nullptr ? controllerName : "(unknown)", actorName != nullptr ? actorName : "(unknown)",
+	         g.tick);
+}
+
 void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 	// Only the player's own view of the world becomes an eye: not a view
 	// into a render target, not another viewport's, not on another thread.
@@ -249,6 +271,7 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 		return;
 	}
 	void* viewport = info->viewport;
+	NoteViewClasses(Field<void*>(viewport, game::kViewportActor), info->viewActor);
 	const Vector location = info->location;
 	const Rotator rotation = info->rotation;
 	const ViewportProjection projection = ReadProjection(viewport);
@@ -357,8 +380,9 @@ void __cdecl ThreadingReadTap(mem::TapContext* context) {
 
 }  // namespace
 
-void InstallDirector(const game::SiteTable& sites, const Settings& settings) {
+void InstallDirector(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings) {
 	g_settings = settings;
+	g_image = image;
 	g_startTick = GetTickCount();
 	if (!settings.vrEnabled) {
 		BLVR_LOG("VR: off ([VR] Enabled=0)");

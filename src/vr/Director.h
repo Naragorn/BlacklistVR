@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Settings.h"
+#include "game/GameImage.h"
 #include "game/Sites.h"
 
 namespace blvr::vr {
@@ -27,6 +28,6 @@ namespace blvr::vr {
 //     texture; the left eye's also goes to the monitor.
 //   - At the end of the tick both textures go to the compositor.
 // Without a runtime nothing is changed and the game runs flat.
-void InstallDirector(const game::SiteTable& sites, const Settings& settings);
+void InstallDirector(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings);
 
 }  // namespace blvr::vr
