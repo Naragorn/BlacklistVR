@@ -104,4 +104,83 @@ private:
 	FrameChoice m_players;
 };
 
+// Two more of the game's settings a VR session holds, for the graphics card's
+// sake. The game's antialiasing and ambient occlusion cost by the pixel, and a
+// headset's frame has many: measured 2026-11-27 for a 4326x3368 frame (Pimax
+// Dream Air, RTX 4090, the Paladin, the compositor's own figures) - 26 ms a
+// stereo frame with antialiasing 5 and ambient occlusion 23, 19.9 ms with 5
+// and 0, 10.5 ms with 0 and 23, 8.5 ms with 1 and 0, 7.5 ms with 0 and 0.
+// A display period at 90 Hz is 11.1 ms. The numbers are the game's own
+// (videoSettings.ini: AntialiasingStrategy, AmbientOcclusionStyle).
+//
+// As with the frame: what the session wants is put into a block on its way
+// to be applied, the player's own values are the first block's and go back
+// into a block on its way to disk. A negative value leaves a setting to the
+// player - then it passes both ways, changes in the game's menu included.
+struct QualityChoice {
+	SInt32 antialiasing = -1;
+	SInt32 ambientOcclusion = -1;
+};
+
+inline bool SameQuality(const QualityChoice& a, const QualityChoice& b) {
+	return a.antialiasing == b.antialiasing && a.ambientOcclusion == b.ambientOcclusion;
+}
+
+struct QualityLayout {
+	UInt32 antialiasing = 0;      // SInt32
+	UInt32 ambientOcclusion = 0;  // SInt32
+};
+
+inline QualityChoice ReadQuality(const UInt8* block, const QualityLayout& layout) {
+	UInt8* bytes = const_cast<UInt8*>(block);
+	return {OptionAt(bytes, layout.antialiasing), OptionAt(bytes, layout.ambientOcclusion)};
+}
+
+inline void WriteQuality(UInt8* block, const QualityLayout& layout, const QualityChoice& choice) {
+	OptionAt(block, layout.antialiasing) = choice.antialiasing;
+	OptionAt(block, layout.ambientOcclusion) = choice.ambientOcclusion;
+}
+
+class QualitySession {
+public:
+	// A block about to be applied; `wanted` is what the session holds
+	// (negative: nothing). Returns what is applied in its place.
+	QualityChoice OnApply(const QualityChoice& incoming, const QualityChoice& wanted) {
+		if (!m_known) {
+			m_known = true;
+			m_players = incoming;
+		}
+		m_wanted = wanted;
+		QualityChoice applied = incoming;
+		if (wanted.antialiasing >= 0) {
+			applied.antialiasing = wanted.antialiasing;
+		}
+		if (wanted.ambientOcclusion >= 0) {
+			applied.ambientOcclusion = wanted.ambientOcclusion;
+		}
+		return applied;
+	}
+
+	// A block about to be written to disk: a held setting as the player had
+	// it, the others as they come.
+	QualityChoice OnSave(const QualityChoice& outgoing) const {
+		QualityChoice saved = outgoing;
+		if (m_known && m_wanted.antialiasing >= 0) {
+			saved.antialiasing = m_players.antialiasing;
+		}
+		if (m_known && m_wanted.ambientOcclusion >= 0) {
+			saved.ambientOcclusion = m_players.ambientOcclusion;
+		}
+		return saved;
+	}
+
+	bool Known() const { return m_known; }
+	const QualityChoice& Players() const { return m_players; }
+
+private:
+	bool m_known = false;
+	QualityChoice m_players;
+	QualityChoice m_wanted;
+};
+
 }  // namespace blvr::vr

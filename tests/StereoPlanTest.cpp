@@ -24,45 +24,67 @@ constexpr int kRight = blvr::vr::openvr::kEyeRight;
 void TestTicks() {
 	std::printf("Ticks\n");
 	for (UInt32 tick = 0; tick < 3; ++tick) {
-		const TickPlan plan = PlanTick(StereoMode::Stereo, tick);
+		TickPlan plan = PlanTick(StereoMode::Stereo, tick, 0);
+		Check(plan.count == 2 && plan.views[0] == kLeft && plan.views[1] == kRight,
+		      "stereo, pictures of the view submitted: both eyes every tick, the left first");
+		plan = PlanTick(StereoMode::Stereo, tick, 1);
 		Check(plan.count == 3 && plan.views[0] == kLeft && plan.views[1] == kRight && plan.views[2] == kViewFlush,
-		      "stereo: both eyes every tick, the left first, and a view that brings the right eye's picture out");
+		      "stereo, pictures a view behind: and a view that brings the right eye's picture out");
 	}
-	TickPlan plan = PlanTick(StereoMode::Aer, 0);
-	Check(plan.count == 1 && plan.views[0] == kLeft, "AER: the left eye on even ticks");
-	plan = PlanTick(StereoMode::Aer, 1);
-	Check(plan.count == 1 && plan.views[0] == kRight, "AER: the right eye on odd ticks");
-	plan = PlanTick(StereoMode::Aer, 0xFFFFFFFE);
-	Check(plan.count == 1 && plan.views[0] == kLeft, "AER: the turn survives a large tick count");
+	const UInt32 both[2] = {0, 1};
+	for (const UInt32 behind : both) {
+		TickPlan plan = PlanTick(StereoMode::Aer, 0, behind);
+		Check(plan.count == 1 && plan.views[0] == kLeft, "AER: the left eye on even ticks");
+		plan = PlanTick(StereoMode::Aer, 1, behind);
+		Check(plan.count == 1 && plan.views[0] == kRight, "AER: the right eye on odd ticks");
+		plan = PlanTick(StereoMode::Aer, 0xFFFFFFFE, behind);
+		Check(plan.count == 1 && plan.views[0] == kLeft, "AER: the turn survives a large tick count");
+	}
 }
 
-// The engine draws a view one render after it was submitted: what a render
-// presents is the view of the render before it.
-void TestAViewBehind() {
-	std::printf("A view behind\n");
-	Check(ShownEye(kLeft) == kLeft && ShownEye(kRight) == kRight, "after an eye's view: that eye's picture");
-	Check(ShownEye(kViewFlush) == kNoEye && ShownEye(kNoEye) == kNoEye, "after the flush, or after nothing: no eye's picture");
+// Which eye's picture a render presents: the view it submits, or - with the
+// game's antialiasing that shows a frame late - the view of the render before.
+void TestShown() {
+	std::printf("The picture a render presents\n");
+	Check(ShownEye(kLeft, kRight, 0) == kLeft && ShownEye(kRight, kLeft, 0) == kRight, "at once: the eye whose view it submits");
+	Check(ShownEye(kViewFlush, kRight, 0) == kNoEye, "at once: a flush shows no eye's picture");
+	Check(ShownEye(kRight, kLeft, 1) == kLeft && ShownEye(kViewFlush, kRight, 1) == kRight, "a view behind: the eye of the render before");
+	Check(ShownEye(kLeft, kViewFlush, 1) == kNoEye && ShownEye(kLeft, kNoEye, 1) == kNoEye,
+	      "a view behind: after the flush, or after nothing, no eye's picture");
 
-	// A stereo tick: which eye's picture each of its three renders presents,
-	// from the last view of the tick before on.
+	// A stereo tick a view behind: which eye's picture each of its three
+	// renders presents, from the last view of the tick before on.
 	int previous = kNoEye;
 	for (int tick = 0; tick < 2; ++tick) {
-		const TickPlan plan = PlanTick(StereoMode::Stereo, static_cast<UInt32>(tick));
-		const int shown[3] = {ShownEye(previous), ShownEye(plan.views[0]), ShownEye(plan.views[1])};
+		const TickPlan plan = PlanTick(StereoMode::Stereo, static_cast<UInt32>(tick), 1);
+		const int shown[3] = {ShownEye(plan.views[0], previous, 1), ShownEye(plan.views[1], plan.views[0], 1),
+		                      ShownEye(plan.views[2], plan.views[1], 1)};
 		Check(shown[0] == kNoEye && shown[1] == kLeft && shown[2] == kRight,
-		      "stereo: nothing worth keeping, then the left eye, then the right - both of this tick");
+		      "a view behind: nothing worth keeping, then the left eye, then the right - both of this tick");
 		previous = plan.views[2];
 	}
-	// AER: every render presents the eye of the tick before.
+	// AER a view behind: every render presents the eye of the tick before.
 	previous = kNoEye;
 	const int expected[4] = {kNoEye, kLeft, kRight, kLeft};
 	bool turns = true;
 	for (UInt32 tick = 0; tick < 4; ++tick) {
-		const TickPlan plan = PlanTick(StereoMode::Aer, tick);
-		turns = turns && ShownEye(previous) == expected[tick];
+		const TickPlan plan = PlanTick(StereoMode::Aer, tick, 1);
+		turns = turns && ShownEye(plan.views[0], previous, 1) == expected[tick];
 		previous = plan.views[0];
 	}
-	Check(turns, "AER: each tick presents the eye submitted the tick before");
+	Check(turns, "AER a view behind: each tick presents the eye submitted the tick before");
+}
+
+// Which of the game's antialiasing settings show a frame late.
+void TestViewsBehind() {
+	std::printf("Views behind, by the game's antialiasing\n");
+	bool atOnce = true;
+	const SInt32 direct[7] = {-1, 0, 1, 2, 3, 6, 7};
+	for (const SInt32 setting : direct) {
+		atOnce = atOnce && ViewsBehind(setting) == 0;
+	}
+	Check(atOnce, "0 to 3, 6, 7, and none known: the picture is the view submitted");
+	Check(ViewsBehind(4) == 1 && ViewsBehind(5) == 1, "4 and 5: a view behind");
 }
 
 void TestFlush() {
@@ -101,7 +123,8 @@ void TestNames() {
 
 int main() {
 	TestTicks();
-	TestAViewBehind();
+	TestShown();
+	TestViewsBehind();
 	TestFlush();
 	TestMonitor();
 	TestSubmit();

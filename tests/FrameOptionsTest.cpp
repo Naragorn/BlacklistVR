@@ -117,11 +117,51 @@ void TestSave() {
 
 }  // namespace
 
+// The two settings of the game's own a session holds for the graphics card's
+// sake: antialiasing and ambient occlusion.
+void TestQuality() {
+	std::printf("The game's antialiasing and ambient occlusion\n");
+	constexpr QualityLayout layout{0x148, 0x120};
+	UInt8 block[kBlockSize] = {};
+	WriteQuality(block, layout, QualityChoice{5, 23});
+	const QualityChoice read = ReadQuality(block, layout);
+	Check(read.antialiasing == 5 && read.ambientOcclusion == 23, "read back from where it was written");
+	Check(OptionAt(block, 0x148) == 5 && OptionAt(block, 0x120) == 23, "at the block's two places");
+
+	QualitySession session;
+	const QualityChoice players{5, 23};
+	Check(SameQuality(session.OnSave(players), players), "before a block was applied one is written as it is");
+	// The session's own values in place of the player's.
+	QualityChoice applied = session.OnApply(players, QualityChoice{1, 0});
+	Check(applied.antialiasing == 1 && applied.ambientOcclusion == 0, "applied: the session's values");
+	Check(SameQuality(session.OnSave(applied), players), "to disk: the player's");
+	// A change in the game's menu during the session: held, and not saved.
+	applied = session.OnApply(QualityChoice{3, 12}, QualityChoice{1, 0});
+	Check(applied.antialiasing == 1 && applied.ambientOcclusion == 0, "a change in the menu does not get through a held setting");
+	Check(SameQuality(session.OnSave(applied), players), "and the player's first choice still goes to disk");
+
+	// A setting the session leaves to the player (a negative value) passes,
+	// and what the player makes of it in the menu is what is saved.
+	QualitySession partly;
+	applied = partly.OnApply(players, QualityChoice{-1, 0});
+	Check(applied.antialiasing == 5 && applied.ambientOcclusion == 0, "left to the player: the player's value is applied");
+	applied = partly.OnApply(QualityChoice{2, 23}, QualityChoice{-1, 0});
+	Check(applied.antialiasing == 2 && applied.ambientOcclusion == 0, "and a change of it in the menu gets through");
+	const QualityChoice saved = partly.OnSave(applied);
+	Check(saved.antialiasing == 2 && saved.ambientOcclusion == 23, "saved: the changed one as changed, the held one as the player had it");
+
+	QualitySession none;
+	applied = none.OnApply(players, QualityChoice{-1, -1});
+	Check(SameQuality(applied, players) && SameQuality(none.OnSave(QualityChoice{0, 0}), QualityChoice{0, 0}),
+	      "nothing held: everything passes both ways");
+}
+
 int main() {
 	TestBlock();
 	TestApply();
 	TestNoFrame();
 	TestSave();
+	TestQuality();
 	if (g_failures != 0) {
 		std::printf("%d check(s) failed\n", g_failures);
 		return 1;

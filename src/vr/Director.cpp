@@ -379,7 +379,19 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 	BeginTick();
 	UInt64 mark = Clock();
 	g_times.wait.Add(mark - started);
-	const TickPlan plan = PlanTick(g_mode, g.tick);
+	// Whether a view's picture comes a render late follows from the game's
+	// antialiasing in force (vr/StereoPlan.h).
+	const UInt32 behind = g_settings.viewsBehind >= 0 ? static_cast<UInt32>(g_settings.viewsBehind != 0)
+	                                                  : ViewsBehind(AppliedAntialiasing());
+	static UInt32 s_behind = 2;
+	if (behind != s_behind) {
+		s_behind = behind;
+		BLVR_LOG("VR: a render presents %s (the game's antialiasing is %d%s)",
+		         behind != 0 ? "the view of the render before it - a tick is the two eyes and a flush"
+		                     : "the view it submits - a tick is the two eyes",
+		         AppliedAntialiasing(), g_settings.viewsBehind >= 0 ? "; set by [Debug] ViewsBehind" : "");
+	}
+	const TickPlan plan = PlanTick(g_mode, g.tick, behind);
 	for (UInt32 i = 0; i < plan.count; ++i) {
 		if (i != 0) {
 			// Back to the side the tick's game logic wrote, for this render's
@@ -387,7 +399,7 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 			Flip();
 		}
 		g.view = plan.views[i];
-		g.shown = ShownEye(g.previousView);
+		g.shown = ShownEye(g.view, g.previousView, behind);
 		g.inRender = true;
 		g_renderViewport(info);
 		g.inRender = false;

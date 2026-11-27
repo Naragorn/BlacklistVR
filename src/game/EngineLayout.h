@@ -57,6 +57,13 @@ constexpr UInt32 kVideoOptionsSize = 0x154;
 constexpr UInt32 kVideoOptionsMode = 0x74;       // 0 windowed, 1 exclusive fullscreen, 2 borderless
 constexpr UInt32 kVideoOptionsWidth = 0x84;      // + 4 * mode
 constexpr UInt32 kVideoOptionsHeight = 0x94;     // + 4 * mode
+// The reader of videoSettings.ini (0x0066DF40) stores "AmbientOcclusionStyle"
+// at dword 48h and "AntialiasingStrategy" at dword 52h of the block (read in
+// the decompile, at 0x0066E86A and 0x0066E905); MEASURED: three runs with
+// those two settings changed differ in the block at exactly these two places
+// (runs win-gpu-aa5-ao0, win-gpu-aa0-ao23, win-gpu-aa1-ao0, 2026-11-27).
+constexpr UInt32 kVideoOptionsAmbientOcclusion = 0x120;
+constexpr UInt32 kVideoOptionsAntialiasing = 0x148;
 
 // --- FCameraSceneNode (its constructors; two of them agree on each) ---------
 constexpr UInt32 kSceneNodeSizeX = 0x2F8;        // int, the viewport's width  (0x005ACD1D; 0x005AD195)

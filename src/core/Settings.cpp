@@ -28,6 +28,15 @@ UInt32 ReadNumber(const char* path, const char* section, const char* key, UInt32
 	return value;
 }
 
+// A whole number that may be negative.
+SInt32 ReadSigned(const char* path, const char* section, const char* key, SInt32 fallback) {
+	const SInt32 value = static_cast<SInt32>(GetPrivateProfileIntA(section, key, fallback, path));
+	if (value != fallback) {
+		BLVR_LOG("Settings: [%s] %s=%d", section, key, value);
+	}
+	return value;
+}
+
 void ReadText(const char* path, const char* section, const char* key, char* out, UInt32 capacity) {
 	char value[128];
 	GetPrivateProfileStringA(section, key, out, value, sizeof(value), path);
@@ -89,6 +98,8 @@ void LoadSettings(Settings& out) {
 	ReadText(path, "VR", "RecenterKey", out.recenterKey, sizeof(out.recenterKey));
 	out.eyeSizedFrame = ReadBool(path, "VR", "EyeSizedFrame", out.eyeSizedFrame);
 	out.renderScale = ReadPositive(path, "VR", "RenderScale", out.renderScale);
+	out.antialiasing = ReadSigned(path, "VR", "Antialiasing", out.antialiasing);
+	out.ambientOcclusion = ReadSigned(path, "VR", "AmbientOcclusion", out.ambientOcclusion);
 	out.worldUnitsPerMetre = ReadPositive(path, "VR", "WorldUnitsPerMetre", out.worldUnitsPerMetre);
 	out.hud = ReadBool(path, "VR", "Hud", out.hud);
 	out.hudDistance = ReadPositive(path, "VR", "HudDistance", out.hudDistance);
@@ -98,9 +109,11 @@ void LoadSettings(Settings& out) {
 	ReadText(path, "Debug", "OpenVRLibrary", out.openVRLibrary, sizeof(out.openVRLibrary));
 	out.eyeCamera = ReadBool(path, "Debug", "EyeCamera", out.eyeCamera);
 	out.eyeProjection = ReadBool(path, "Debug", "EyeProjection", out.eyeProjection);
+	out.viewsBehind = ReadSigned(path, "Debug", "ViewsBehind", out.viewsBehind);
 	out.cheapFlush = ReadBool(path, "Debug", "CheapFlush", out.cheapFlush);
-	out.eyeMark = static_cast<SInt32>(ReadNumber(path, "Debug", "EyeMark", static_cast<UInt32>(out.eyeMark)));
+	out.eyeMark = ReadSigned(path, "Debug", "EyeMark", out.eyeMark);
 	out.flipAdvance = ReadBool(path, "Debug", "FlipAdvance", out.flipAdvance);
+	out.optionsDump = ReadBool(path, "Debug", "OptionsDump", out.optionsDump);
 	out.eyeDumpWhole = ReadBool(path, "Debug", "EyeDumpWhole", out.eyeDumpWhole);
 	out.frameMode = ReadNumber(path, "Debug", "FrameMode", out.frameMode);
 	out.frameTimes = ReadBool(path, "Debug", "FrameTimes", out.frameTimes);

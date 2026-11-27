@@ -28,6 +28,13 @@ struct Settings {
 	// Each side of the eye's picture, as a factor of the size the headset
 	// recommends: 1 is that size, 0.7 about half the pixels.
 	float renderScale = 1.0f;
+	// The game's own antialiasing and ambient occlusion while VR runs, in the
+	// game's numbers (videoSettings.ini: AntialiasingStrategy,
+	// AmbientOcclusionStyle); -1 leaves one as the player has set it. They
+	// cost by the pixel (vr/FrameOptions.h has the measurements): antialiasing
+	// 1 is the cheap one, 0 none; ambient occlusion 0 is off.
+	SInt32 antialiasing = 1;
+	SInt32 ambientOcclusion = 0;
 	// World units to the metre. 100 is DERIVED, not measured: the game's near
 	// plane is 2 units and its far plane 100000 (0x02998550, 0x029A2250),
 	// which reads as centimetres.
@@ -51,6 +58,10 @@ struct Settings {
 	// they keep the game's own projection (no eye frustum).
 	bool eyeCamera = true;
 	bool eyeProjection = true;
+	// 0 or 1: whether a render presents the view it submits (0) or the view of
+	// the render before (1), whatever the game's antialiasing says
+	// (vr/StereoPlan.h). -1: as the antialiasing says. For measuring it.
+	SInt32 viewsBehind = -1;
 	// 0: the flush (vr/StereoPlan.h) is a full view of the world like an eye's
 	// - for telling what its near-nothing view changes.
 	bool cheapFlush = true;
@@ -64,6 +75,9 @@ struct Settings {
 	// The window mode the headset's frame is set in: 0 a window (the
 	// default), 2 borderless (untested). For comparing the two.
 	UInt32 frameMode = 0;
+	// 1: every block of the game's video options on its way to be applied is
+	// written to the log.
+	bool optionsDump = false;
 	// 1: each eye dump comes with the whole rendered frame as a second file.
 	bool eyeDumpWhole = false;
 	// Every five seconds a log line with how long the tick's steps took: the

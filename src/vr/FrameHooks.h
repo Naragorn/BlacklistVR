@@ -27,4 +27,9 @@ namespace blvr::vr {
 void InstallFrameHooks(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings,
                        bool (*ensureRuntime)());
 
+// The game's antialiasing as the last block of video options was applied
+// with (the session's own, or the player's where the session holds none);
+// -1 before any block was applied.
+SInt32 AppliedAntialiasing();
+
 }  // namespace blvr::vr

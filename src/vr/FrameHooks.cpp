@@ -1,5 +1,6 @@
 #include "vr/FrameHooks.h"
 
+#include <cstdio>
 #include <cstring>
 
 #define WIN32_LEAN_AND_MEAN
@@ -38,6 +39,9 @@ FrameSession g_session;
 bool g_settingFrame = false;
 
 constexpr FrameChoiceLayout kLayout{game::kVideoOptionsMode, game::kVideoOptionsWidth, game::kVideoOptionsHeight};
+constexpr QualityLayout kQuality{game::kVideoOptionsAntialiasing, game::kVideoOptionsAmbientOcclusion};
+QualitySession g_quality;
+SInt32 g_appliedAntialiasing = -1;
 
 // Whether the game's frame is the headset's: VR runs and the player has not
 // turned the frame off.
@@ -59,6 +63,17 @@ void TakeOver(UInt8* options, const char* where) {
 	if (options == nullptr || !HeadsetFrameWanted()) {
 		return;
 	}
+	if (g_settings.optionsDump) {
+		// [Debug] OptionsDump: the whole block as it comes, sixteen dwords a
+		// line - for finding a setting's place by comparing two runs.
+		for (UInt32 offset = 0; offset < game::kVideoOptionsSize; offset += 0x40) {
+			char line[16 * 9 + 1] = {};
+			for (UInt32 i = 0; i < 16 && offset + 4 * i < game::kVideoOptionsSize; ++i) {
+				_snprintf_s(line + 9 * i, 10, _TRUNCATE, "%08X ", *reinterpret_cast<const UInt32*>(options + offset + 4 * i));
+			}
+			BLVR_LOG("VR: video options (%s) +%03X: %s", where, offset, line);
+		}
+	}
 	const FrameChoice asked = ReadChoice(options, kLayout);
 	const bool first = !g_session.Known();
 	const FrameChoice applied = g_session.OnApply(asked, HeadsetFrame(), SessionMode());
@@ -69,11 +84,28 @@ void TakeOver(UInt8* options, const char* where) {
 		         own.mode, own.width[0], own.height[0], own.width[1], own.height[1], own.width[2], own.height[2]);
 	}
 	if (!SameChoice(asked, applied)) {
-		BLVR_LOG("VR: video options asking for mode %d, %dx%d (%s) - applied as a window of %dx%d", asked.mode,
+		const SInt32 mode = applied.mode >= 0 && applied.mode < 3 ? applied.mode : 0;
+		BLVR_LOG("VR: video options asking for mode %d, %dx%d (%s) - applied as mode %d, %dx%d", asked.mode,
 		         asked.mode >= 0 && asked.mode < 3 ? asked.width[asked.mode] : 0,
-		         asked.mode >= 0 && asked.mode < 3 ? asked.height[asked.mode] : 0, where, applied.width[0], applied.height[0]);
+		         asked.mode >= 0 && asked.mode < 3 ? asked.height[asked.mode] : 0, where, applied.mode,
+		         applied.width[mode], applied.height[mode]);
 		WriteChoice(options, kLayout, applied);
 	}
+	// The game's antialiasing and ambient occlusion, held for the graphics
+	// card's sake (vr/FrameOptions.h).
+	const QualityChoice had = ReadQuality(options, kQuality);
+	const QualityChoice held = g_quality.OnApply(had, QualityChoice{g_settings.antialiasing, g_settings.ambientOcclusion});
+	if (!SameQuality(had, held)) {
+		static QualityChoice s_said{-2, -2};
+		if (!SameQuality(s_said, had)) {
+			s_said = had;
+			BLVR_LOG("VR: the game's antialiasing %d and ambient occlusion %d (%s) - applied as %d and %d for the session "
+			         "([VR] Antialiasing, AmbientOcclusion); the player's own stay in videoSettings.ini",
+			         had.antialiasing, had.ambientOcclusion, where, held.antialiasing, held.ambientOcclusion);
+		}
+		WriteQuality(options, kQuality, held);
+	}
+	g_appliedAntialiasing = held.antialiasing;
 }
 
 UInt32 __cdecl InitialRendererHook(UInt8* options, void* arguments) {
@@ -100,6 +132,7 @@ UInt32 __cdecl SaveOptionsHook(UInt8* options, int flag) {
 		         own.mode, held.width[0], held.height[0]);
 		WriteChoice(written, kLayout, own);
 	}
+	WriteQuality(written, kQuality, g_quality.OnSave(ReadQuality(written, kQuality)));
 	return g_saveOptions(written, flag);
 }
 
@@ -190,6 +223,8 @@ bool Detour(const char* name, UInt32 address, const UInt8* entry, UInt32 length,
 }
 
 }  // namespace
+
+SInt32 AppliedAntialiasing() { return g_appliedAntialiasing; }
 
 void InstallFrameHooks(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings,
                        bool (*ensureRuntime)()) {

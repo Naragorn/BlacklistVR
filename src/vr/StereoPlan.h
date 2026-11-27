@@ -7,26 +7,29 @@ namespace blvr::vr {
 
 // How a game tick becomes pictures for the two eyes.
 //
-// The engine draws a view one render after the view was submitted: what a
-// render presents is the view of the render BEFORE it, whichever tick that
-// was in (measured 2026-11-27, run win-eye-mark: the left eye's camera alone
-// lifted, and the lift shows in the picture presented while the right eye's
-// view is submitted; docs/engine.md "A view behind"). A render with no view
-// in it moves nothing along. So a tick is a row of renders, each submitting
-// a view and presenting the one before:
+// A tick is a row of renders, each submitting a view of the world. Which
+// view the picture a render presents shows depends on the game's
+// antialiasing (ViewsBehind below):
+//   - the view the render submits; or
+//   - "a view behind": the view of the render BEFORE it, whichever tick that
+//     was in. Measured 2026-11-27 with antialiasing 5 (run win-eye-mark: the
+//     left eye's camera alone lifted, and the lift shows in the picture
+//     presented while the right eye's view is submitted). A render with no
+//     view in it moves nothing along. The interface is drawn at once either
+//     way.
 //
-// Stereo (the default): three renders a tick - the left eye's view, the
-// right eye's, and a flush: a view of nothing, submitted only to bring the
-// right eye's picture out in the same tick. Both eyes' pictures are of this
-// tick's world and this tick's head pose. The first render presents the
-// flush of the tick before, which nobody is shown.
+// Stereo (the default): the left eye's view and the right eye's every tick.
+// A view behind, a third render follows: a flush, a view of nothing,
+// submitted only to bring the right eye's picture out in the same tick - the
+// first render then presents the flush of the tick before, which nobody is
+// shown. Either way both eyes' pictures are of this tick's world and this
+// tick's head pose.
 //
 // AER (alternate eye rendering): one render a tick, the eyes taking turns.
-// Each render presents the eye submitted the tick before; the other eye
-// keeps its older picture. Both go to the compositor with the head pose they
-// were submitted with, so it turns them to where the head is now. A third
-// of the rendering work, at the price of pictures a tick and two ticks old -
-// things that move look doubled.
+// The eye that is not presented keeps its older picture, and every picture
+// goes to the compositor with the head pose its view was submitted with, so
+// it is turned to where the head is now. Half the rendering work or less, at
+// the price of pictures a tick or two old - things that move look doubled.
 //
 // Pure decisions; tests/StereoPlanTest.cpp.
 enum class StereoMode : UInt8 { Stereo, Aer };
@@ -36,25 +39,39 @@ enum class StereoMode : UInt8 { Stereo, Aer };
 constexpr int kViewFlush = 2;
 constexpr int kNoEye = -1;
 
+// How many renders late the picture of a view is presented, by the game's
+// antialiasing (videoSettings.ini, AntialiasingStrategy; the session's is
+// [VR] Antialiasing). Measured 2026-11-27 with the left eye's camera lifted
+// and each picture taken as the view its render submitted, one run a setting
+// (runs win-behind-aa<n>-ao0, tools/win/disparity.ps1 -Vertical): with 0, 1,
+// 2, 3, 6 and 7 the lift is in the left picture, with 4 and 5 in the right.
+// The game's ambient occlusion changes nothing (win-behind-aa1-ao23).
+inline UInt32 ViewsBehind(SInt32 antialiasing) { return antialiasing == 4 || antialiasing == 5 ? 1u : 0u; }
+
 struct TickPlan {
 	int views[3] = {openvr::kEyeLeft, openvr::kEyeRight, kViewFlush};
-	UInt32 count = 3;
+	UInt32 count = 2;
 };
 
-inline TickPlan PlanTick(StereoMode mode, UInt32 tick) {
+// behind: how many renders late a view's picture is presented (0 or 1).
+inline TickPlan PlanTick(StereoMode mode, UInt32 tick, UInt32 behind) {
 	TickPlan plan;
 	if (mode == StereoMode::Aer) {
 		plan.count = 1;
 		plan.views[0] = (tick & 1) == 0 ? openvr::kEyeLeft : openvr::kEyeRight;
 		plan.views[1] = plan.views[2] = plan.views[0];
+	} else if (behind != 0) {
+		plan.count = 3;
 	}
 	return plan;
 }
 
-// Which eye's picture a render presents, from the view the render before it
-// submitted: that view's eye, or none after the flush and at the very start.
-inline int ShownEye(int previousView) {
-	return previousView == openvr::kEyeLeft || previousView == openvr::kEyeRight ? previousView : kNoEye;
+// Which eye's picture a render presents: the eye whose view it submits, or -
+// a view behind - the eye of the view the render before it submitted. None
+// for the flush's own picture, after the flush, and at the very start.
+inline int ShownEye(int view, int previousView, UInt32 behind) {
+	const int shown = behind != 0 ? previousView : view;
+	return shown == openvr::kEyeLeft || shown == openvr::kEyeRight ? shown : kNoEye;
 }
 
 // The far plane of the flush's view: just behind its near plane, so that
