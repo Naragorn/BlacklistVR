@@ -65,6 +65,9 @@ struct TickState {
 	DWORD thread = 0;
 	void* viewport = nullptr;
 	void* viewActor = nullptr;    // the actor the player's view was last rendered for
+	UInt32 timedDumps = 0;        // eye dumps made by the clock
+	UInt32 burstLeft = 0;         // eye dumps still to make after the dump key
+	UInt32 burstWait = 0;         // ticks until the next of them
 	// A tick is a row of renders, each submitting a view and presenting the
 	// view of the render before it (vr/StereoPlan.h).
 	bool inRender = false;        // inside one of the tick's renders
@@ -247,15 +250,7 @@ void BeginTick() {
 	g.freshPose[0] = g.freshPose[1] = false;
 }
 
-void DumpIfDue() {
-	if (g_settings.eyeDumpCount == 0 || g.dumps >= g_settings.eyeDumpCount) {
-		return;
-	}
-	const DWORD elapsed = GetTickCount() - g_startTick;
-	const DWORD due = (g_settings.eyeDumpAtSecond + g.dumps * g_settings.eyeDumpEverySeconds) * 1000;
-	if (elapsed < due) {
-		return;
-	}
+void DumpEyes() {
 	char folder[MAX_PATH];
 	if (!platform::PluginFilePath("BlacklistVR-dumps", folder, sizeof(folder))) {
 		return;
@@ -278,6 +273,34 @@ void DumpIfDue() {
 		}
 	}
 	++g.dumps;
+}
+
+// The dumps asked for by time ([Debug] EyeDumpAtSecond, EyeDumpEverySeconds,
+// EyeDumpCount), and a short row of them after the key of [Debug]
+// EyeDumpOnKey - a shot's first third of a second.
+void DumpIfDue() {
+	constexpr UInt32 kBurstDumps = 4, kBurstFirst = 2, kBurstEvery = 8;
+	if (TakeDumpKey()) {
+		g.burstLeft = kBurstDumps;
+		g.burstWait = kBurstFirst;
+		BLVR_LOG("VR: the dump key (tick %u) - %u dumps follow", g.tick, kBurstDumps);
+	}
+	if (g.burstLeft != 0 && --g.burstWait == 0) {
+		--g.burstLeft;
+		g.burstWait = kBurstEvery;
+		DumpEyes();
+		return;
+	}
+	if (g_settings.eyeDumpCount == 0 || g.timedDumps >= g_settings.eyeDumpCount) {
+		return;
+	}
+	const DWORD elapsed = GetTickCount() - g_startTick;
+	const DWORD due = (g_settings.eyeDumpAtSecond + g.timedDumps * g_settings.eyeDumpEverySeconds) * 1000;
+	if (elapsed < due) {
+		return;
+	}
+	++g.timedDumps;
+	DumpEyes();
 }
 
 void SubmitEyes() {
@@ -462,7 +485,11 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 	if (g_settings.eyeCamera) {
 		// The flush is a view from the head's middle: nobody is shown it.
 		const Pose eye = Compose(g.headRelative, anEye ? headset.eyeToHead[g.view] : HeadMiddle());
-		const EngineCamera camera = ToEngineCamera(eye, location, game::RotatorUnitsToRadians(rotation.yaw),
+		// With head-gaze aiming the rotation handed in is the gaze already
+		// (vr/GazeHooks.h): the picture stands on the camera's own heading.
+		SInt32 heading = rotation.yaw;
+		CameraOwnHeading(rotation, heading);
+		const EngineCamera camera = ToEngineCamera(eye, location, game::RotatorUnitsToRadians(heading),
 		                                           g_settings.worldUnitsPerMetre);
 		info->location = camera.location;
 		info->rotation = camera.rotation;

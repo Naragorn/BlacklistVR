@@ -52,6 +52,41 @@ void TestWhen() {
 	Check(!GazeAims(off), "a film or a scripted shot: the camera is the game's");
 }
 
+void TestWhyNot() {
+	std::printf("Why the gaze does not aim\n");
+	GazeState state;
+	Check(WhyNot(state) == GazeRefusal::Off, "nothing given: it is switched off first of all");
+	state.wanted = true;
+	Check(WhyNot(state) == GazeRefusal::NoCamera, "wanted, no camera of the player's own");
+	state.playersCamera = true;
+	state.cinematic = true;
+	Check(WhyNot(state) == GazeRefusal::Cinematic, "a camera, but the game directs it");
+	state.cinematic = false;
+	Check(WhyNot(state) == GazeRefusal::NoReference, "the player's camera, no reference yet");
+	state.reference = true;
+	Check(WhyNot(state) == GazeRefusal::NoHeadPose, "a reference, no head pose");
+	state.headPose = true;
+	Check(WhyNot(state) == GazeRefusal::None && GazeAims(state), "everything there: it aims");
+	const GazeRefusal all[6] = {GazeRefusal::None, GazeRefusal::Off, GazeRefusal::NoCamera, GazeRefusal::Cinematic,
+	                            GazeRefusal::NoReference, GazeRefusal::NoHeadPose};
+	bool named = true;
+	for (const GazeRefusal refusal : all) {
+		named = named && RefusalText(refusal) != nullptr && RefusalText(refusal)[0] != '\0';
+	}
+	Check(named, "every answer has words for the log");
+}
+
+void TestPictureBase() {
+	std::printf("What the picture stands on\n");
+	const game::Rotator gaze = {3641, -5668, 0};
+	const game::Rotator own = {-201, -207, 0};
+	Check(PictureStandsOnOwnHeading(true, gaze, gaze), "handed the gaze that was put into the actor: the camera's own heading");
+	Check(!PictureStandsOnOwnHeading(true, own, gaze), "handed something else - another actor, a new level: what was handed in");
+	Check(!PictureStandsOnOwnHeading(false, gaze, gaze), "no gaze was put anywhere: what was handed in");
+	const game::Rotator rolled = {3641, -5668, 7};
+	Check(!PictureStandsOnOwnHeading(true, rolled, gaze), "a rotation that differs in its roll alone is not the gaze");
+}
+
 void TestWhoIsTold() {
 	std::printf("Who is told the gaze\n");
 	const void* camera = &g_failures;
@@ -114,6 +149,8 @@ void TestLookInput() {
 
 int main() {
 	TestWhen();
+	TestWhyNot();
+	TestPictureBase();
 	TestWhoIsTold();
 	TestDirection();
 	TestLookInput();

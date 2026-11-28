@@ -197,6 +197,19 @@ enum class Site : UInt32 {
 	// stand-in xinput1_3.dll alone is never asked (MEASURED: run win-shot of
 	// 22:54, the stand-in's log). The camera probe calls it to play a stick.
 	JoyAxis,                   // 0x008BE2E0 / 0x00B590C0
+	// void CameraTick(cameraActor): thiscall. The camera's tick: the camera
+	// object's update (0x00DC4A90, called at 0x00DC68AD), which ends by
+	// putting the camera's place and rotation into the camera's ACTOR (+9Ch,
+	// +A8h; the write at 0x005ED53E, called from 0x00D60CCC). One caller, the
+	// controller's view function (0x00E5C460 at 0x00E5C4C6), which then hands
+	// the actor's place and rotation to the renderer. The game's logic takes
+	// "where the camera looks" from the actor's rotation, some two dozen
+	// times a tick (0x004F0D18, called from 0x00E70B3B) - the shot among it.
+	// Read in the decompiles; MEASURED with the access watch in a mission (run
+	// win-shot-watch of 23:27: who touches actor +ACh, in a tick's order) and
+	// with a shot (runs win-shot of 23:05 and win-shot-gaze: where the figure
+	// turns to when it fires).
+	CameraTick,                // 0x00DC67C0 / 0x0105C220
 
 	Count
 };
@@ -268,6 +281,9 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"JoyAxis",
 	 "55 8B EC F3 0F 10 45 14 56 57 8B 7D 0C 83 EC 08 F3 0F 11 44 24 04 F3 0F 10 45 10 8B F1 8B 4D 08 F3 0F 11 04 24 57 E8 ? ? ? ? 8B 06 8B 90 A8 00 00 00",
 	 0, 1, 0, nullptr, 0},
+	{"CameraTick",
+	 "68 ? ? ? ? 64 A1 00 00 00 00 50 83 EC 08 53 56 57 A1 ? ? ? ? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 8B F1 83 BE 20 06 00 00 00 0F 84 ? ? 00 00 8B 9E 1C 06 00 00 89 5D F0 85 DB 0F 84",
+	 -5, 1, 0, nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole
@@ -298,6 +314,7 @@ inline constexpr UInt8 kApplyOptionsEntryDx9[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC,
 inline constexpr UInt8 kLetterboxEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08};
 //   CameraRotation: push ebp; mov ebp, esp; mov ecx, [ecx+61Ch]
 inline constexpr UInt8 kCameraRotationEntry[9] = {0x55, 0x8B, 0xEC, 0x8B, 0x89, 0x1C, 0x06, 0x00, 0x00};
+//   CameraTick:     the scene constructors' entry (kSceneNodeEntry)
 //   CameraLook:     push ebp; mov ebp, esp; sub esp, 10h
 inline constexpr UInt8 kCameraLookEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10};
 //   MoveDirection:  push ebp; mov ebp, esp; sub esp, 44h

@@ -480,7 +480,8 @@ class Run:
             if bitmap.with_suffix(".png").is_file():
                 bitmap.unlink()
         if dumps.is_dir():
-            for snapshot in sorted(dumps.glob("camera-*.bin")):
+            # The camera probe's snapshots and the object dumps (tools/objscan.py).
+            for snapshot in sorted(dumps.glob("camera-*.bin")) + sorted(dumps.glob("object-*.bin")):
                 shutil.copy2(snapshot, self.run_dir / snapshot.name)
         missing = logic.log_marks(lines, self.args.expect)
         for note in self.notes:

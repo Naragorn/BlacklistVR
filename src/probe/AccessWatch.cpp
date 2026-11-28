@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include "core/Log.h"
+#include "core/Readable.h"
 #include "core/StackWalk.h"
 #include "game/EngineLayout.h"
 #include "game/TickTap.h"
@@ -41,15 +42,7 @@ bool g_done = false;
 volatile bool g_inHandler = false;
 AccessLedger g_ledger;
 
-bool Readable(const void* address, UInt32 size) {
-	MEMORY_BASIC_INFORMATION info;
-	if (address == nullptr || VirtualQuery(address, &info, sizeof(info)) == 0 || info.State != MEM_COMMIT ||
-	    (info.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0) {
-		return false;
-	}
-	const UInt32 end = reinterpret_cast<UInt32>(info.BaseAddress) + static_cast<UInt32>(info.RegionSize);
-	return end - reinterpret_cast<UInt32>(address) >= size;
-}
+using mem::Readable;
 
 // A stop of the watch, on the watched thread: who it was goes into the
 // table, and the thread runs on. Nothing here may allocate or log.

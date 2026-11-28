@@ -122,12 +122,18 @@ void LoadSettings(Settings& out) {
 	out.eyeDumpEverySeconds = ReadNumber(path, "Debug", "EyeDumpEverySeconds", out.eyeDumpEverySeconds);
 	out.aimLog = ReadBool(path, "Debug", "AimLog", out.aimLog);
 	out.keyLog = ReadNumber(path, "Debug", "KeyLog", out.keyLog);
+	ReadText(path, "Debug", "EyeDumpOnKey", out.eyeDumpOnKey, sizeof(out.eyeDumpOnKey));
 	out.gazeWalks = ReadBool(path, "Debug", "GazeWalks", out.gazeWalks);
 	out.pitchInput = ReadBool(path, "Debug", "PitchInput", out.pitchInput);
+	out.gazeSkipsActor = ReadBool(path, "Debug", "GazeSkipsActor", out.gazeSkipsActor);
+	out.gazeSkipsAim = ReadBool(path, "Debug", "GazeSkipsAim", out.gazeSkipsAim);
 	out.cameraProbeAtSecond = ReadNumber(path, "Debug", "CameraProbeAtSecond", out.cameraProbeAtSecond);
 	out.watchAtSecond = ReadNumber(path, "Debug", "WatchAtSecond", out.watchAtSecond);
 	ReadText(path, "Debug", "Watch", out.watch, sizeof(out.watch));
 	out.watchTicks = ReadNumber(path, "Debug", "WatchTicks", out.watchTicks);
+	out.objectDumpAtSecond = ReadNumber(path, "Debug", "ObjectDumpAtSecond", out.objectDumpAtSecond);
+	out.objectDumpCount = ReadNumber(path, "Debug", "ObjectDumpCount", out.objectDumpCount);
+	out.objectDumpEverySeconds = ReadNumber(path, "Debug", "ObjectDumpEverySeconds", out.objectDumpEverySeconds);
 	out.cameraSweep = ReadBool(path, "Debug", "CameraSweep", out.cameraSweep);
 	out.lookInjectX = ReadFloat(path, "Debug", "LookInjectX", out.lookInjectX);
 	out.lookInjectY = ReadFloat(path, "Debug", "LookInjectY", out.lookInjectY);

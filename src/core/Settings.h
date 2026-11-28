@@ -99,10 +99,21 @@ struct Settings {
 	// input is left in - mouse and stick then tilt the camera. For measuring
 	// what the hook that takes it out does.
 	bool pitchInput = false;
+	// 1: with head-gaze aiming the rotations of the camera's actor and of the
+	// player's controller are left the camera's. For measuring what that part
+	// does.
+	bool gazeSkipsActor = false;
+	// 1: the camera's aim rotation is left the camera's - a shot then goes
+	// where the camera looks. For measuring what that part does.
+	bool gazeSkipsAim = false;
 	// How many of the game's key events (its viewport's CauseInputEvent, the
 	// axes left out) are written to the log: which keys reach the game, and
 	// as what. 0: none.
 	UInt32 keyLog = 0;
+	// A key (as RecenterKey; "0x01" is the left mouse button) after whose
+	// press four eye dumps are made within a third of a second: what a shot
+	// looks like. Empty: none.
+	char eyeDumpOnKey[16] = "";
 	// The camera probe (probe/CameraProbe.h): 0 seconds is off.
 	UInt32 cameraProbeAtSecond = 0;
 	// The access watch (probe/AccessWatch.h): who writes and reads four bytes
@@ -110,6 +121,12 @@ struct Settings {
 	UInt32 watchAtSecond = 0;
 	char watch[96] = "camera+1534";
 	UInt32 watchTicks = 3;
+	// The object dump (probe/ObjectDump.h): the memory of the player's
+	// controller, figure, camera actor and camera object at given times.
+	// 0: off.
+	UInt32 objectDumpAtSecond = 0;
+	UInt32 objectDumpCount = 1;
+	UInt32 objectDumpEverySeconds = 1;
 	// After the probe: the sweep that finds where the game keeps the camera's
 	// heading (probe/CameraProbe.cpp).
 	bool cameraSweep = false;

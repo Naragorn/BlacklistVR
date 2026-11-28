@@ -124,13 +124,29 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   as its own (`win-keys`: Enter and F9 arrive at its input as a press and a release),
   the plugin's recenter key among them (`win-recenter`). A key that is only posted is
   released by the game within a tick, held or not: a held key is one step, not a walk.
+  The mouse's buttons are keys of the script too (`LMB`, `RMB`), posted as the mouse's
+  own messages (`win-shot`: the game takes key 01h).
+- **Into a mission** from the Windows save, which stands in the Paladin (measured
+  2026-11-27, runs `win-smi`, `win-mission`, `win-shot`; the times are the key
+  script's):
+  `--key 32=Space` (the map table), `--key 40=Enter` (the mission the map offers,
+  "Standort F"), `--key 48=Enter` ("Mission starten" - a briefing of two and a half
+  minutes follows, which Escape only pauses), `--key 205=Enter` ("Mission starten"
+  again, after it), `--key 215=Enter --key 225=Enter`, `--key 258=Escape` (out of the
+  loadout: "Beenden und Mission starten"), `--key 268=Enter` (yes). A film, a loading
+  screen, and the player stands in the mission about 375 seconds after the game's
+  start. The run changes the player's two save files and puts them back.
 - **A gamepad:** `--pad FILE` puts a stand-in `xinput1_3.dll` (`tools/mock-xinput`)
   beside the mirror's executable - the game imports XInput by ordinal from the file of
   that name - and plays pad 0 from the script (`tools/mock-xinput/PadScript.h`:
   sticks, triggers and buttons by time, counted from the game's start;
   `tools/pads/sticks.txt` is an example). `xinput_mock.log` in the run's folder says
-  what the pad did and whether the game asked. A stick, unlike a posted key, can be
-  held.
+  what the pad did and whether the game asked. **The game does not ask it**
+  (`win-shot` of 22:54): it reads XInput only for a pad that DirectInput has listed
+  as an XInput device (read: `0x01AF24E0`), and no device stands behind the stand-in.
+  Until that is supplied too, a pad's stick can only be played past XInput, through
+  the function the game hands its axes to (`[Debug] StickInjectY`, the camera probe) -
+  and that moved nothing in the hub (`win-pitch-free`).
 - **Pictures:** a window's picture taken with `PrintWindow` shows Direct3D content as
   black on that desktop; dialogs come out. The eyes' pictures come from the plugin's
   dumps as on Linux.

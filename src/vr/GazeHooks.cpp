@@ -8,6 +8,7 @@
 #include "core/Hook.h"
 #include "core/KeyNames.h"
 #include "core/Log.h"
+#include "core/Readable.h"
 #include "game/EngineLayout.h"
 #include "game/TickTap.h"
 #include "vr/GazeAim.h"
@@ -28,18 +29,33 @@ using CauseInputEventFn = int(__thiscall*)(void*, void*, int, int, float, int, i
 using CameraRotationFn = Rotator*(__thiscall*)(void*, Rotator*);
 using MoveDirectionFn = void(__thiscall*)(void*);
 using CameraLookFn = void(__thiscall*)(void*);
+using CameraTickFn = void(__thiscall*)(void*);
 
 GetActorCameraFn g_getActorCamera = nullptr;
 CauseInputEventFn g_causeInputEvent = nullptr;
 CameraRotationFn g_cameraRotation = nullptr;
 MoveDirectionFn g_moveDirection = nullptr;
 CameraLookFn g_cameraLook = nullptr;
+CameraTickFn g_cameraTick = nullptr;
+// Whether the gaze was put into the camera actor's rotation (CameraTickHook),
+// what was put there, and the camera's own heading it stands on. Kept until
+// the camera's next tick: a paused game renders on without one.
+bool g_gazeInActor = false;
+Rotator g_gazePut{};
+SInt32 g_ownHeading = 0;
+// The camera's aim rotation (game/EngineLayout.h, kCameraAimRotation) holds
+// the gaze between the camera's ticks and gets the camera's own back before
+// the next one: in which camera object, and what it held.
+void* g_aimHeldIn = nullptr;
+Rotator g_ownAim{};
 
 Settings g_settings;
 GazeHost g_host;
 UInt32 g_recenterKey = 0;
 UInt32 g_keysLogged = 0;
 KeyLatch g_recenter;
+UInt32 g_dumpKey = 0;  // [Debug] EyeDumpOnKey
+KeyLatch g_dump;
 // With [Debug] AimLog: the axis events the game got since the last log line,
 // by key - which axes a mouse or a pad sends, and how much.
 struct AxisSeen {
@@ -62,16 +78,7 @@ struct GazeTick {
 };
 GazeTick g;
 
-// Whether `size` bytes at an address can be read: committed, not guarded.
-bool Readable(const void* address, UInt32 size) {
-	MEMORY_BASIC_INFORMATION info;
-	if (address == nullptr || VirtualQuery(address, &info, sizeof(info)) == 0 || info.State != MEM_COMMIT ||
-	    (info.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0) {
-		return false;
-	}
-	const UInt32 end = reinterpret_cast<UInt32>(info.BaseAddress) + static_cast<UInt32>(info.RegionSize);
-	return end - reinterpret_cast<UInt32>(address) >= size;
-}
+using mem::Readable;
 
 // The camera object of a player controller: the controller's camera actor
 // (GetActorCamera) holds it, and it names that actor as its owner
@@ -95,6 +102,7 @@ void* CameraObjectOf(void* controller) {
 int __fastcall CauseInputEventHook(void* viewport, void*, void* input, int key, int action, float delta, int controller,
                                    int unknown) {
 	g_recenter.OnEvent(g_recenterKey, key, action, game::kInputActionPress);
+	g_dump.OnEvent(g_dumpKey, key, action, game::kInputActionPress);
 	if (action != game::kInputActionAxis && g_keysLogged < g_settings.keyLog) {
 		++g_keysLogged;
 		DWORD process = 0;
@@ -122,6 +130,52 @@ Rotator* __fastcall CameraRotationHook(void* actor, void*, Rotator* out) {
 		*out = GazeRotation(*out, g.head);
 	}
 	return answer;
+}
+
+// The camera's tick (game/Sites.h, CameraTick). It works out, from the
+// camera's own rotation, what the game's logic then goes by:
+//   - the camera's aim rotation, in the camera object - a shot goes by it,
+//     and the player's figure turns to it when it fires;
+//   - the rotation of the camera's actor and of the player's controller -
+//     the game's logic asks those too, and the renderer is handed the actor's.
+// While the gaze aims, all three are given the gaze once the tick is over.
+// The tick reads its own aim rotation, so that one gets the camera's own back
+// before the next tick; the other two the tick rewrites before it reads them.
+// Nothing of the gaze comes back into the camera: it stays where the mouse
+// and the stick put it.
+void __fastcall CameraTickHook(void* actor, void*) {
+	const bool players = actor != nullptr && actor == g.actor && GetCurrentThreadId() == g.thread;
+	void* camera = players ? Field<void*>(actor, game::kCameraActorObject) : nullptr;
+	if (camera != nullptr && camera == g_aimHeldIn) {
+		Field<Rotator>(camera, game::kCameraAimRotation) = g_ownAim;
+	}
+	if (players) {
+		g_aimHeldIn = nullptr;
+	}
+	g_cameraTick(actor);
+	if (!players) {
+		return;
+	}
+	const bool gaze = camera != nullptr && camera == g.camera &&
+	                  GazeAnswers(g.aims, 0, actor, g.actor, GetCurrentThreadId(), g.thread);
+	g_gazeInActor = gaze && !g_settings.gazeSkipsActor;
+	if (!gaze) {
+		return;
+	}
+	const Rotator own = Field<Rotator>(camera, game::kCameraWorkingRotation);
+	g_ownHeading = own.yaw;
+	g_gazePut = GazeRotation(own, g.head);
+	if (!g_settings.gazeSkipsAim) {
+		g_ownAim = Field<Rotator>(camera, game::kCameraAimRotation);
+		Field<Rotator>(camera, game::kCameraAimRotation) = GazeRotation(g_ownAim, g.head);
+		g_aimHeldIn = camera;
+	}
+	if (g_gazeInActor) {
+		Field<Rotator>(actor, game::kActorRotation) = g_gazePut;
+		if (g.controller != nullptr) {
+			Field<Rotator>(g.controller, game::kActorRotation) = g_gazePut;
+		}
+	}
 }
 
 // The camera about to turn by the player's look input (game/Sites.h,
@@ -155,8 +209,7 @@ void __fastcall MoveDirectionHook(void* controller, void*) {
 	const bool swap = g.aims && controller != nullptr && controller == g.controller;
 	Rotator told{};
 	if (swap) {
-		Rotator own{};
-		g_cameraRotation(g.actor, &own);
+		const Rotator own = Field<Rotator>(g.camera, game::kCameraRotation);
 		told = Field<Rotator>(controller, game::kControllerViewPitch);
 		Field<Rotator>(controller, game::kControllerViewPitch) = own;
 	}
@@ -184,9 +237,12 @@ void LogGaze(void* controller, void* camera) {
 	const bool known = figure != nullptr && Readable(figure, game::kActorRotation + sizeof(Rotator));
 	const Rotator facing = known ? Field<Rotator>(figure, game::kActorRotation) : Rotator{};
 	BLVR_LOG("Gaze: the camera at yaw %d pitch %d, place (%.0f %.0f %.0f); the game is told yaw %d pitch %d; the "
-	         "controller's view is yaw %d pitch %d; the figure faces yaw %d%s",
+	         "controller's view is yaw %d pitch %d; the camera's actor says yaw %d pitch %d (%s), its aim rotation yaw %d pitch %d; the figure faces yaw %d%s",
 	         own.yaw, own.pitch, place.x, place.y, place.z, told.yaw, told.pitch,
 	         Field<SInt32>(controller, game::kControllerViewYaw), Field<SInt32>(controller, game::kControllerViewPitch),
+	         Field<Rotator>(g.actor, game::kActorRotation).yaw, Field<Rotator>(g.actor, game::kActorRotation).pitch,
+	         g_gazeInActor ? "the gaze was put there" : "the camera's own",
+	         Field<Rotator>(camera, game::kCameraAimRotation).yaw, Field<Rotator>(camera, game::kCameraAimRotation).pitch,
 	         facing.yaw, known ? "" : " (not known)");
 	char axes[256];
 	int length = 0;
@@ -224,6 +280,22 @@ void GazeAtTickStart(void* viewport) {
 	}
 	void* controller = Field<void*>(viewport, game::kViewportActor);
 	void* camera = controller != nullptr ? CameraObjectOf(controller) : nullptr;
+	// Said for every new camera object: where it lies, and whether in one
+	// region of memory - one that lies across two was once taken for
+	// unreadable (core/Readable.h).
+	static void* s_camera = nullptr;
+	if (camera != s_camera) {
+		s_camera = camera;
+		MEMORY_BASIC_INFORMATION region = {};
+		const bool known = camera != nullptr && VirtualQuery(camera, &region, sizeof(region)) != 0;
+		const UInt32 left = known ? reinterpret_cast<UInt32>(region.BaseAddress) + static_cast<UInt32>(region.RegionSize) -
+		                                reinterpret_cast<UInt32>(camera)
+		                          : 0;
+		BLVR_LOG("VR: the player's camera object is %p%s", camera,
+		         camera == nullptr              ? ""
+		         : left >= game::kCameraObjectSize ? " - in one region of memory"
+		                                           : " - across two regions of memory");
+	}
 	openvr::HmdMatrix34 head;
 	GazeState state;
 	state.wanted = g_settings.headAim && g_cameraRotation != nullptr;
@@ -233,7 +305,15 @@ void GazeAtTickStart(void* viewport) {
 	state.playersCamera = camera != nullptr;
 	state.cinematic = camera != nullptr && game::InCinematic(Field<UInt32>(controller, game::kControllerCameraFlags));
 	state.headPose = state.wanted && state.reference && HeadPoseNow(0.0f, head);
-	if (!GazeAims(state)) {
+	// Said whenever it changes: a report's log should show when the aim was
+	// the head's and, when not, what was missing.
+	static GazeRefusal s_said = GazeRefusal::Off;
+	const GazeRefusal refusal = WhyNot(state);
+	if (refusal != s_said) {
+		s_said = refusal;
+		BLVR_LOG("VR: %s", RefusalText(refusal));
+	}
+	if (refusal != GazeRefusal::None) {
 		return;  // the aim and the mouse are the game's
 	}
 	g.head = RelativeTo(FromMatrix(head), referenceYaw, referencePosition);
@@ -250,10 +330,21 @@ void GazeAtTickStart(void* viewport) {
 
 bool TakeRecenter() { return g_recenter.Take(); }
 
+bool TakeDumpKey() { return g_dump.Take(); }
+
+bool CameraOwnHeading(const Rotator& handedIn, SInt32& yaw) {
+	if (!PictureStandsOnOwnHeading(g_gazeInActor, handedIn, g_gazePut)) {
+		return false;
+	}
+	yaw = g_ownHeading;
+	return true;
+}
+
 void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, const GazeHost& host) {
 	g_settings = settings;
 	g_host = host;
 	g_recenterKey = KeyByName(settings.recenterKey);
+	g_dumpKey = KeyByName(settings.eyeDumpOnKey);
 	// The tick's start serves the plugin's own key (the viewport's input is
 	// listened to from there) and head-gaze aiming.
 	g_getActorCamera = reinterpret_cast<GetActorCameraFn>(sites.Get(game::Site::GetActorCamera));
@@ -266,6 +357,13 @@ void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, co
 	                             sizeof(game::kCameraRotationEntry), reinterpret_cast<void*>(&CameraRotationHook),
 	                             reinterpret_cast<void**>(&g_cameraRotation))) {
 		return;
+	}
+	// The shot goes by the camera actor's rotation: without this hook the
+	// gaze reaches the controller's view only.
+	if (!mem::InstallEntryDetour("CameraTick", sites.Get(game::Site::CameraTick), game::kSceneNodeEntry,
+	                             game::kSceneNodeEntryLength, reinterpret_cast<void*>(&CameraTickHook),
+	                             reinterpret_cast<void**>(&g_cameraTick))) {
+		BLVR_LOG("VR: the camera's tick is not hooked - a shot goes where the camera looks, not where the head does");
 	}
 	// Looking up and down is the head's alone: said where the hook that
 	// keeps it so is missing.

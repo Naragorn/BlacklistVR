@@ -21,6 +21,7 @@ add_library(BlacklistVR SHARED
 	src/core/EntryDetour.cpp
 	src/core/Hook.cpp
 	src/core/Log.cpp
+	src/core/Readable.cpp
 	src/core/Settings.cpp
 	src/core/TapStub.cpp
 	src/game/GameImage.cpp
@@ -29,6 +30,7 @@ add_library(BlacklistVR SHARED
 	src/platform/Paths.cpp
 	src/probe/AccessWatch.cpp
 	src/probe/CameraProbe.cpp
+	src/probe/ObjectDump.cpp
 	src/probe/SceneProbe.cpp
 	src/render/DeviceHook.cpp
 	src/render/EyeTargets.cpp

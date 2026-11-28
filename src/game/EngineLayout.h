@@ -134,7 +134,22 @@ constexpr UInt32 kCameraObjectSize = 0x153C;     // as far as BlacklistVR reads 
 // win-watch-camera-1524 of 2026-11-27: who writes and reads each, in a
 // tick's order) and with the camera probe (run win-camera-probe: look input
 // moved +84h / +88h, a tick behind).
+//   +BD8h   the camera's AIM rotation - pitch, yaw, roll: what the game aims
+//           by. The camera's update writes it (0x00D4D585, in the step called
+//           at 0x00DB19D5) and reads it on in the same tick; the game's logic
+//           reads it some four times a tick (0x00D139F6, called from
+//           0x0143DB22) and, when the player fires, for as long as the figure
+//           turns (0x00D68627 and 0x00D689A7, for 23 ticks). MEASURED: the
+//           access watch in a mission (run win-shot-watch2 of 08:56); the
+//           object dumps (tools/objscan.py, run win-shot-dump: the camera's
+//           own heading stands at +BDCh while actor, controller and view
+//           rotation hold the gaze); and the shot itself - with the gaze put
+//           here the figure turns to 13105 for a gaze of 13116 and the bullet
+//           strikes in the picture's middle, without it the figure turns to
+//           the camera's own 17661 (runs win-shot-aimrot, win-shot-controller).
+constexpr UInt32 kCameraAimRotation = 0xBD8;
 constexpr UInt32 kCameraRotation = 0x1530;
+constexpr UInt32 kCameraWorkingRotation = 0x6C;
 constexpr UInt32 kCameraLocation = 0xE0;
 //   +470h   the player's look input of the tick, two floats: sideways, then up
 //           and down. The camera's look update fills them from the input's

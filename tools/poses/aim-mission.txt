@@ -1,10 +1,12 @@
 # The shot test's head (tools/mock-openvr/MockRuntime.h): straight ahead
-# until the first shot of tools/pads/aim-and-fire.txt is over, then 25
-# degrees to the left for the second. The stand-in's clock starts with the
+# until the mission stands, then 25 degrees to the left and 20 degrees down -
+# at the ground a few metres away, where a bullet's mark shows in the
+# picture's middle if the shot goes where the head looks. The camera itself
+# looks level, far over the yard. The stand-in's clock starts with the
 # runtime, four to five seconds after the game's.
 # <seconds> <yaw> <pitch> <roll> <x> <y> <z>
-0      0   0  0   0   1.2  0
-389.5  0   0  0   0   1.2  0
-390.5  25  0  0   0   1.2  0
-407    25  0  0   0   1.2  0
-408    0   0  0   0   1.2  0
+0      0    0  0   0   1.2  0
+389.5  0    0  0   0   1.2  0
+390.5  25 -20  0   0   1.2  0
+407    25 -20  0   0   1.2  0
+408    0    0  0   0   1.2  0

@@ -16,13 +16,19 @@ namespace blvr::vr {
 // down is the head's alone: the up-and-down part of the player's look input
 // is taken out where the camera takes it, mouse or stick.
 //
-// How. The game's logic asks one function where the camera looks
-// (game/Sites.h, CameraRotation); the camera's own update and the renderer
-// do not go through it. While the gaze aims, that function's answer is the
-// camera's heading plus the head's direction - the direction the middle of
-// the picture shows (vr/Director.cpp renders with the same reckoning). The
-// camera's own state is never written, so the camera neither follows the
-// head nor circles the player with it.
+// How. The game's logic learns where the camera looks in two places: from
+// the rotation of the camera's ACTOR, which the camera's tick fills from the
+// camera's own state (game/Sites.h, CameraTick) - the shot goes by that - and
+// by asking a function (CameraRotation) - the controller's view rotation
+// comes from there. While the gaze aims, both say the camera's heading plus
+// the head's direction: the direction the middle of the picture shows. The
+// camera's own state is never written, and the actor's rotation is written
+// only after the camera's tick, which rewrites it before it reads it: so the
+// camera neither follows the head nor circles the player with it.
+//
+// The renderer takes the picture's direction from the actor too; the picture
+// is therefore built on the camera's own heading, kept aside, not on what
+// the actor says (vr/GazeHooks.h, CameraOwnHeading).
 //
 // Pure; tests/GazeAimTest.cpp.
 
@@ -34,8 +40,47 @@ struct GazeState {
 	bool cinematic = false;      // the game directs the camera itself
 };
 
-inline bool GazeAims(const GazeState& state) {
-	return state.wanted && state.reference && state.headPose && state.playersCamera && !state.cinematic;
+// Why the gaze does not aim, for the log: the first thing missing, in the
+// order a player would look for it.
+enum class GazeRefusal { None, Off, NoCamera, Cinematic, NoReference, NoHeadPose };
+
+inline GazeRefusal WhyNot(const GazeState& state) {
+	if (!state.wanted) {
+		return GazeRefusal::Off;
+	}
+	if (!state.playersCamera) {
+		return GazeRefusal::NoCamera;
+	}
+	if (state.cinematic) {
+		return GazeRefusal::Cinematic;
+	}
+	if (!state.reference) {
+		return GazeRefusal::NoReference;
+	}
+	return state.headPose ? GazeRefusal::None : GazeRefusal::NoHeadPose;
+}
+
+inline const char* RefusalText(GazeRefusal refusal) {
+	switch (refusal) {
+	case GazeRefusal::None: return "the gaze aims";
+	case GazeRefusal::Off: return "the gaze does not aim: head-gaze aiming is off";
+	case GazeRefusal::NoCamera: return "the gaze does not aim: the player has no camera of their own here";
+	case GazeRefusal::Cinematic: return "the gaze does not aim: the game directs the camera";
+	case GazeRefusal::NoReference: return "the gaze does not aim: no reference yet (no head pose so far)";
+	case GazeRefusal::NoHeadPose: return "the gaze does not aim: the runtime gives no head pose";
+	}
+	return "the gaze does not aim";
+}
+
+inline bool GazeAims(const GazeState& state) { return WhyNot(state) == GazeRefusal::None; }
+
+// The renderer is handed the camera actor's rotation as the picture's
+// direction, and while the gaze aims that rotation is the gaze. Whether the
+// picture is to stand on the camera's own heading, kept aside, instead: only
+// when what was handed in is exactly the gaze that was last put into the
+// actor - not another camera's rotation, not a new level's.
+inline bool PictureStandsOnOwnHeading(bool gazeWasPut, const game::Rotator& handedIn, const game::Rotator& gazePut) {
+	return gazeWasPut && handedIn.pitch == gazePut.pitch && handedIn.yaw == gazePut.yaw && handedIn.roll == gazePut.roll;
 }
 
 // Whether one question about a camera's direction is answered with the gaze.

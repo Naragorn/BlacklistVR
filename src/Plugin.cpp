@@ -13,6 +13,7 @@
 #include "platform/Paths.h"
 #include "probe/AccessWatch.h"
 #include "probe/CameraProbe.h"
+#include "probe/ObjectDump.h"
 #include "probe/SceneProbe.h"
 #include "render/DeviceHook.h"
 #include "vr/Director.h"
@@ -50,6 +51,9 @@ void Start() {
 	}
 	if (g_settings.watchAtSecond != 0) {
 		probe::InstallAccessWatch(g_sites, g_settings, &vr::PlayerFigure);
+	}
+	if (g_settings.objectDumpAtSecond != 0) {
+		probe::InstallObjectDump(g_sites, g_settings, &vr::PlayerFigure);
 	}
 	if (g_settings.sceneProbe) {
 		probe::InstallSceneProbe(g_image, g_sites, g_settings.tapeFrames, g_settings.tapeAtSecond);

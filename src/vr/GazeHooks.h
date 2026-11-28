@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Settings.h"
+#include "game/EngineTypes.h"
 #include "game/Sites.h"
 #include "vr/VrMath.h"
 
@@ -9,6 +10,8 @@ namespace blvr::vr {
 // The hooks of head-gaze aiming (vr/GazeAim.h) and of the plugin's own key,
 // on the game's side of things:
 //   - the tick's start: whether the gaze aims this tick, and with which head;
+//   - the camera's tick: the camera actor's rotation, which the game aims
+//     by, given the gaze;
 //   - the game's question where its camera looks: answered with the gaze;
 //   - the game's reckoning of which way the player walks: kept the camera's;
 //   - the camera's look step: the up-and-down part of the player's look
@@ -30,8 +33,18 @@ struct GazeHost {
 
 void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, const GazeHost& host);
 
+// While the gaze aims, the camera actor's rotation - which the renderer is
+// handed as the picture's direction - holds the gaze. True when `handedIn`
+// is that gaze, with the camera's own heading (engine units), which the
+// picture is built on instead; false - and yaw untouched - when what was
+// handed in is the camera's own word.
+bool CameraOwnHeading(const game::Rotator& handedIn, SInt32& yaw);
+
 // Whether the recenter key was pressed since this was last asked. The key is
 // taken from the key events the game itself gets (core/KeyNames.h, KeyLatch).
 bool TakeRecenter();
+
+// The same for the key of [Debug] EyeDumpOnKey.
+bool TakeDumpKey();
 
 }  // namespace blvr::vr
