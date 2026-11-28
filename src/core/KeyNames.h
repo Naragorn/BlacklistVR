@@ -4,10 +4,16 @@
 
 namespace blvr {
 
-// A key of the settings file as a Windows virtual-key code: a letter or a
-// digit ("R", "5"), a function key ("F9"), a name ("Home", "Insert", ...), or
-// the code itself in hexadecimal ("0x78"). 0 for a text that is none of
-// these - and for "None", which switches a key off. Case does not matter.
+// A key of the settings file as the number the game knows it by - Windows'
+// virtual-key code for the keyboard: a letter or a digit ("R", "5"), a
+// function key ("F9"), a name ("Home", "Insert", ...), a gamepad's button
+// ("PadA", "PadL3", ...), or the code itself in hexadecimal ("0x78"). 0 for a
+// text that is none of these - and for "None", which switches a key off.
+// Case does not matter.
+//
+// A gamepad's buttons reach the game as key events with numbers of their own
+// (MEASURED: the harness's stand-in pad pressing each in turn, run
+// win-pad-buttons; they are Unreal Engine 2's IK_Joy1 .. IK_Joy16).
 //
 // Pure; tests/KeyNamesTest.cpp.
 inline UInt32 KeyByName(const char* text) {
@@ -69,6 +75,10 @@ inline UInt32 KeyByName(const char* text) {
 		{"pageup", 0x21},    {"pagedown", 0x22}, {"end", 0x23}, {"home", 0x24},     {"left", 0x25},
 		{"up", 0x26},        {"right", 0x27}, {"down", 0x28},   {"insert", 0x2D},   {"delete", 0x2E},
 		{"scrolllock", 0x91},
+		{"pada", 0xC8},      {"padb", 0xC9},     {"padx", 0xCA},    {"pady", 0xCB},     {"padlb", 0xCC},
+		{"padrb", 0xCD},     {"padback", 0xCE},  {"padstart", 0xCF}, {"padl3", 0xD0},   {"padr3", 0xD1},
+		{"padrt", 0xD2},     {"padlt", 0xD3},    {"padup", 0xD4},   {"padright", 0xD5}, {"paddown", 0xD6},
+		{"padleft", 0xD7},
 	};
 	for (const Named& named : kNames) {
 		if (same(text, named.name)) {
@@ -97,6 +107,118 @@ struct KeyLatch {
 		return was;
 	}
 };
+
+// Two keys pressed together - a gamepad's way to a function of the plugin
+// that has no button of its own ("PadL3+PadR3"). Fed the game's key events:
+// the press that completes the pair is the chord, in either order. OnEvent
+// says whether the event is to be kept from the game: the completing press
+// and all of that key until it is up again - the game then sees the first key
+// alone, not both.
+//
+// The game does not say when a key it never saw go down comes up: it presses
+// such a key anew at every input update while the button is held, and sends
+// no release (MEASURED: run win-pad-recenter of 2026-11-28, a press every
+// tick and none after the button was let go). So the key is up when an input
+// update brought no press of it: OnTick, called once before each update.
+struct KeyChord {
+	UInt32 first = 0;
+	UInt32 second = 0;
+	bool firstDown = false;
+	bool secondDown = false;
+	bool pressed = false;      // the chord, not yet taken
+	UInt32 swallowed = 0;      // the key whose press was kept from the game
+	bool seen = false;         // that key was heard of since the last OnTick
+
+	void OnTick() {
+		if (swallowed == 0) {
+			return;
+		}
+		if (!seen) {
+			(swallowed == first ? firstDown : secondDown) = false;
+			swallowed = 0;
+		}
+		seen = false;
+	}
+
+	bool OnEvent(int key, int action, int pressAction, int releaseAction) {
+		if (first == 0 || second == 0 || (key != static_cast<int>(first) && key != static_cast<int>(second))) {
+			return false;
+		}
+		bool& down = key == static_cast<int>(first) ? firstDown : secondDown;
+		const bool otherDown = key == static_cast<int>(first) ? secondDown : firstDown;
+		if (swallowed == static_cast<UInt32>(key)) {
+			// The game never saw this key go down: it sees nothing of it
+			// until it is up again.
+			seen = true;
+			if (action == releaseAction) {
+				down = false;
+				swallowed = 0;
+			}
+			return true;
+		}
+		if (action == pressAction) {
+			const bool completes = !down && otherDown;
+			down = true;
+			if (completes) {
+				pressed = true;
+				swallowed = static_cast<UInt32>(key);
+				seen = true;
+				return true;
+			}
+			return false;
+		}
+		if (action == releaseAction) {
+			down = false;
+		}
+		return false;
+	}
+	bool Take() {
+		const bool was = pressed;
+		pressed = false;
+		return was;
+	}
+};
+
+// "PadL3+PadR3" as a chord: two different keys by name, a plus between,
+// spaces allowed. Anything else leaves the chord without keys; false says the
+// text was meant as a chord and is none (nothing, or "None", is meant as none).
+inline bool ParseChord(const char* text, KeyChord& chord) {
+	chord = KeyChord{};
+	if (text == nullptr) {
+		return true;
+	}
+	char names[2][16] = {};
+	UInt32 lengths[2] = {0, 0};
+	UInt32 part = 0;
+	for (; *text != '\0'; ++text) {
+		if (*text == ' ' || *text == '\t') {
+			continue;
+		}
+		if (*text == '+') {
+			if (++part > 1) {
+				return false;
+			}
+			continue;
+		}
+		if (lengths[part] + 1 >= sizeof(names[part])) {
+			return false;
+		}
+		names[part][lengths[part]++] = *text;
+	}
+	const char* n = names[0];
+	const auto is = [](char c, char letter) { return c == letter || c == letter - 'a' + 'A'; };
+	if (part == 0 && (lengths[0] == 0 || (lengths[0] == 4 && is(n[0], 'n') && is(n[1], 'o') && is(n[2], 'n') && is(n[3], 'e')))) {
+		return true;
+	}
+	const UInt32 a = part == 1 ? KeyByName(names[0]) : 0;
+	const UInt32 b = part == 1 ? KeyByName(names[1]) : 0;
+	if (a == 0 || b == 0 || a == b) {
+		return false;
+	}
+	chord.first = a;
+	chord.second = b;
+	return true;
+}
 
 // A key held down for a test ([Debug] HoldKey): the game lets go of a key
 // whose press only came as an event - its input update finds the keyboard

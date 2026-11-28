@@ -132,13 +132,17 @@ taken out; the log says which.
 
 The plugin's recenter key is taken from the same key events the game gets, not from
 the keyboard's state: it works when the game has the keyboard, and a test presses it
-the way it presses the game's keys.
+the way it presses the game's keys. A gamepad's buttons come as key events too, so
+the pad's recenter is two of them pressed together (`[VR] RecenterPad`, by default
+the two sticks pressed in; `core/KeyNames.h`, KeyChord). The press that completes the
+pair is kept from the game, the first one is not.
 
 **Measured** (a mission, a scripted head): a shot from the hip - the figure turns to
 where the head looks and the bullet strikes in the picture's middle (`win-shot-aim`);
 aiming down the sights - the figure turns to the gaze and the camera stays at its
-aiming place (`win-shot-sights`). **Not measured:** a gamepad, and all of it in a
-headset.
+aiming place (`win-shot-sights`). With the harness's stand-in gamepad: the sticks, the
+left trigger's aiming and the recenter (docs/status.md). **Not measured:** a shot by
+a pad's trigger, a real pad, and all of it in a headset.
 
 ## The interface, and pictures that are not the world
 

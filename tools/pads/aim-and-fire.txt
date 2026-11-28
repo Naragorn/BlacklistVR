@@ -1,15 +1,30 @@
 # The stand-in gamepad for the shot test (tools/mock-xinput/PadScript.h), to
 # go with tools/poses/aim-mission.txt and the keys that bring the game from
 # the Paladin into the mission (docs/harness.md, "Into a mission"): the
-# mission is reached about 375 seconds after the game's start.
-#   384  the left trigger held: aiming
+# mission is reached about 382 seconds after the game's start, on the game's
+# clock, which the pad's seconds follow (a key's seconds are 7 earlier).
+#
+# With a gamepad there the game asks for the pad's button where it asks for a
+# key without one: "SMI benutzen" at the Paladin's map takes A, not Space
+# (seen: run win-pad-way of 2026-11-28). So A is pressed here where the keys
+# have Space; the menus behind it take the keyboard's Enter and Escape as
+# before. In the mission the game asks for the controller to be connected
+# again (seen: run win-pad-shot; docs/harness.md); A is pressed for that -
+# whether it answers the dialog has not been tried yet.
+#   39   A: the map
+#   384  A: "connect your controller again" - go on
+#   386  the left trigger held: aiming
 #   390  the right trigger for a second: a shot, the head straight ahead
 #   401  the right trigger for a second: a shot, the head 25 degrees to the left
 # <seconds> <left x> <left y> <right x> <right y> [buttons] [left trigger] [right trigger]
-0    0 0  0 0
-384  0 0  0 0  0  1 0
-390  0 0  0 0  0  1 1
-391  0 0  0 0  0  1 0
-401  0 0  0 0  0  1 1
-402  0 0  0 0  0  1 0
-410  0 0  0 0
+0     0 0  0 0
+39    0 0  0 0  0x1000
+39.3  0 0  0 0
+384   0 0  0 0  0x1000
+384.3 0 0  0 0
+386   0 0  0 0  0  1 0
+390   0 0  0 0  0  1 1
+391   0 0  0 0  0  1 0
+401   0 0  0 0  0  1 1
+402   0 0  0 0  0  1 0
+410   0 0  0 0

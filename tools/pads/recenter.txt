@@ -1,0 +1,16 @@
+# The stand-in gamepad's recenter ([VR] RecenterPad, by default the two sticks
+# pressed in together), to go with tools/poses/aim.txt: the head is turned 30
+# degrees from the game's second 59.5 to 69.4.
+#   63    the left stick pressed in            - the game gets it
+#   63.5  the right stick pressed in as well   - the recenter; the game does not get it
+#   64    the right stick let go
+#   64.5  the left stick let go
+#   72    the right stick pressed in alone     - the game gets it, no recenter
+# <seconds> <left x> <left y> <right x> <right y> [buttons] [left trigger] [right trigger]
+0     0 0  0 0
+63    0 0  0 0  0x0040
+63.5  0 0  0 0  0x00C0
+64    0 0  0 0  0x0040
+64.5  0 0  0 0
+72    0 0  0 0  0x0080
+72.5  0 0  0 0

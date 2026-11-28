@@ -40,6 +40,7 @@ To remove it, delete the three files. Without a headset the game runs as before.
 | `Hud` | 1 puts the HUD and the menus on a screen floating in front of you |
 | `HudDistance`, `HudWidth`, `HudLower` | that screen: metres away, degrees wide, degrees below straight ahead |
 | `RecenterKey` | makes where you look "straight ahead" (default F9). The game's window has to have the keyboard |
+| `RecenterPad` | the same on a gamepad: two buttons pressed together (default `PadL3+PadR3`, both sticks pressed in). The game still gets the one you press first. `None` turns it off |
 | `EyeSizedFrame` | 1 draws the picture at your headset's own size |
 | `RenderScale` | sharpness against speed: 1 is full size, 0.7 about half the work |
 | `Antialiasing`, `AmbientOcclusion` | the game's own two settings while VR runs, in the game's numbers. The defaults (1 and 0) are the cheap ones: the game's best (5 and 23) took a Pimax Dream Air from 90 to 30 pictures a second. -1 keeps what you set in the game |

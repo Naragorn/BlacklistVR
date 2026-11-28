@@ -215,6 +215,16 @@ enum class Site : UInt32 {
 	// (run win-shot-controller: with the gaze in both, the figure still turned
 	// to the camera's own heading).
 	CameraTick,                // 0x00DC67C0 / 0x0105C220
+	// Inside the viewport's input update (0x01AF2880), where the game decides
+	// whether to ask XInput for a pad: cmp dword ptr [eax*4 + table], 0 - eax
+	// the pad's number, the table the game's marks "this pad is an XInput
+	// pad" (filled at 0x01AF24E0); a zero skips the pad, and XInputGetState
+	// follows 39h bytes on. The pads' DirectInput devices stand 18h bytes
+	// before the table, the pad the game plays with 40h bytes before it
+	// (read: 0x01AF0E60, 0x01AF10C0, both executables' disassembly). Not
+	// hooked: the harness's pad gate reads the table's address from the
+	// instruction (probe/PadGate.h). MEASURED: run win-pad-sticks.
+	PadGate,                   // 0x01AF28FD / 0x01ACB26D
 
 	Count
 };
@@ -289,6 +299,8 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"CameraTick",
 	 "68 ? ? ? ? 64 A1 00 00 00 00 50 83 EC 08 53 56 57 A1 ? ? ? ? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 8B F1 83 BE 20 06 00 00 00 0F 84 ? ? 00 00 8B 9E 1C 06 00 00 89 5D F0 85 DB 0F 84",
 	 -5, 1, 0, nullptr, 0},
+	{"PadGate", "83 3C 85 ? ? ? ? 00 0F 84 ? ? 00 00 83 3D ? ? ? ? 00 0F 84 ? ? 00 00 8D 8D ? ? ? ? 51 8B D0 66 0F EF C0 52", 0, 1,
+	 0, nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole

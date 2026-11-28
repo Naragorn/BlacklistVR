@@ -296,8 +296,30 @@ and `WidescreenFix.ixx` name the same functions.
   stick; E9h up and down, negated) and E3h, E8h (triggers) - not `CauseInputEvent`.
   Only for a pad that DirectInput has listed as an XInput device (`0x01AF24E0`); read
   in the decompiles. Measured: a stand-in `xinput1_3.dll` alone is never asked
-  (`win-shot` of 22:54). **No pad has been played in a run**: that a stick's look
-  input comes through +474h too, and is taken out with the mouse's, is derived.
+  (`win-shot` of 22:54); it is asked once three things of the game's say that pad 0
+  is there - its DirectInput device (any object that answers as one), its mark "an
+  XInput pad", and the pad the game plays with (`game/Sites.h`, PadGate;
+  `probe/PadGate.h`; run `win-pad-sticks` of 2026-11-28).
+- **A stick's look input comes through +474h as the mouse's does.** Measured with the
+  stand-in pad: the right stick up and then down takes the camera's pitch to 12741
+  and -15471 with the input let through (`win-pad-sticks-pitch1`), and leaves it at
+  0 with +474h set to zero (`win-pad-sticks-pitch0`); sideways it turns the camera,
+  and the left stick walks the player, in both.
+- **A pad's buttons and triggers reach the game as key events**, through
+  `CauseInputEvent` like the keyboard's, with numbers of their own: A C8h, B C9h, X
+  CAh, Y CBh, left and right shoulder CCh, CDh, Back CEh, Start CFh, the sticks
+  pressed in D0h (left), D1h (right), the right trigger D2h, the left D3h, the
+  directional pad up D4h, right D5h, down D6h, left D7h (measured: each pressed in
+  turn, 16 presses for 16 buttons, `win-pad-buttons`; `core/KeyNames.h` has them as
+  names).
+- **The game presses a key anew at every input update while it has not seen it go
+  down**, and sends no release for it: with a press kept from the game, the same
+  press came 37 times in the half second the button was held, and nothing when it
+  was let go (`win-pad-recenter`). Whoever swallows a press has to tell the key's
+  release from the presses stopping (`core/KeyNames.h`, KeyChord).
+- **With a pad there the game asks for the pad's buttons** where it asks for keys
+  without one: "SMI benutzen" at the Paladin's map shows the pad's A and does not
+  take Space (seen: `win-pad-way`). The menus still take Enter and Escape.
 - **Which way the player walks** is reckoned in `MoveDirection` (`0x00E71240`, a
   virtual of the controller): the keys' or the stick's direction turned by the
   camera's heading, once from `CameraRotation`'s answer (to +578h) and once from the

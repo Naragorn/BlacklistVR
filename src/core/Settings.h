@@ -20,6 +20,9 @@ struct Settings {
 	// The key that takes where the head looks now as "straight ahead" (a
 	// letter, F1 to F24, a name like Home, a code like 0x78; None: no key).
 	char recenterKey[16] = "F9";
+	// The same for a gamepad: two buttons pressed together (core/KeyNames.h
+	// has the names). Empty: none.
+	char recenterPad[32] = "PadL3+PadR3";
 	// 1: the game renders at the headset's eye size (times RenderScale) in a
 	// window, whatever its own video settings say. 0: the game's own frame,
 	// squeezed into the eye.
@@ -136,6 +139,9 @@ struct Settings {
 	UInt32 objectDumpAtSecond = 0;
 	UInt32 objectDumpCount = 1;
 	UInt32 objectDumpEverySeconds = 1;
+	// 1: the game is told that pad 0 is there and is an XInput pad
+	// (probe/PadGate.h) - for the harness's stand-in gamepad.
+	bool standInPad = false;
 	// After the probe: the sweep that finds where the game keeps the camera's
 	// heading (probe/CameraProbe.cpp).
 	bool cameraSweep = false;

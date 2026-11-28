@@ -159,18 +159,31 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   that name - and plays pad 0 from the script (`tools/mock-xinput/PadScript.h`:
   sticks, triggers and buttons by time, counted from the game's start;
   `tools/pads/sticks.txt` is an example). `xinput_mock.log` in the run's folder says
-  what the pad did and whether the game asked. **The game does not ask it**
-  (`win-shot` of 22:54): it reads XInput only for a pad that DirectInput has listed
-  as an XInput device, and no device stands behind the stand-in. Three things of the
-  game's would have to say "there is a pad" (read: `0x01AF24E0`, `0x01AF10C0`,
-  `0x01AF0E60`, `0x01AF28FD`; tried 2026-11-28, run `win-pad-sticks`): the pad it has
-  chosen (-1 for none), its mark "an XInput pad", and its DirectInput device for that
-  pad - an object the game also uses elsewhere, so a made-up value will not do. A
-  stand-in DirectInput device is what is missing. Until then a stick can only be
-  played past XInput, through the function the game hands a pad's axes to (`[Debug]
-  StickInjectY`, the camera probe) - the game takes the axis (`win-joylog`: key E9h)
-  but the camera does not move for it, with or without head-gaze aiming
-  (`win-pitch-free`); why is not known.
+  what the pad did and whether the game asked. The game reads XInput only for a pad
+  that DirectInput has listed as an XInput device, and no device stands behind the
+  stand-in; so with `--pad` the run sets `[Debug] StandInPad=1`, and the plugin says
+  for pad 0 what the game's device search would have said (`src/probe/PadGate.h`).
+  That changes the game's own state and is for tests only. What it brought:
+  - `tools/pads/sticks.txt`: the sticks, with and without the hold on the camera's
+    pitch (`--ini Debug.PitchInput=1`); `tools/pads/buttons.txt`: each button in turn,
+    for its key number (`--ini Debug.KeyLog=120`); `tools/pads/recenter.txt`: the two
+    sticks pressed in together, with `tools/poses/aim.txt`.
+  - **With a pad there the way into a mission changes:** the Paladin's map takes the
+    pad's A where it took Space. `tools/pads/aim-and-fire.txt` presses it; leave
+    `--key 32=Space` out.
+  - **In the mission the game asks for the controller to be connected again** (seen:
+    `win-pad-shot` of 2026-11-28, a dialog on the interface's plane; the triggers
+    reach the game all the same, and the figure turns to the gaze while aiming).
+    Guessed: the game looks for its devices again at a level change and finds none
+    behind the stand-in. Not looked into; `PadGate` logs when the game changes what
+    it was told. A shot by the right trigger has not been shown for this reason.
+- **A run ended from outside** (its process killed) cannot put the player's files
+  back: the game writes `videoSettings.ini` in the player's Documents as it starts.
+  The files as they were are on disk for the length of a run
+  (`<slot>/held-documents`, `tools/blvr_held.py`). The next run finds them, says
+  what differs, and does not start: `--put-back` makes the files what they were,
+  `--keep-as-is` leaves them (the player may have played since - that is why it
+  asks). Measured: `win-interrupted`, `win-after-interrupted` of 2026-11-28.
 - **Pictures:** a window's picture taken with `PrintWindow` shows Direct3D content as
   black on that desktop; dialogs come out. The eyes' pictures come from the plugin's
   dumps as on Linux.

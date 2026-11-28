@@ -58,6 +58,7 @@ DWORD g_startTick = 0;
 UInt32 g_recenterKey = 0;
 UInt32 g_keysLogged = 0;
 KeyLatch g_recenter;
+KeyChord g_recenterPad;  // [VR] RecenterPad
 UInt32 g_dumpKey = 0;  // [Debug] EyeDumpOnKey
 KeyLatch g_dump;
 KeyHold g_hold;         // [Debug] HoldKey
@@ -127,6 +128,15 @@ int __fastcall CauseInputEventHook(void* viewport, void*, void* input, int key, 
 		return 0;
 	}
 	g_recenter.OnEvent(g_recenterKey, key, action, game::kInputActionPress);
+	// The gamepad's recenter: two buttons together. The press that completes
+	// the pair, and its release, are kept from the game.
+	if (g_recenterPad.OnEvent(key, action, game::kInputActionPress, game::kInputActionRelease)) {
+		if (g_keysLogged < g_settings.keyLog) {
+			++g_keysLogged;
+			BLVR_LOG("Key: kept from the game - key %02Xh, action %d (the gamepad's recenter)", key, action);
+		}
+		return 0;
+	}
 	g_dump.OnEvent(g_dumpKey, key, action, game::kInputActionPress);
 	if (action != game::kInputActionAxis && g_keysLogged < g_settings.keyLog) {
 		++g_keysLogged;
@@ -306,6 +316,7 @@ void GazeAtTickStart(void* viewport) {
 	g.aims = false;
 	g.thread = GetCurrentThreadId();
 	g.viewport = viewport;
+	g_recenterPad.OnTick();
 	// The viewport's input is listened to from the first tick of a session,
 	// aiming or not: the plugin's own keys come that way too.
 	if (!RuntimeActive() ||
@@ -384,7 +395,11 @@ void GazeAtTickStart(void* viewport) {
 
 }  // namespace
 
-bool TakeRecenter() { return g_recenter.Take(); }
+bool TakeRecenter() {
+	const bool key = g_recenter.Take();
+	const bool pad = g_recenterPad.Take();
+	return key || pad;
+}
 
 bool TakeDumpKey() { return g_dump.Take(); }
 
@@ -400,6 +415,10 @@ void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, co
 	g_settings = settings;
 	g_host = host;
 	g_recenterKey = KeyByName(settings.recenterKey);
+	if (!ParseChord(settings.recenterPad, g_recenterPad)) {
+		BLVR_LOG("VR: [VR] RecenterPad=%s is not two buttons with a plus between - no recenter by gamepad",
+		         settings.recenterPad);
+	}
 	g_dumpKey = KeyByName(settings.eyeDumpOnKey);
 	g_startTick = GetTickCount();
 	g_hold.key = KeyByName(settings.holdKey);

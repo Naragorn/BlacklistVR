@@ -1,6 +1,6 @@
 # Status
 
-As of 2026-11-28, 10:25. "Measured" means a harness run named here shows it (the runs
+As of 2026-11-28, 11:15. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
 **Seen in a headset twice** (the player, Pimax Dream Air, 2026-11-27). 20:21: a
@@ -134,10 +134,15 @@ of the morning were made on Linux.
 2. Head-gaze aiming beyond a shot: cover, gadgets, marking. The scripted cameras:
    the briefing's and the film's run with the gaze aiming, and nothing was seen to go
    wrong.
-3. **A gamepad.** How it reaches the game is read (docs/engine.md); none has been
-   played: the game asks XInput only for a pad DirectInput has listed, so the
-   harness's stand-in pad is never asked. Open: whether the stick's up-and-down is
-   held as the mouse's is (derived: yes), and a recenter by a pad's button.
+3. **A gamepad**, measured with the harness's stand-in pad on 2026-11-28
+   (docs/engine.md, docs/harness.md): the right stick turns the camera and cannot
+   pitch it (0, where it goes to 12741 and -15471 without the hold), the left stick
+   walks, all 16 buttons arrive, the left trigger aims and the figure turns to the
+   gaze (13009 to 13011 for 13012 with the head 25 degrees to the left), and the two
+   sticks pressed in together recenter (`[VR] RecenterPad`; the reference heading
+   went from 0 to 30 degrees, the second stick's press kept from the game). Open: a
+   shot by the right trigger (the stand-in pad brings up the game's "connect your
+   controller again" in the mission), and a real pad in the player's hands.
 4. What the game draws over the whole stage on purpose (a fade, the damage overlay)
    now covers the plane only. The game's markers on the world are placed with the
    game's camera and field of view, not the eye's.

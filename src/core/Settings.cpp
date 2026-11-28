@@ -96,6 +96,7 @@ void LoadSettings(Settings& out) {
 	ReadText(path, "VR", "StereoMode", out.stereoMode, sizeof(out.stereoMode));
 	out.headAim = ReadBool(path, "VR", "HeadAim", out.headAim);
 	ReadText(path, "VR", "RecenterKey", out.recenterKey, sizeof(out.recenterKey));
+	ReadText(path, "VR", "RecenterPad", out.recenterPad, sizeof(out.recenterPad));
 	out.eyeSizedFrame = ReadBool(path, "VR", "EyeSizedFrame", out.eyeSizedFrame);
 	out.renderScale = ReadPositive(path, "VR", "RenderScale", out.renderScale);
 	out.antialiasing = ReadSigned(path, "VR", "Antialiasing", out.antialiasing);
@@ -138,6 +139,7 @@ void LoadSettings(Settings& out) {
 	out.objectDumpAtSecond = ReadNumber(path, "Debug", "ObjectDumpAtSecond", out.objectDumpAtSecond);
 	out.objectDumpCount = ReadNumber(path, "Debug", "ObjectDumpCount", out.objectDumpCount);
 	out.objectDumpEverySeconds = ReadNumber(path, "Debug", "ObjectDumpEverySeconds", out.objectDumpEverySeconds);
+	out.standInPad = ReadBool(path, "Debug", "StandInPad", out.standInPad);
 	out.cameraSweep = ReadBool(path, "Debug", "CameraSweep", out.cameraSweep);
 	out.lookInjectX = ReadFloat(path, "Debug", "LookInjectX", out.lookInjectX);
 	out.lookInjectY = ReadFloat(path, "Debug", "LookInjectY", out.lookInjectY);

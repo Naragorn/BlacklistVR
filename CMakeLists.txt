@@ -31,6 +31,7 @@ add_library(BlacklistVR SHARED
 	src/probe/AccessWatch.cpp
 	src/probe/CameraProbe.cpp
 	src/probe/ObjectDump.cpp
+	src/probe/PadGate.cpp
 	src/probe/SceneProbe.cpp
 	src/render/DeviceHook.cpp
 	src/render/EyeTargets.cpp
