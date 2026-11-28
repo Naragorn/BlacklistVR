@@ -75,6 +75,11 @@ python tools/blvr-run-win.py --name headset --steamvr --window --sound --seconds
 python tools/blvr-run-win.py --end-connect
 ```
 
+For a look in the headset, on the player's desktop against SteamVR, from the same
+mirror: `tools\win\play-test.cmd` (options of the runner can follow), and
+`tools\win\play-test-fusionfix.cmd <folder>` for the same beside a Fusion Fix built from
+its source in place of the player's Fusion Mod.
+
 What differs, each measured on 2026-11-27 unless it says otherwise:
 
 - **A desktop of the run's own** stands in for gamescope: the game is started on the

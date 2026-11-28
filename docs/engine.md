@@ -494,6 +494,14 @@ of the player's Fusion Mod. Read in its source and met in runs:
   prompt at 84 hundredths of a 2986x3020 frame's height); in menus and loading screens
   it cuts the viewport to the stage as the Fusion Mod does (measured:
   `win-fusionfix-hub`, `win-fusionfix-plane`).
+- The reticle: its hook of the interface's viewport-to-stage step turns the
+  reticle's place back into a place of the whole frame, and leaves the places of
+  marks on the world the stage's ("drawn stretched"; read in its WidescreenFix.ixx).
+  BlacklistVR tells the reticle's place accordingly where the HUD's layer is the
+  whole frame (`vr/HudLayer.h`, StageShare). **Not measured:** on the harness's
+  desktop the film before the mission stays paused beside the Fusion Fix ("PAUSED",
+  with the picture dimmed by half - which the layer's alpha shows as 127 all over),
+  whatever keys follow; why is not known (`win-fusionfix-mission` of 19:52, 20:01).
 - Its settings are in `SplinterCellBlacklist.FusionFix.cfg`, which it writes itself;
   the Fusion Mod's `.ini` is not read.
 - Its "Plugins" entry finds a plugin by the export `AsiSettings_GetApi` among all

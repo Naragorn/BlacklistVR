@@ -73,6 +73,17 @@ void TestPictureShape() {
 	picture = PictureFor(HudShape::Frame, 3440, 1440, stage);
 	Check(picture.part.width == 3440 && picture.part.height == 1440 && std::fabs(picture.widthFactor - 1.34375f) < 1e-5f,
 	      "a wider one: the stage is its middle, the layer wider by the ratio of the shapes");
+	float across = 0.0f, down = 0.0f;
+	StageShare(HudShape::Stage, 2986, 3020, stage, across, down);
+	Check(across == 1.0f && down == 1.0f, "the stage's shape: the picture is the stage");
+	StageShare(HudShape::Frame, 2986, 3020, stage, across, down);
+	Check(across == 1.0f && std::fabs(down - 0.55616f) < 1e-4f, "the frame's shape, a frame narrower than the stage: the stage is the middle 56 hundredths of its height");
+	StageShare(HudShape::Frame, 3440, 1440, stage, across, down);
+	Check(down == 1.0f && std::fabs(across - 0.74419f) < 1e-4f, "a wider frame: the middle 74 hundredths of its width");
+	StageShare(HudShape::Frame, 1920, 1080, stage, across, down);
+	Check(std::fabs(across - 1.0f) < 1e-5f && std::fabs(down - 1.0f) < 1e-5f, "a frame of the stage's shape: all of it");
+	StageShare(HudShape::Frame, 0, 0, stage, across, down);
+	Check(across == 1.0f && down == 1.0f, "no frame: taken as the stage");
 	picture = PictureFor(HudShape::Frame, 0, 0, stage);
 	Check(picture.part.width == 0 && picture.part.height == 0 && picture.widthFactor == 1.0f, "no frame: nothing");
 }

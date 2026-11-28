@@ -359,6 +359,19 @@ void TestStandingStage() {
 	point = PointOnStandingStage(plane, head, 0.0f, 0.0f, 1.0f);
 	Check(Near(point.v, 0.0f), "a stage set lower: straight ahead is its top edge");
 
+	StagePoint inner;
+	inner.ahead = true;
+	inner.u = 0.25f, inner.v = 1.0f;
+	StagePoint outer = WithinPicture(inner, 1.0f, 0.5f);
+	Check(outer.ahead && Near(outer.u, 0.25f) && Near(outer.v, 0.75f),
+	      "a stage that is the middle half of a picture's height: its lower edge is three quarters down the picture");
+	inner.v = 2.0f;
+	Check(OnStage(WithinPicture(inner, 1.0f, 0.25f)) && !OnStage(inner), "a point below the stage can still be on a taller picture");
+	outer = WithinPicture(inner, 1.0f, 1.0f);
+	Check(Near(outer.u, inner.u) && Near(outer.v, inner.v), "the picture is the stage: the point stays");
+	inner.u = 0.0f, inner.v = 0.5f;
+	Check(Near(WithinPicture(inner, 0.5f, 1.0f).u, 0.25f), "the same across, for a picture wider than the stage");
+
 	StagePoint edge;
 	edge.ahead = true;
 	edge.u = 1.0f, edge.v = 0.0f;

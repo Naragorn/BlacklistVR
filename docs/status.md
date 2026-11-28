@@ -1,6 +1,6 @@
 # Status
 
-As of 2026-11-28, 15:40. "Measured" means a harness run named here shows it (the runs
+As of 2026-11-28, 20:10. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
 **Seen in a headset four times** (the player, Pimax Dream Air). 2026-11-27, 20:21: a
@@ -30,6 +30,14 @@ headset**:
 - higher antialiasing, if it can be had (below: what each mode costs);
 - the marks on people marked stick to the headset and say nothing - they are to
   stand on the people.
+
+Asked for the same afternoon, built and measured in the harness, **not yet seen in a
+headset** either:
+
+- the HUD itself is to come off the headset and stand in the world where it is
+  expected after a recenter, the crosshair apart from it, with the head;
+- the VR settings in the game's own menu, through the Fusion Fix's "Plugins" entry,
+  tested beside a Fusion Fix built from its source.
 
 The work runs on the Windows installation now (docs/harness.md, "On Windows"); the runs
 of the morning were made on Linux.
@@ -149,6 +157,47 @@ of the morning were made on Linux.
   point is moved only while the game's camera has it in its picture, and then stays
   on the stage - with every point moved, the Paladin's map no longer opened
   (`win-marks-camera0` of 15:08: the prompt's point lay off the stage).
+- **The HUD stands in the room** (`[VR] HudInRoom=1`; `win-hud-room`, a mission, the
+  left trigger held, the head straight, 15 degrees left, 15 right, 10 down, 30 down).
+  The eyes' pictures hold the world alone; the interface's own picture (2986x1680,
+  with an alpha that is opaque under its letters and clear between them) goes to a
+  second overlay, which the stand-in runtime's log has at (0, 1.2, -2) m, 2.801 m
+  wide, one picture a tick, hidden while a menu's screen is shown and shown again
+  after. On that picture the radar, the gadget and the ammunition keep their places
+  in all five poses, and so does the objective's mark (the head only turns). The
+  reticle lies where the head's line of sight meets the stage - as fractions of the
+  stage across and down:
+
+  | The head | Reckoned | Found in the picture |
+  | --- | --- | --- |
+  | 15 degrees left | 0.309, 0.500 | 0.308, 0.499 |
+  | 15 degrees right | 0.691, 0.500 | 0.691, 0.499 |
+  | 10 degrees down | 0.500, 0.724 | 0.500, 0.723 |
+  | 30 degrees down | 0.500, 1.233 - past the lower edge | none; the plugin's dot is shown, fixed to the head 2 m ahead, for exactly that hold |
+
+  **Unverified in a headset:** what the runtime makes of the picture and its alpha
+  (the layer is handed over as premultiplied), and how the layer looks over the
+  world. Not measured: marks on people marked, only an objective's.
+- **The settings in the game's own menu** (`win-fusionfix-menu`, beside the Fusion Fix
+  built from its source): the pause menu's Settings end with "Plugins", which lists
+  the Fusion Fix and BlacklistVR; BlacklistVR has the pages View, Aiming, HUD and
+  menus and "Restore defaults". "Screen distance" stepped twice from 2.00 m: the log
+  has `VR.HudDistance set to 2.25` and `2.5`, each taken at the next tick; the HUD's
+  overlay then stands at (0, 1.2, -2.5) m, 3.501 m wide; BlacklistVR.ini has
+  `[VR] HudDistance=2.5` and its other lines as they were. The interface itself is
+  tested with the built plugin loaded into a test program (`tests/PluginApiTest.cpp`,
+  40 checks), and the specification's validator finds nothing in the description.
+  Not done: the menu seen in a headset; a released Fusion Fix has no such entry yet.
+- **Beside the Fusion Fix built from its source** (`win-fusionfix-hub`, the Paladin;
+  docs/engine.md has what was met): with the hooks put in while the plugin was loaded
+  the game ended after six seconds; put in at the game's first step it runs; with the
+  tap of the tick's start in front of the Fusion Fix's hook at the same place the gaze
+  aims; 15 ticks a second became 60 with Present hooked after the Fusion Fix has found
+  the swap chain's own, and 75 of the stand-in's 75 with the monitor given every
+  second picture. The eye's field of view is the eye's again with it set behind the
+  Fusion Fix's hook, and the HUD's layer takes the whole frame there, where the Fusion
+  Fix lays the HUD out. Beside the player's Fusion Mod nothing changed: 75 of 75,
+  every hook in (`win-fusionmod-hub`).
 - **The recenter key** (`win-recenter`, `win-gaze-final`): F9, posted to the game's
   window while the scripted head is turned 40 degrees right, makes that "straight
   ahead" (reference heading -40.0 degrees). It is taken from the key events the game
@@ -215,33 +264,33 @@ of the morning were made on Linux.
 ## Open, in the order planned
 
 1. **A fifth look in the headset**: the menus, films and loading screens on the
-   screen in the room (whether SteamVR shows it at all, whether it is opaque, how
-   going into and out of a menu looks); the marks on people marked. Needs the player.
-2. **The VR settings in the game's own options** (the player's decision of
-   2026-11-28): through the "Plugins" entry the current Fusion Fix adds to the options
-   for every plugin that describes its settings (ASI Settings 1.0,
-   github.com/ThirteenAG/FusionFixUtils, `asi_settings/SPEC.md`: a description and
-   its texts as resources, the export `AsiSettings_GetApi`, the settings file in the
-   specification's format). Needs the settings to apply at run time, and the current
-   Fusion Fix in place of the Fusion Mod of 2024 the player has - beside which the
-   plugin has not run yet. **The menu is not in a released Fusion Fix yet:** the
-   release's archive (`releases/download/scb/SplinterCellBlacklist.FusionFix.zip`,
-   last updated 2026-10-04, looked into on 2026-11-28) has neither the export nor the
-   resources in its `.asi`; the menu's code is in the source only (master,
-   `NativeMenu.ixx`).
+   screen in the room and the HUD on its layer (whether SteamVR shows them at all,
+   whether the screen is opaque and the HUD clear where it should be, how going into
+   and out of a menu looks); the reticle on the standing HUD and the dot past its
+   edge; the marks on people marked. Needs the player.
+2. **The settings menu for the player**: it needs the Fusion Fix built from its
+   source in the player's game in place of the Fusion Mod of 2024 - the player's
+   step to take - or a release of the Fusion Fix with the "Plugins" entry (none yet:
+   the release's archive, last updated 2026-10-04 and looked into on 2026-11-28, has
+   neither the export nor the resources in its `.asi`). Beside it the reticle and
+   the marks on the HUD's layer are **not measured**: the Fusion Fix lays the HUD out
+   over the whole frame and handles the reticle's place itself, the plugin follows
+   what its source says, and the harness's runs beside it end in the paused film
+   before the mission (docs/engine.md). `tools\win\play-test-fusionfix.cmd` starts a
+   headset session beside it from the harness's copy of the game.
 3. **A gamepad** - the sticks, the buttons, the left trigger's aiming, the recenter:
    measured with the harness's stand-in pad and played by the player with a real one
    (docs/engine.md, docs/harness.md). The mark and execute and the cover moves pick
    what is nearest to the reticle on the game's own picture (`0x00DA9279`, read, not
    followed further): the player reports them working.
 4. What the game draws over the whole stage on purpose (a fade, the damage overlay)
-   now covers the plane only. The game's markers on the world are placed with the
-   game's camera and field of view, not the eye's.
+   now covers the HUD's layer only, and the monitor's picture has no HUD while the
+   layer is used. A mark at the layer's depth of 2 m lies before a far thing it
+   marks: the two eyes see it a little beside it.
 5. The mouse in the menus: the frame and the window differ in size.
-6. A run beside the current Fusion Fix: it scales the interface's projection where the
-   Fusion Mod of 2024 cuts the viewport; the plane's shape follows what stands at the
-   site (`vr/HudPlacement.h`, `ShapeFor`) - read in its source, not run. It also hooks
-   the reticle's place, which the plugin detours too (chained, not run).
+6. The settings file's other places (the specification's fallback for a game folder
+   that cannot be written) and a full write in its reference form: not done; values
+   are written to their own lines of BlacklistVR.ini.
 7. Comfort settings.
 8. Single pass: no case for it now. Against SteamVR a mission's two renders take 6.2
    ms of the tick's 11.1 on the game's thread and the tick waits 3.5 ms for the

@@ -123,6 +123,16 @@ inline StagePoint PointOnStandingStage(const HudPlane& plane, const Pose& head, 
 	return PointOnStage(plane, head.position.x + along.x * steps, head.position.y + along.y * steps, distance);
 }
 
+// A point of the stage as a point of a picture the stage is the middle of:
+// `across` and `down` say how much of the picture's width and height the
+// stage takes (1, 1: the picture is the stage).
+inline StagePoint WithinPicture(const StagePoint& onStage, float across, float down) {
+	StagePoint point = onStage;
+	point.u = 0.5f + (onStage.u - 0.5f) * across;
+	point.v = 0.5f + (onStage.v - 0.5f) * down;
+	return point;
+}
+
 // Whether a point lies on the stage: ahead, and inside its edges.
 inline bool OnStage(const StagePoint& point) {
 	return point.ahead && point.u >= 0.0f && point.u <= 1.0f && point.v >= 0.0f && point.v <= 1.0f;

@@ -35,6 +35,9 @@ struct GazeHost {
 	// Whether the interface's stage stands in the room (vr/HudLayer.h): its
 	// marks and its reticle are then told as places on that standing stage.
 	bool (*stageStands)() = nullptr;
+	// How much of that layer's picture the stage takes, across and down
+	// (vr/HudLayer.h, StageShare).
+	void (*stageShare)(float& across, float& down) = nullptr;
 };
 
 void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, const GazeHost& host);

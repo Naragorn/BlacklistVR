@@ -105,6 +105,29 @@ inline LayerPicture PictureFor(HudShape shape, UInt32 frameWidth, UInt32 frameHe
 	return picture;
 }
 
+// How much of the layer's picture the stage takes, across and down - for a
+// place the interface is told as a place of that whole picture rather than
+// of the stage. That is the reticle's beside the Fusion Fix in the game: its
+// hook of the interface's viewport-to-stage step turns the reticle's place
+// back into a place of the frame (read in its WidescreenFix.ixx,
+// Viewport2Movie; "world markers are drawn stretched" - their places stay the
+// stage's). Not measured: the runs for it did not reach the mission - beside
+// the Fusion Fix the film before it stays paused on the harness's desktop
+// (win-fusionfix-mission of 19:52 and 20:01).
+inline void StageShare(HudShape shape, UInt32 frameWidth, UInt32 frameHeight, float stageAspect, float& across, float& down) {
+	across = down = 1.0f;
+	if (shape != HudShape::Frame || frameWidth == 0 || frameHeight == 0) {
+		return;
+	}
+	const float stage = stageAspect > 1e-3f ? stageAspect : 16.0f / 9.0f;
+	const float frame = static_cast<float>(frameWidth) / static_cast<float>(frameHeight);
+	if (frame > stage) {
+		across = stage / frame;
+	} else {
+		down = frame / stage;
+	}
+}
+
 // Whether this render gives the layer its picture: its world was kept aside
 // (so what is in the frame is the interface alone), and no render of the
 // tick has given one yet.

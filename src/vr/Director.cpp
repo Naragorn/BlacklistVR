@@ -181,6 +181,10 @@ HudWay InterfaceWay() {
 // interface is told on it (vr/GazeHooks.h).
 bool StageStands() { return InterfaceWay() == HudWay::InRoom; }
 
+void StageShareNow(float& across, float& down) {
+	StageShare(g.layerShape, g.frameWidth, g.frameHeight, InterfacePlane().aspect, across, down);
+}
+
 // The swap chain's back buffer on the screen in the room - its stage's part,
 // ahead of the recenter reference - and black for the eyes.
 void ShowOnScreen(void* swapChain) {
@@ -948,7 +952,7 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		BLVR_LOG("VR: the threading tap is missing - the runtime is not started, the game runs flat");
 		return;
 	}
-	InstallGazeHooks(sites, settings, {&MainViewport, &Reference, &ViewActor, &MenuOnScreen, &StageStands});
+	InstallGazeHooks(sites, settings, {&MainViewport, &Reference, &ViewActor, &MenuOnScreen, &StageStands, &StageShareNow});
 	InstallFrameHooks(image, sites, settings, &EnsureRuntime);
 }
 

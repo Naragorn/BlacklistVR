@@ -299,7 +299,14 @@ Vector* __fastcall ReticlePlaceHook(void* actor, void*, Vector* out) {
 		ReticleToMiddle(*out, fraction, pixels);
 		return answer;
 	}
-	const StagePoint point = PointOnStandingStage(StagePlane(), g.head, 0.0f, 0.0f, 1.0f);
+	// Where the head's line of sight meets the stage, as a place of the
+	// layer's picture (which is taller or wider than the stage where another
+	// plugin lays the interface out over the whole frame).
+	float across = 1.0f, down = 1.0f;
+	if (g_host.stageShare != nullptr) {
+		g_host.stageShare(across, down);
+	}
+	const StagePoint point = WithinPicture(PointOnStandingStage(StagePlane(), g.head, 0.0f, 0.0f, 1.0f), across, down);
 	const bool on = OnStage(point);
 	if (ReticleTo(*out, fraction, pixels, on ? point.u : -1.0f, on ? point.v : -1.0f)) {
 		g_reticleOff = !on;
