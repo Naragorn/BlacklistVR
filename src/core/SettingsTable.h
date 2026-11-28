@@ -109,6 +109,7 @@ inline const Entry kEntries[] = {
 	// The HUD and the menus.
 	{"VR.Hud", Kind::Bool, BLVR_SETTING(hud), 0, 0, 0, nullptr, false, true, "hud", nullptr, 0, false},
 	{"VR.HudInRoom", Kind::Bool, BLVR_SETTING(hudInRoom), 0, 0, 0, nullptr, true, true, "hud", nullptr, 0, false},
+	{"VR.HudMarkDepth", Kind::Bool, BLVR_SETTING(hudMarkDepth), 0, 0, 0, nullptr, true, true, "hud", nullptr, 0, false},
 	{"VR.HudDistance", Kind::Number, BLVR_SETTING(hudDistance), 0.5f, 5.0f, 0.25f, "m", true, true, "hud", nullptr, 0, false},
 	{"VR.HudWidth", Kind::Number, BLVR_SETTING(hudWidth), 30.0f, 120.0f, 5.0f, "\xC2\xB0", true, true, "hud", nullptr, 0, false},
 	{"VR.HudLower", Kind::Number, BLVR_SETTING(hudLower), -30.0f, 30.0f, 1.0f, "\xC2\xB0", true, true, "hud", nullptr, 0, false},

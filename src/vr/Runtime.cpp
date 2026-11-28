@@ -204,7 +204,14 @@ void HideScreen() { Hide(g_screen); }
 
 bool LayerReady() { return Ready(g_layer); }
 
-int ShowLayer(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres) {
+int ShowLayer(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres, bool sideBySide) {
+	static bool s_sideBySide = false;
+	if (Ready(g_layer) && sideBySide != s_sideBySide) {
+		s_sideBySide = sideBySide;
+		const int flagged = g_overlay->SetOverlayFlag(g_layer.handle, openvr::kOverlayFlagSideBySideParallel, sideBySide);
+		BLVR_LOG("OpenVR: %s %s (its flag answers %d)", g_layer.what,
+		         sideBySide ? "gets a picture for each eye, side by side" : "gets one picture for both eyes again", flagged);
+	}
 	return Show(g_layer, sharedHandle, part, inRoom, widthMetres);
 }
 

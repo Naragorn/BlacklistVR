@@ -772,6 +772,17 @@ constexpr int kOverlayErrorNone = 0;
 // UNVERIFIED in a headset.
 constexpr int kOverlayFlagIgnoreTextureAlpha = 1 << 22;
 
+// VROverlayFlags_SideBySide_Parallel, 1 << 10 (openvr.h of ValveSoftware/openvr
+// master, line 4095, read 2026-11-28: "renders 50% of the texture in each eye,
+// side by side - Texture is left/right"; Valve's own word on it: "the stereo
+// overlays just show the left side in the left eye and the right side in the
+// right eye", ValveSoftware/openvr issue 521). How large it comes out is not
+// in the header; a report with measurements (ValveSoftware/SteamVR-for-Linux
+// issue 1057, SteamVR 2.19.2, a dashboard overlay): the sheet is sized by the
+// whole texture and each eye's half drawn across half of it.
+// UNVERIFIED in a headset.
+constexpr int kOverlayFlagSideBySideParallel = 1 << 10;
+
 // VROverlayFlags_IsPremultiplied, 1 << 21 (openvr.h of ValveSoftware/openvr
 // master, line 4128, read 2026-11-28: "alpha composition assumes the texture
 // is pre-multiplied"). What the interface leaves in a frame emptied to

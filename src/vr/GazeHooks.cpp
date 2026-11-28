@@ -1,5 +1,6 @@
 #include "vr/GazeHooks.h"
 
+#include <cmath>
 #include <cstdio>
 
 #define WIN32_LEAN_AND_MEAN
@@ -72,6 +73,9 @@ Rotator g_aimPut{};  // the gaze as it was put there
 Settings g_settings;
 GazeHost g_host;
 bool g_reticleOff = false;  // ReticleOffStage
+// The marks told a place on the standing stage in this tick (LayerMarksOfTick).
+render::LayerMark g_marks[render::kLayerMarks];
+UInt32 g_markCount = 0;
 DWORD g_startTick = 0;
 UInt32 g_recenterKey = 0;
 UInt32 g_keysLogged = 0;
@@ -104,6 +108,38 @@ struct GazeTick {
 GazeTick g;
 
 using mem::Readable;
+
+HudPlane StagePlaneOf(const Settings& settings) {
+	HudPlane plane;
+	plane.distance = settings.hudDistance;
+	plane.widthDegrees = settings.hudWidth;
+	plane.lowerDegrees = settings.hudLower;
+	return plane;
+}
+
+// A mark told a place on the standing stage: kept for the tick with where
+// each eye sees its point, unless one was told (nearly) the same place - the
+// interface asks about a point more than once.
+void NoteMark(const StagePoint& told, float right, float up, float ahead) {
+	if (g_markCount >= render::kLayerMarks) {
+		return;
+	}
+	for (UInt32 i = 0; i < g_markCount; ++i) {
+		if (std::fabs(g_marks[i].u - told.u) < 0.004f && std::fabs(g_marks[i].v - told.v) < 0.004f) {
+			return;
+		}
+	}
+	render::LayerMark mark;
+	mark.u = told.u;
+	mark.v = told.v;
+	for (int eye = 0; eye < 2; ++eye) {
+		if (!EyeShiftOnStage(StagePlaneOf(g_settings), g.head, Headset().eyeToHead[eye].position, right, up, ahead, mark.du[eye],
+		                     mark.dv[eye])) {
+			return;
+		}
+	}
+	g_marks[g_markCount++] = mark;
+}
 
 // The camera object of a player controller: the controller's camera actor
 // (GetActorCamera) holds it, and it names that actor as its owner
@@ -270,13 +306,7 @@ void __fastcall AimTraceHook(void* camera, void*) {
 }
 
 // The interface's plane, as set.
-HudPlane StagePlane() {
-	HudPlane plane;
-	plane.distance = g_settings.hudDistance;
-	plane.widthDegrees = g_settings.hudWidth;
-	plane.lowerDegrees = g_settings.hudLower;
-	return plane;
-}
+HudPlane StagePlane() { return StagePlaneOf(g_settings); }
 
 bool StageStands() { return g_host.stageStands != nullptr && g_host.stageStands(); }
 
@@ -342,6 +372,15 @@ Vector* __fastcall WorldToViewportHook(void* actor, void*, Vector* out, const Ve
 		              : PointOnStage(StagePlane(), along(head.right), along(head.up), along(head.forward));
 	const Vector games = *out;
 	if (MarkByHead(out->x, out->y, width, height, point)) {
+		if (StageStands() && g_settings.hudMarkDepth && OnStage(point) && g_settings.worldUnitsPerMetre > 0.0f) {
+			// (A point past the stage's edge has its mark held at the edge: it
+			// shows a direction, not a place.)
+			StagePoint told = point;
+			told.u = out->x / width;
+			told.v = out->y / height;
+			const float metres = 1.0f / g_settings.worldUnitsPerMetre;
+			NoteMark(told, along(head.right) * metres, along(head.up) * metres, along(head.forward) * metres);
+		}
 		g_mark.any = true;
 		g_mark.world = *world;
 		g_mark.games = games;
@@ -459,6 +498,22 @@ void GazeAtTickStart(void* viewport) {
 	}
 	g.aims = false;
 	g_reticleOff = false;
+	if (g_settings.aimLog && g_markCount != 0) {
+		// Twice a second: the marks of the tick before, each with how far
+		// either eye sees it from the place told (thousandths of the stage).
+		static DWORD s_said = 0;
+		if (GetTickCount() - s_said >= 500) {
+			s_said = GetTickCount();
+			char text[400];
+			int length = 0;
+			for (UInt32 i = 0; i < g_markCount && length < static_cast<int>(sizeof(text)) - 70; ++i) {
+				length += std::snprintf(text + length, sizeof(text) - static_cast<size_t>(length), " (%.3f, %.3f) left %+.1f right %+.1f;",
+				                        g_marks[i].u, g_marks[i].v, g_marks[i].du[0] * 1000.0f, g_marks[i].du[1] * 1000.0f);
+			}
+			BLVR_LOG("Marks: %u on the standing stage in the last tick, at their points' depth -%s", g_markCount, text);
+		}
+	}
+	g_markCount = 0;
 	g.thread = GetCurrentThreadId();
 	g.viewport = viewport;
 	g_recenterPad.OnTick();
@@ -552,6 +607,14 @@ bool TakeDumpKey() { return g_dump.Take(); }
 void UpdateGazeSettings(const Settings& settings) { g_settings = settings; }
 
 bool ReticleOffStage() { return g_reticleOff; }
+
+UInt32 LayerMarksOfTick(render::LayerMark* out, UInt32 capacity) {
+	const UInt32 count = g_markCount < capacity ? g_markCount : capacity;
+	for (UInt32 i = 0; i < count; ++i) {
+		out[i] = g_marks[i];
+	}
+	return count;
+}
 
 bool CameraOwnHeading(const Rotator& handedIn, SInt32& yaw) {
 	if (!PictureStandsOnOwnHeading(g_gazeInActor, handedIn, g_gazePut)) {

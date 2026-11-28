@@ -45,6 +45,8 @@
   "VR.Hud.description": "Das HUD auf einer Fläche vor dir. Aus: flach über dem ganzen Bild, wie das Spiel es zeichnet.",
   "VR.HudInRoom": "HUD steht still",
   "VR.HudInRoom.description": "Das HUD bleibt dort, wo du zuletzt zentriert hast. Das Fadenkreuz folgt weiter dem Kopf. Aus: das ganze HUD folgt dem Kopf.",
+  "VR.HudMarkDepth": "Marker in der Tiefe",
+  "VR.HudMarkDepth.description": "Ein Marker auf einer Person erscheint in deren Entfernung; du siehst ihn nicht doppelt, wenn du sie anschaust. Aus: Marker liegen flach auf dem HUD.",
   "VR.HudDistance": "Abstand der Fläche",
   "VR.HudDistance.description": "Wie weit HUD und Menü-Leinwand entfernt sind.",
   "VR.HudWidth": "Breite der Fläche",

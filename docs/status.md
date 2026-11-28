@@ -1,6 +1,6 @@
 # Status
 
-As of 2026-11-28, 20:10. "Measured" means a harness run named here shows it (the runs
+As of 2026-11-28, 23:00. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
 **Seen in a headset four times** (the player, Pimax Dream Air). 2026-11-27, 20:21: a
@@ -178,6 +178,25 @@ of the morning were made on Linux.
   **Unverified in a headset:** what the runtime makes of the picture and its alpha
   (the layer is handed over as premultiplied), and how the layer looks over the
   world. Not measured: marks on people marked, only an objective's.
+- **Marks at the depth of what they mark** (`[VR] HudMarkDepth=1`; `win-mark-depth` of
+  22:49, the same mission and poses). The layer's picture is 5972x1680, a 2986 wide
+  half for each eye. The game asks for nine places a tick there: four round the
+  reticle - its arms, on what the aim's line strikes, some 8 m off - and five
+  objectives far off. Between the two halves, in pixels:
+
+  | What | Reckoned | Found |
+  | --- | --- | --- |
+  | An objective's mark 81 m off, the head straight | 64.5 | 64 |
+  | The same, the head turned 15 degrees | 62.3 | 62 |
+  | The reticle, at what the aim strikes | 57.3 | 58 |
+  | The ammunition counter - no mark | 0 | 0 |
+
+  A first build moved marks whose rectangles touch as one, by the mean of their moves:
+  all nine came out at one depth (`win-mark-depth` of 22:40, 60 pixels for the
+  objective). **Unverified in a headset:** how the runtime shows a picture for each
+  eye - the layer is told twice its width, after one report of how SteamVR sizes such
+  a picture (`vr/OpenVRTypes.h`; `[Debug] StereoLayerWidth` if it comes out twice too
+  large or small) - and marks on people, which no harness run has.
 - **The settings in the game's own menu** (`win-fusionfix-menu`, beside the Fusion Fix
   built from its source): the pause menu's Settings end with "Plugins", which lists
   the Fusion Fix and BlacklistVR; BlacklistVR has the pages View, Aiming, HUD and
@@ -263,12 +282,15 @@ of the morning were made on Linux.
 
 ## Open, in the order planned
 
-1. **A fifth look in the headset**: the menus, films and loading screens on the
-   screen in the room and the HUD on its layer (whether SteamVR shows them at all,
-   whether the screen is opaque and the HUD clear where it should be, how going into
-   and out of a menu looks); the reticle on the standing HUD and the dot past its
-   edge; the marks on people marked. Needs the player.
-2. **The settings menu for the player**: it needs the Fusion Fix built from its
+1. **Seen in the headset since** (the player, 20:41 and 22:13, beside the Fusion Fix
+   built from its source): the screen for menus, the HUD on its layer, the reticle,
+   the settings in the game's menu - "everything as expected", at the headset's own
+   resolution in the second session. Left: the marks for takedowns looked double over
+   people, which is what marks at the layer's depth do; they are at their points'
+   depth now (above), **not yet seen in a headset**.
+2. **First person?** A draft for the decision is docs/spec-first-person.md: not as a
+   port; perhaps as a view to switch to; a rough toggle to play with first.
+3. **The settings menu for the player**: it needs the Fusion Fix built from its
    source in the player's game in place of the Fusion Mod of 2024 - the player's
    step to take - or a release of the Fusion Fix with the "Plugins" entry (none yet:
    the release's archive, last updated 2026-10-04 and looked into on 2026-11-28, has

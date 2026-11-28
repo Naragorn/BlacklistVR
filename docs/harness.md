@@ -207,7 +207,8 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   layer's picture and its alpha as a grey picture (`hud-NN.png`, `hud-NN-alpha.png`;
   white is opaque) beside the eyes' pictures, which hold the world alone. The stand-in
   runtime's log names each overlay by its key (`blacklistvr.screen`, `.hud`,
-  `.reticle`). `tools/pads/aim-hold.txt` with `tools/poses/hud-room.txt` aims in the
+  `.reticle`). With `[VR] HudMarkDepth=1` the layer's picture is twice as wide: the
+  left eye's in its left half. `tools/pads/aim-hold.txt` with `tools/poses/hud-room.txt` aims in the
   mission while the head looks about (`win-hud-room`). What an eye sees with the layer
   over the world is not made in the harness: the runtime puts the two together.
 - **Beside another build of a plugin:** `--without NAME` leaves a file of the player's

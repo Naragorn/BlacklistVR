@@ -258,6 +258,103 @@ void* CaptureLayer(void* swapChainPointer, UInt32 x, UInt32 y, UInt32 width, UIn
 	return handle;
 }
 
+namespace {
+
+// A clear texture at least this large, for emptying a rectangle of the
+// layer's picture by a copy.
+ID3D11Texture2D* g_clear = nullptr;
+D3D11_TEXTURE2D_DESC g_clearDescription = {};
+
+bool EnsureClear(ID3D11Device* device, ID3D11DeviceContext* context, UInt32 width, UInt32 height, DXGI_FORMAT format) {
+	if (g_clear != nullptr && g_clearDescription.Width >= width && g_clearDescription.Height >= height &&
+	    g_clearDescription.Format == format) {
+		return true;
+	}
+	if (g_clear != nullptr) {
+		g_clear->Release();
+		g_clear = nullptr;
+	}
+	D3D11_TEXTURE2D_DESC description = {};
+	description.Width = width;
+	description.Height = height;
+	description.MipLevels = 1;
+	description.ArraySize = 1;
+	description.Format = format;
+	description.SampleDesc.Count = 1;
+	description.Usage = D3D11_USAGE_DEFAULT;
+	description.BindFlags = D3D11_BIND_RENDER_TARGET;
+	ID3D11RenderTargetView* view = nullptr;
+	if (FAILED(device->CreateTexture2D(&description, nullptr, &g_clear)) ||
+	    FAILED(device->CreateRenderTargetView(g_clear, nullptr, &view))) {
+		if (g_clear != nullptr) {
+			g_clear->Release();
+			g_clear = nullptr;
+		}
+		return false;
+	}
+	const float clear[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+	context->ClearRenderTargetView(view, clear);
+	view->Release();
+	g_clearDescription = description;
+	return true;
+}
+
+}  // namespace
+
+void* CaptureLayerPair(void* swapChainPointer, UInt32 x, UInt32 y, UInt32 width, UInt32 height, const LayerMove* moves,
+                       UInt32 moveCount) {
+	ID3D11Texture2D* backBuffer = nullptr;
+	ID3D11Device* device = nullptr;
+	if (!BackBufferOf(swapChainPointer, backBuffer, device)) {
+		return nullptr;
+	}
+	void* handle = nullptr;
+	ID3D11Texture2D* drawn = g_drawnInto;
+	g_drawnInto = nullptr;
+	D3D11_TEXTURE2D_DESC description = {};
+	if (drawn != nullptr) {
+		drawn->GetDesc(&description);
+	}
+	const bool inside = drawn != nullptr && width != 0 && height != 0 && x < description.Width && y < description.Height &&
+	                    width <= description.Width - x && height <= description.Height - y;
+	ID3D11DeviceContext* context = nullptr;
+	device->GetImmediateContext(&context);
+	if (inside && EnsureShared(device, 2 * width, height, description.Format, "Layer", g_layer, g_layerDescription, g_layerHandle) &&
+	    (moveCount == 0 || EnsureClear(device, context, width, height, description.Format))) {
+		for (int eye = 0; eye < 2; ++eye) {
+			const UInt32 half = static_cast<UInt32>(eye) * width;
+			const D3D11_BOX all = {x, y, 0, x + width, y + height, 1};
+			context->CopySubresourceRegion(g_layer, 0, half, 0, 0, drawn, 0, &all);
+			// Every rectangle emptied first, then every one put at its place for
+			// this eye: a moved one may lie over where another was.
+			for (UInt32 i = 0; i < moveCount; ++i) {
+				const LayerMove& move = moves[i];
+				const D3D11_BOX empty = {0, 0, 0, static_cast<UINT>(move.width), static_cast<UINT>(move.height), 1};
+				context->CopySubresourceRegion(g_layer, 0, half + static_cast<UINT>(move.x), static_cast<UINT>(move.y), 0, g_clear, 0,
+				                               &empty);
+			}
+			for (UInt32 i = 0; i < moveCount; ++i) {
+				SInt32 sx, sy, w, h, tx, ty;
+				if (!MoveFor(moves[i], eye, width, height, sx, sy, w, h, tx, ty)) {
+					continue;
+				}
+				const D3D11_BOX from = {x + static_cast<UINT>(sx), y + static_cast<UINT>(sy), 0, x + static_cast<UINT>(sx + w),
+				                        y + static_cast<UINT>(sy + h), 1};
+				context->CopySubresourceRegion(g_layer, 0, half + static_cast<UINT>(tx), static_cast<UINT>(ty), 0, drawn, 0, &from);
+			}
+		}
+		context->Flush();
+		handle = g_layerHandle;
+	}
+	context->Release();
+	if (drawn != nullptr) {
+		drawn->Release();
+	}
+	device->Release();
+	backBuffer->Release();
+	return handle;
+}
+
 void RestoreFrame(int eye, void* swapChainPointer) {
 	ID3D11Texture2D* backBuffer = nullptr;
 	ID3D11Device* device = nullptr;

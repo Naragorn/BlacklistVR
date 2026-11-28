@@ -60,6 +60,11 @@ struct Settings {
 	// head does (vr/HudLayer.h). The reticle and the game's marks are drawn
 	// on it where the head sees them. 0: the HUD's plane goes with the head.
 	bool hudInRoom = true;
+	// With the HUD in the room: 1 - a mark on a person or an objective is
+	// shown at that point's own depth, each eye its own place for it
+	// (render/LayerStereo.h), so that it is not seen twice with the eyes on
+	// the point. 0 - marks lie flat on the HUD, at its depth.
+	bool hudMarkDepth = true;
 	// What covers the game - a menu, a dialog, a loading screen:
 	// 1: is shown on a screen in the room, as on a cinema's - it stands
 	//    still whatever the head does, and the world's picture is taken away
@@ -99,6 +104,12 @@ struct Settings {
 	// 1: every block of the game's video options on its way to be applied is
 	// written to the log.
 	bool optionsDump = false;
+	// The width the runtime is told for the HUD's layer when its texture holds
+	// a picture for each eye side by side, as a factor of the layer's own
+	// width. 2: a runtime that sizes the sheet by the whole texture and draws
+	// each eye's half across half of it (vr/Runtime.h). For a layer that
+	// comes out twice too large or small in a headset.
+	float stereoLayerWidth = 2.0f;
 	// 1: each eye dump comes with the whole rendered frame as a second file.
 	bool eyeDumpWhole = false;
 	// Every five seconds a log line with how long the tick's steps took: the

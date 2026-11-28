@@ -3,6 +3,7 @@
 #include "core/Settings.h"
 #include "game/EngineTypes.h"
 #include "game/Sites.h"
+#include "render/LayerStereo.h"
 #include "vr/VrMath.h"
 
 namespace blvr::vr {
@@ -59,6 +60,11 @@ bool TakeRecenter();
 
 // The same for the key of [Debug] EyeDumpOnKey.
 bool TakeDumpKey();
+
+// The marks the interface was told places for in this tick on its standing
+// stage, each with what separates either eye's line to its point from the
+// head's middle's (render/LayerStereo.h). Returns how many.
+UInt32 LayerMarksOfTick(render::LayerMark* out, UInt32 capacity);
 
 // Whether, in this tick, the interface asked for the reticle's place while
 // the head looked past the edge of its standing stage: the game's reticle is

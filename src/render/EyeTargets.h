@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Types.h"
+#include "render/LayerStereo.h"
 
 namespace blvr::render {
 
@@ -52,6 +53,13 @@ bool KeepWorld(int eye, void* swapChain);
 // drawn into since KeepWorld, copied to a texture the runtime's compositor
 // can open. Its DXGI share handle, or null.
 void* CaptureLayer(void* swapChain, UInt32 x, UInt32 y, UInt32 width, UInt32 height);
+
+// The same as a picture for each eye, side by side in a texture twice as
+// wide: each half is the rectangle as it was drawn, with every move's
+// rectangle (pixels of the rectangle) taken out and put where that eye sees
+// it (render/LayerStereo.h).
+void* CaptureLayerPair(void* swapChain, UInt32 x, UInt32 y, UInt32 width, UInt32 height, const LayerMove* moves,
+                       UInt32 moveCount);
 
 // The eye's picture put back into the frame: what the monitor then shows is
 // the world, without the interface.

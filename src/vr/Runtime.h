@@ -58,7 +58,10 @@ void HideScreen();
 // same place, with the picture's own alpha - clear where the interface drew
 // nothing. As ShowScreen.
 bool LayerReady();
-int ShowLayer(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres);
+// sideBySide: the picture holds one for each eye, the left eye's in its left
+// half; `widthMetres` is then the width the runtime is to be told for it
+// (vr/OpenVRTypes.h, kOverlayFlagSideBySideParallel).
+int ShowLayer(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres, bool sideBySide);
 void HideLayer();
 
 // The plugin's own reticle (vr/ReticleDot.h): a third overlay, fixed to the

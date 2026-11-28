@@ -189,7 +189,21 @@ mark on a person or an objective goes where the line from the head to its point 
 the stage (game/Sites.h, WorldToViewport), the reticle where the head's line of sight
 does (ReticlePlace; `vr/HudPlacement.h`, PointOnStandingStage). Past the stage's edge
 the interface cannot draw a reticle, and the plugin shows a dot of its own, fixed to
-the head (`vr/ReticleDot.h`, a third overlay). A layer the runtime refuses, a frame
+the head (`vr/ReticleDot.h`, a third overlay).
+
+A mark drawn on a flat layer lies at the layer's depth, not at its point's: with the
+eyes on a person twenty metres off, a mark on a layer two metres off is seen twice.
+The game places a mark once a tick, for both eyes. So the layer is handed over as a
+picture for each eye, side by side in one texture (`[VR] HudMarkDepth=1`, the default;
+`render/LayerStereo.h`): the interface's picture as drawn, with the rectangle round
+every mark copied to where that eye's line to the marked point meets the stage - at
+most the eye's distance from the head's middle, some thirty pixels. The eyes then meet
+on the mark at the point's own depth. Every mark has its own move, the nearest is put
+last; nothing is drawn, only copied. The reticle's arms are marks of this kind too -
+the game places them on what the aim's line strikes - and so the reticle stands at the
+depth of what is aimed at.
+
+A layer the runtime refuses, a frame
 that cannot be taken three renders in a row, or `HudInRoom=0`: the interface is on a
 plane inside the eyes' pictures that goes with the head, as before, with the reticle
 in its middle and the marks where the head sees their points (PointOnStage).

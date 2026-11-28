@@ -12,6 +12,8 @@ Sister project and source of much of the method: `../OBVR` (Oblivion VR).
   **Read it before touching rendering, the camera or the frame flow.**
 - `docs/harness.md` - running the game headless with a build under test.
 - `docs/status.md` - what works, what is open, what comes next.
+- `docs/spec-first-person.md` - a draft for a decision: whether the mod should go first
+  person, with what was read about the game and about other mods.
 - `src/game/Sites.h` - the address authority: every code site of the game, its pattern
   and its two sources. `src/game/EngineLayout.h` - every object offset, with its source.
 

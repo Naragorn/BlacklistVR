@@ -359,6 +359,23 @@ void TestStandingStage() {
 	point = PointOnStandingStage(plane, head, 0.0f, 0.0f, 1.0f);
 	Check(Near(point.v, 0.0f), "a stage set lower: straight ahead is its top edge");
 
+	// An eye 3 cm left of the head's middle; the stage 2 m away and 2 m wide.
+	plane.lowerDegrees = 0.0f;
+	head = Pose{};
+	const Vec3 leftEye{-0.03f, 0.0f, 0.0f};
+	float du = 9.0f, dv = 9.0f;
+	Check(EyeShiftOnStage(plane, head, leftEye, 0.0f, 0.0f, 10.0f, du, dv) && Near(du, -0.012f) && Near(dv, 0.0f),
+	      "a point 10 m off, the stage at 2 m: the left eye's line meets the stage 2.4 cm left of the middle's");
+	Check(EyeShiftOnStage(plane, head, leftEye, 0.0f, 0.0f, 2.0f, du, dv) && Near(du, 0.0f), "a point at the stage's own depth: the same place for the eye");
+	Check(EyeShiftOnStage(plane, head, leftEye, 0.0f, 0.0f, 1.0f, du, dv) && Near(du, 0.015f),
+	      "a point before the stage: the left eye's line meets it to the right - the eyes cross");
+	Check(EyeShiftOnStage(plane, head, {0.03f, 0.0f, 0.0f}, 0.0f, 0.0f, 10.0f, du, dv) && Near(du, 0.012f), "the right eye: the other way");
+	Check(EyeShiftOnStage(plane, head, leftEye, 3.0f, 1.0f, 10.0f, du, dv) && Near(du, -0.012f) && Near(dv, 0.0f),
+	      "a point off to the side, as far ahead: the same move");
+	Check(EyeShiftOnStage(plane, head, leftEye, 0.0f, 0.0f, 100000.0f, du, dv) && Near(du, -0.015f),
+	      "a point very far off: the eye's own distance from the middle, no more");
+	Check(!EyeShiftOnStage(plane, head, leftEye, 0.0f, 0.0f, -5.0f, du, dv), "a point behind the head: no place on the stage");
+
 	StagePoint inner;
 	inner.ahead = true;
 	inner.u = 0.25f, inner.v = 1.0f;

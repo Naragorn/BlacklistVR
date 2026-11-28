@@ -614,15 +614,31 @@ bool DrawForLayer(SInt32& x, SInt32& y, SInt32& width, SInt32& height) {
 void GiveLayer(void* swapChain) {
 	const HudPlane plane = InterfacePlane();
 	const LayerPicture layer = PictureFor(g.layerShape, g.frameWidth, g.frameHeight, plane.aspect);
-	void* picture = render::CaptureLayer(swapChain, static_cast<UInt32>(layer.part.x), static_cast<UInt32>(layer.part.y),
-	                                     static_cast<UInt32>(layer.part.width), static_cast<UInt32>(layer.part.height));
+	const UInt32 x = static_cast<UInt32>(layer.part.x), y = static_cast<UInt32>(layer.part.y);
+	const UInt32 width = static_cast<UInt32>(layer.part.width), height = static_cast<UInt32>(layer.part.height);
+	// With marks at their points' depth the layer gets a picture for each eye
+	// (render/LayerStereo.h) - always, marks or none, so that the layer is one
+	// kind of thing for the runtime.
+	const bool pair = g_settings.hudMarkDepth;
+	void* picture = nullptr;
+	if (pair) {
+		render::LayerMark marks[render::kLayerMarks];
+		render::LayerMove moves[render::kLayerMarks];
+		float across = 1.0f, down = 1.0f;
+		StageShareNow(across, down);
+		const UInt32 moveCount = render::PlanMoves(marks, LayerMarksOfTick(marks, render::kLayerMarks), width, height, across,
+		                                           down, moves, render::kLayerMarks);
+		picture = render::CaptureLayerPair(swapChain, x, y, width, height, moves, moveCount);
+	} else {
+		picture = render::CaptureLayer(swapChain, x, y, width, height);
+	}
 	if (picture == nullptr) {
 		return;
 	}
 	g.layerGiven = g.layerEver = true;
 	g.layerTick = g.tick;
 	ShowLayer(picture, EyeBounds{}, ScreenInRoom(plane, g.referenceYaw, g.referencePosition),
-	          ScreenWidthMetres(plane) * layer.widthFactor);
+	          ScreenWidthMetres(plane) * layer.widthFactor * (pair ? g_settings.stereoLayerWidth : 1.0f), pair);
 }
 
 // Where the renderer is about to set the interface's viewport, inside an

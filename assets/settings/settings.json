@@ -181,6 +181,16 @@
       "visibility": "menu"
     },
     {
+      "id": "VR.HudMarkDepth",
+      "type": "bool",
+      "default": 1,
+      "label": "@VR.HudMarkDepth",
+      "description": "@VR.HudMarkDepth.description",
+      "page": "hud",
+      "apply": "live",
+      "visibility": "menu"
+    },
+    {
       "id": "VR.HudDistance",
       "type": "float",
       "default": 2.0,

@@ -45,6 +45,8 @@
   "VR.Hud.description": "The HUD on a screen in front of you. Off: flat over the whole picture, as the game draws it.",
   "VR.HudInRoom": "HUD stands still",
   "VR.HudInRoom.description": "The HUD stays where you last recentered. The crosshair still follows your head. Off: the whole HUD follows your head.",
+  "VR.HudMarkDepth": "Marks at their depth",
+  "VR.HudMarkDepth.description": "A mark on a person is shown at that person's distance, so you do not see it twice when you look at them. Off: marks lie flat on the HUD.",
   "VR.HudDistance": "Screen distance",
   "VR.HudDistance.description": "How far away the HUD and the menu screen are.",
   "VR.HudWidth": "Screen width",

@@ -108,6 +108,7 @@ void LoadSettings(Settings& out) {
 	out.hudWidth = ReadPositive(path, "VR", "HudWidth", out.hudWidth);
 	out.hudLower = ReadFloat(path, "VR", "HudLower", out.hudLower);
 	out.hudInRoom = ReadBool(path, "VR", "HudInRoom", out.hudInRoom);
+	out.hudMarkDepth = ReadBool(path, "VR", "HudMarkDepth", out.hudMarkDepth);
 	out.menuScreen = ReadNumber(path, "VR", "MenuScreen", out.menuScreen);
 
 	ReadText(path, "Debug", "OpenVRLibrary", out.openVRLibrary, sizeof(out.openVRLibrary));
@@ -119,6 +120,7 @@ void LoadSettings(Settings& out) {
 	out.flipAdvance = ReadBool(path, "Debug", "FlipAdvance", out.flipAdvance);
 	out.optionsDump = ReadBool(path, "Debug", "OptionsDump", out.optionsDump);
 	out.eyeDumpWhole = ReadBool(path, "Debug", "EyeDumpWhole", out.eyeDumpWhole);
+	out.stereoLayerWidth = ReadPositive(path, "Debug", "StereoLayerWidth", out.stereoLayerWidth);
 	out.frameMode = ReadNumber(path, "Debug", "FrameMode", out.frameMode);
 	out.frameTimes = ReadBool(path, "Debug", "FrameTimes", out.frameTimes);
 	out.eyeDumpCount = ReadNumber(path, "Debug", "EyeDumpCount", out.eyeDumpCount);

@@ -123,6 +123,26 @@ inline StagePoint PointOnStandingStage(const HudPlane& plane, const Pose& head, 
 	return PointOnStage(plane, head.position.x + along.x * steps, head.position.y + along.y * steps, distance);
 }
 
+// How far from the head's middle's point an EYE sees a point's line meet the
+// standing stage (fractions of the stage, across and down): what moves a mark
+// to its point's depth for that eye (render/LayerStereo.h). eyeInHead: the
+// eye's place in the head's axes, metres. right, up, ahead: where the point
+// is from the head's middle along the head's axes, METRES. False when the
+// eye's line does not meet the stage.
+inline bool EyeShiftOnStage(const HudPlane& plane, const Pose& head, Vec3 eyeInHead, float right, float up, float ahead,
+                            float& du, float& dv) {
+	const StagePoint middle = PointOnStandingStage(plane, head, right, up, ahead);
+	Pose eye = head;
+	eye.position = head.position + head.right * eyeInHead.x + head.up * eyeInHead.y + head.back * eyeInHead.z;
+	const StagePoint seen = PointOnStandingStage(plane, eye, right - eyeInHead.x, up - eyeInHead.y, ahead + eyeInHead.z);
+	if (!middle.ahead || !seen.ahead) {
+		return false;
+	}
+	du = seen.u - middle.u;
+	dv = seen.v - middle.v;
+	return true;
+}
+
 // A point of the stage as a point of a picture the stage is the middle of:
 // `across` and `down` say how much of the picture's width and height the
 // stage takes (1, 1: the picture is the stage).
