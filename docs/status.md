@@ -72,6 +72,12 @@ of the morning were made on Linux.
 
   What the game aims by is the camera's aim rotation (docs/engine.md, "The player's
   camera"); until 09:04 the gaze reached everything but that.
+- **Aiming down the sights** (`win-shot-sights` of 09:34, the right mouse button held
+  by the plugin, `[Debug] HoldKey`): the camera goes to its aiming place behind the
+  figure's shoulder and stays there with the head turned (heading 17563); the figure
+  turns to the gaze at once (13009 for 13012) and stays on it through a shot. Where
+  that shot struck is not seen: with the head 25 degrees off the camera the figure
+  stands in the picture's middle.
 - **The player walks by the camera** (`win-gaze-walk-camera` of 22:01): one press of a
   key moves the figure 31 units along the camera's heading, with the head straight
   and with it turned 30 degrees. Before, the step went 31 degrees off with the head.
@@ -125,10 +131,9 @@ of the morning were made on Linux.
    runs at the display's rate: whether the player's figure is one again, the world's
    scale (the figure's disparity fits 2 m at 100 units to the metre - derived), the
    interface's distance and size, aiming by head. Needs the player.
-2. Head-gaze aiming beyond the shot from the hip: aiming down the sights, cover,
-   gadgets, marking - a held button cannot be played in the harness (the game lets go
-   of a key that is only posted). The scripted cameras: the briefing's and the film's
-   run with the gaze aiming, and nothing was seen to go wrong.
+2. Head-gaze aiming beyond a shot: cover, gadgets, marking. The scripted cameras:
+   the briefing's and the film's run with the gaze aiming, and nothing was seen to go
+   wrong.
 3. **A gamepad.** How it reaches the game is read (docs/engine.md); none has been
    played: the game asks XInput only for a pad DirectInput has listed, so the
    harness's stand-in pad is never asked. Open: whether the stick's up-and-down is

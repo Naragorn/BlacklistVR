@@ -134,10 +134,11 @@ The plugin's recenter key is taken from the same key events the game gets, not f
 the keyboard's state: it works when the game has the keyboard, and a test presses it
 the way it presses the game's keys.
 
-**Measured** (a mission, a scripted head, one shot from the hip; `win-shot-aim`): the
-figure turns to where the head looks and the bullet strikes in the picture's middle.
-**Not measured:** aiming down the sights (a held button cannot be played in the
-harness), a gamepad, and all of it in a headset.
+**Measured** (a mission, a scripted head): a shot from the hip - the figure turns to
+where the head looks and the bullet strikes in the picture's middle (`win-shot-aim`);
+aiming down the sights - the figure turns to the gaze and the camera stays at its
+aiming place (`win-shot-sights`). **Not measured:** a gamepad, and all of it in a
+headset.
 
 ## The interface, and pictures that are not the world
 

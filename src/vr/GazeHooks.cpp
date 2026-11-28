@@ -51,11 +51,14 @@ Rotator g_ownAim{};
 
 Settings g_settings;
 GazeHost g_host;
+DWORD g_startTick = 0;
 UInt32 g_recenterKey = 0;
 UInt32 g_keysLogged = 0;
 KeyLatch g_recenter;
 UInt32 g_dumpKey = 0;  // [Debug] EyeDumpOnKey
 KeyLatch g_dump;
+KeyHold g_hold;         // [Debug] HoldKey
+bool g_sendingHold = false;
 // With [Debug] AimLog: the axis events the game got since the last log line,
 // by key - which axes a mouse or a pad sends, and how much.
 struct AxisSeen {
@@ -101,6 +104,9 @@ void* CameraObjectOf(void* controller) {
 // plugin's own key is noted; everything passes as it is.
 int __fastcall CauseInputEventHook(void* viewport, void*, void* input, int key, int action, float delta, int controller,
                                    int unknown) {
+	if (!g_sendingHold && g_hold.Swallows(key, action, game::kInputActionRelease)) {
+		return 0;
+	}
 	g_recenter.OnEvent(g_recenterKey, key, action, game::kInputActionPress);
 	g_dump.OnEvent(g_dumpKey, key, action, game::kInputActionPress);
 	if (action != game::kInputActionAxis && g_keysLogged < g_settings.keyLog) {
@@ -280,6 +286,19 @@ void GazeAtTickStart(void* viewport) {
 	}
 	void* controller = Field<void*>(viewport, game::kViewportActor);
 	void* camera = controller != nullptr ? CameraObjectOf(controller) : nullptr;
+	// A key held for a test: pressed and let go here, as the game's own
+	// input would.
+	const KeyHold::Step step = g_hold.OnTick(GetTickCount() - g_startTick);
+	if (step != KeyHold::Step::None && g_causeInputEvent != nullptr) {
+		void* input = Field<void*>(viewport, game::kViewportInput);
+		if (input != nullptr) {
+			g_sendingHold = true;
+			g_causeInputEvent(viewport, input, static_cast<int>(g_hold.key),
+			                  step == KeyHold::Step::Press ? game::kInputActionPress : game::kInputActionRelease, 1.0f, 0, 0);
+			g_sendingHold = false;
+			BLVR_LOG("VR: the held key %02Xh %s", g_hold.key, step == KeyHold::Step::Press ? "goes down" : "comes up");
+		}
+	}
 	// Said for every new camera object: where it lies, and whether in one
 	// region of memory - one that lies across two was once taken for
 	// unreadable (core/Readable.h).
@@ -345,6 +364,10 @@ void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, co
 	g_host = host;
 	g_recenterKey = KeyByName(settings.recenterKey);
 	g_dumpKey = KeyByName(settings.eyeDumpOnKey);
+	g_startTick = GetTickCount();
+	g_hold.key = KeyByName(settings.holdKey);
+	g_hold.fromMs = settings.holdKeyAtSecond * 1000;
+	g_hold.untilMs = g_hold.fromMs + settings.holdKeySeconds * 1000;
 	// The tick's start serves the plugin's own key (the viewport's input is
 	// listened to from there) and head-gaze aiming.
 	g_getActorCamera = reinterpret_cast<GetActorCameraFn>(sites.Get(game::Site::GetActorCamera));

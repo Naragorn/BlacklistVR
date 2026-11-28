@@ -114,6 +114,11 @@ struct Settings {
 	// press four eye dumps are made within a third of a second: what a shot
 	// looks like. Empty: none.
 	char eyeDumpOnKey[16] = "";
+	// A key held down for a test, from HoldKeyAtSecond for HoldKeySeconds
+	// ("0x02" is the right mouse button): the harness can only tap a key.
+	char holdKey[16] = "";
+	UInt32 holdKeyAtSecond = 0;
+	UInt32 holdKeySeconds = 0;
 	// The camera probe (probe/CameraProbe.h): 0 seconds is off.
 	UInt32 cameraProbeAtSecond = 0;
 	// The access watch (probe/AccessWatch.h): who writes and reads four bytes

@@ -124,6 +124,10 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   as its own (`win-keys`: Enter and F9 arrive at its input as a press and a release),
   the plugin's recenter key among them (`win-recenter`). A key that is only posted is
   released by the game within a tick, held or not: a held key is one step, not a walk.
+  For a key that has to stay down - the right mouse button, to aim - the plugin holds
+  it itself: `--ini Debug.HoldKey=0x02 --ini Debug.HoldKeyAtSecond=396 --ini
+  Debug.HoldKeySeconds=8` gives the game the press, swallows the game's own release
+  while the hold lasts and gives the release at its end (`win-shot-sights`).
   The mouse's buttons are keys of the script too (`LMB`, `RMB`), posted as the mouse's
   own messages (`win-shot`: the game takes key 01h).
 - **Into a mission** from the Windows save, which stands in the Paladin (measured

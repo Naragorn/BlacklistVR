@@ -18,6 +18,7 @@ void Check(bool condition, const char* what) {
 }
 
 using blvr::KeyByName;
+using blvr::KeyHold;
 using blvr::KeyLatch;
 
 void TestNames() {
@@ -58,11 +59,38 @@ void TestLatch() {
 	Check(latch.Take(), "a press stays until it is taken, released or not");
 }
 
+void TestHold() {
+	std::printf("A key held down for a test\n");
+	const int press = 1, release = 5;
+	KeyHold hold;
+	hold.key = 0x02;
+	hold.fromMs = 1000;
+	hold.untilMs = 3000;
+	Check(hold.OnTick(999) == KeyHold::Step::None, "before its time: nothing");
+	Check(!hold.Swallows(0x02, release, release), "and the game's own release passes");
+	Check(hold.OnTick(1000) == KeyHold::Step::Press, "at its time: pressed");
+	Check(hold.OnTick(1010) == KeyHold::Step::None, "once");
+	Check(hold.Swallows(0x02, release, release), "while it is held the game's own release of it is swallowed");
+	Check(!hold.Swallows(0x02, press, release), "a press of it passes");
+	Check(!hold.Swallows(0x01, release, release), "another key's release passes");
+	Check(hold.OnTick(3000) == KeyHold::Step::Release, "when its time is over: released");
+	Check(!hold.Swallows(0x02, release, release), "and the release passes again");
+	Check(hold.OnTick(3010) == KeyHold::Step::None && hold.OnTick(999999) == KeyHold::Step::None, "once, for good");
+	KeyHold none;
+	Check(none.OnTick(5000) == KeyHold::Step::None && !none.Swallows(0, release, release), "no key: nothing is held");
+	KeyHold late;
+	late.key = 0x02;
+	late.fromMs = 1000;
+	late.untilMs = 3000;
+	Check(late.OnTick(4000) == KeyHold::Step::None, "a hold whose whole time has passed unseen is not begun");
+}
+
 }  // namespace
 
 int main() {
 	TestNames();
 	TestLatch();
+	TestHold();
 	if (g_failures != 0) {
 		std::printf("%d check(s) failed\n", g_failures);
 		return 1;

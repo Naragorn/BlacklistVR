@@ -123,6 +123,9 @@ void LoadSettings(Settings& out) {
 	out.aimLog = ReadBool(path, "Debug", "AimLog", out.aimLog);
 	out.keyLog = ReadNumber(path, "Debug", "KeyLog", out.keyLog);
 	ReadText(path, "Debug", "EyeDumpOnKey", out.eyeDumpOnKey, sizeof(out.eyeDumpOnKey));
+	ReadText(path, "Debug", "HoldKey", out.holdKey, sizeof(out.holdKey));
+	out.holdKeyAtSecond = ReadNumber(path, "Debug", "HoldKeyAtSecond", out.holdKeyAtSecond);
+	out.holdKeySeconds = ReadNumber(path, "Debug", "HoldKeySeconds", out.holdKeySeconds);
 	out.gazeWalks = ReadBool(path, "Debug", "GazeWalks", out.gazeWalks);
 	out.pitchInput = ReadBool(path, "Debug", "PitchInput", out.pitchInput);
 	out.gazeSkipsActor = ReadBool(path, "Debug", "GazeSkipsActor", out.gazeSkipsActor);

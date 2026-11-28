@@ -98,4 +98,49 @@ struct KeyLatch {
 	}
 };
 
+// A key held down for a test ([Debug] HoldKey): the game lets go of a key
+// whose press only came as an event - its input update finds the keyboard
+// not holding it (docs/engine.md). So the press is given once, the game's
+// own release of that key is swallowed while the hold lasts, and the release
+// is given when it is over. Times are milliseconds on the caller's clock.
+struct KeyHold {
+	UInt32 key = 0;
+	UInt32 fromMs = 0;
+	UInt32 untilMs = 0;
+	bool down = false;
+	bool over = false;
+
+	enum class Step { None, Press, Release };
+
+	// What to send the game at a tick's start.
+	Step OnTick(UInt32 nowMs) {
+		if (key == 0 || over) {
+			return Step::None;
+		}
+		if (!down) {
+			if (nowMs >= untilMs) {
+				over = true;
+				return Step::None;
+			}
+			if (nowMs >= fromMs) {
+				down = true;
+				return Step::Press;
+			}
+			return Step::None;
+		}
+		if (nowMs >= untilMs) {
+			down = false;
+			over = true;
+			return Step::Release;
+		}
+		return Step::None;
+	}
+
+	// Whether a key event on its way into the game is the game's own release
+	// of the held key.
+	bool Swallows(int eventKey, int action, int releaseAction) const {
+		return down && key != 0 && eventKey == static_cast<int>(key) && action == releaseAction;
+	}
+};
+
 }  // namespace blvr
