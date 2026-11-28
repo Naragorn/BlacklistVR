@@ -80,7 +80,28 @@ void TestPlace() {
 
 }  // namespace
 
+void TestWhatIsShown() {
+	std::printf("Eyes or screen\n");
+	Check(WhatToShow(1, true, true, true) == Showing::Screen, "a scene covers the game, the screen is wanted and there, straight ahead known: the screen");
+	Check(WhatToShow(1, false, true, true) == Showing::Eyes, "nothing covers the game: the eyes' pictures");
+	Check(WhatToShow(0, true, true, true) == Showing::Eyes, "the setting off: the eyes' pictures");
+	Check(WhatToShow(2, true, true, true) == Showing::Eyes, "the plane inside the eyes' pictures chosen: the eyes' pictures");
+	Check(WhatToShow(1, true, false, true) == Showing::Eyes, "the runtime has no overlays: the eyes' pictures");
+	Check(WhatToShow(1, true, true, false) == Showing::Eyes, "no reference yet: the eyes' pictures");
+
+	std::printf("The stage's part in pixels\n");
+	HudRect rect = StageRect(4326, 3368, 16.0f / 9.0f);
+	Check(rect.x == 0 && rect.width == 4326 && rect.height == 2433 && rect.y == 467, "a frame narrower than the stage: the band in its middle");
+	rect = StageRect(3440, 1440, 16.0f / 9.0f);
+	Check(rect.y == 0 && rect.height == 1440 && rect.width == 2560 && rect.x == 440, "a wider one: the pillar in its middle");
+	rect = StageRect(1920, 1080, 16.0f / 9.0f);
+	Check(rect.x == 0 && rect.y == 0 && rect.width == 1920 && rect.height == 1080, "the stage's own shape: all of it");
+	rect = StageRect(0, 1080, 16.0f / 9.0f);
+	Check(rect.width == 0 && rect.height == 0, "no frame: nothing");
+}
+
 int main() {
+	TestWhatIsShown();
 	TestCrop();
 	TestSize();
 	TestPlace();

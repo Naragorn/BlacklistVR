@@ -191,6 +191,13 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   its script presses A (`tools/pads/map.txt`, `aim-shot.txt`,
   `aim-shot-camera-down.txt`, `aim-shots-sweep.txt`). With a real device behind pad 0
   the game did not ask for the controller to be connected again in the mission.
+- **The screen in the room** (`[VR] MenuScreen=1`): the stand-in runtime has the
+  overlay table and its log (`openvr_mock.log`) says what the screen was told - made,
+  shown, hidden, every new place, width and part of its texture, and how many
+  pictures it was given. The eyes get black while it is shown, so the plugin's dumps
+  are then the screen's picture, the part the screen shows (`screen-NN.png`).
+  `tools/pads/map.txt` with `tools/poses/menu.txt` opens the Paladin's map and looks
+  over it (`win-screen`).
 - **A run ended from outside** (its process killed) cannot put the player's files
   back: the game writes `videoSettings.ini` in the player's Documents as it starts.
   The files as they were are on disk for the length of a run

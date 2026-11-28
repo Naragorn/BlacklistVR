@@ -26,6 +26,7 @@ void TestInterfaces() {
 	std::printf("Interfaces\n");
 	Check(InterfaceByName("FnTable:IVRSystem_026") == Interface::System, "the system table by its version");
 	Check(InterfaceByName("FnTable:IVRCompositor_029") == Interface::Compositor, "the compositor table by its version");
+	Check(InterfaceByName("FnTable:IVROverlay_028") == Interface::Overlay, "the overlay table by its version");
 	Check(InterfaceByName("IVRSystem_026") == Interface::None, "the C++ flavour is not there");
 	Check(InterfaceByName("FnTable:IVRSystem_027") == Interface::None, "another version is not there");
 	Check(InterfaceByName(nullptr) == Interface::None, "no name");

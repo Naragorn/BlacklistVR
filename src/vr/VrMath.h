@@ -143,6 +143,28 @@ struct EngineCamera {
 
 inline float Clamp(float value, float low, float high) { return value < low ? low : (value > high ? high : value); }
 
+// A pose given relative to the reference, as a place and three axes in the
+// engine's space: the game's own camera supplies the place (baseLocation) and
+// the heading (baseYaw, radians, the engine's sense) the reference stands
+// for, as for ToEngineCamera below.
+struct EngineAxes {
+	game::Vector location;
+	game::Vector forward, right, up;
+};
+
+inline EngineAxes AxesInEngine(const Pose& pose, const game::Vector& baseLocation, float baseYaw, float unitsPerMetre) {
+	const float c = std::cos(baseYaw);
+	const float s = std::sin(baseYaw);
+	const auto turn = [c, s](game::Vector v) { return game::Vector{v.x * c - v.y * s, v.x * s + v.y * c, v.z}; };
+	EngineAxes axes;
+	axes.forward = turn(ToEngineAxes(pose.back * -1.0f));
+	axes.right = turn(ToEngineAxes(pose.right));
+	axes.up = turn(ToEngineAxes(pose.up));
+	const game::Vector offset = turn(ToEngineAxes(pose.position * unitsPerMetre));
+	axes.location = {baseLocation.x + offset.x, baseLocation.y + offset.y, baseLocation.z + offset.z};
+	return axes;
+}
+
 inline SInt32 RadiansToRotatorUnits(float radians) {
 	const float units = radians * (game::kRotatorUnitsPerTurn / (2.0f * game::kPi));
 	return static_cast<SInt32>(units >= 0.0f ? units + 0.5f : units - 0.5f);
@@ -154,17 +176,13 @@ inline SInt32 RadiansToRotatorUnits(float radians) {
 // head's turn, tilt and lean and the eye's offset on top.
 inline EngineCamera ToEngineCamera(const Pose& pose, const game::Vector& baseLocation, float baseYaw,
                                    float unitsPerMetre) {
-	const float c = std::cos(baseYaw);
-	const float s = std::sin(baseYaw);
-	const auto turn = [c, s](game::Vector v) { return game::Vector{v.x * c - v.y * s, v.x * s + v.y * c, v.z}; };
-
-	const game::Vector forward = turn(ToEngineAxes(pose.back * -1.0f));
-	const game::Vector right = turn(ToEngineAxes(pose.right));
-	const game::Vector up = turn(ToEngineAxes(pose.up));
-	const game::Vector offset = turn(ToEngineAxes(pose.position * unitsPerMetre));
+	const EngineAxes axes = AxesInEngine(pose, baseLocation, baseYaw, unitsPerMetre);
+	const game::Vector& forward = axes.forward;
+	const game::Vector& right = axes.right;
+	const game::Vector& up = axes.up;
 
 	EngineCamera camera;
-	camera.location = {baseLocation.x + offset.x, baseLocation.y + offset.y, baseLocation.z + offset.z};
+	camera.location = axes.location;
 	// The engine's rotation matrix (pitch p, yaw y, roll r) has
 	//   forward = (cos p cos y, cos p sin y, sin p), right.z = -sin r cos p, up.z = cos r cos p.
 	camera.rotation.pitch = RadiansToRotatorUnits(std::asin(Clamp(forward.z, -1.0f, 1.0f)));

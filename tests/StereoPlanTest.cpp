@@ -44,6 +44,17 @@ void TestTicks() {
 
 // Which eye's picture a render presents: the view it submits, or - with the
 // game's antialiasing that shows a frame late - the view of the render before.
+void TestScreen() {
+	std::printf("A screen in the room\n");
+	const TickPlan plan = PlanScreen();
+	Check(plan.count == 1 && plan.views[0] == kViewScreen, "one render a tick: the game's own view of its frame");
+	Check(kViewScreen != kLeft && kViewScreen != kRight && kViewScreen != kViewFlush && kViewScreen != kNoEye,
+	      "a view of its own - no eye's, not the flush");
+	Check(ShownEye(kViewScreen, kLeft, 0) == kNoEye && ShownEye(kViewScreen, kViewScreen, 1) == kNoEye,
+	      "its picture is no eye's, whatever the antialiasing");
+	Check(ShownEye(kLeft, kViewScreen, 1) == kNoEye, "nor is the first picture after it, a view behind");
+}
+
 void TestShown() {
 	std::printf("The picture a render presents\n");
 	Check(ShownEye(kLeft, kRight, 0) == kLeft && ShownEye(kRight, kLeft, 0) == kRight, "at once: the eye whose view it submits");
@@ -128,6 +139,7 @@ int main() {
 	TestViewsBehind();
 	TestFlush();
 	TestMonitor();
+	TestScreen();
 	TestSubmit();
 	TestNames();
 	if (g_failures != 0) {

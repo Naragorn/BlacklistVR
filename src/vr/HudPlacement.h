@@ -70,6 +70,55 @@ inline bool PlaneStands(bool menuScreen, bool covered, bool referenceKnown) {
 	return menuScreen && covered && referenceKnown;
 }
 
+// The game's marks on the world - on a person marked, on an objective - are
+// drawn by the interface, at the place of the stage where the game's own
+// camera sees the point. On a plane that goes with the head that place means
+// nothing. Where the point lies on the stage as the HEAD sees it: `right`,
+// `up` and `ahead` say where it is from the head, along the head's own axes,
+// in any one unit; u and v are fractions of the stage, across from the left
+// and down from the top. A point outside the plane's reach comes out beyond
+// 0..1, for the game to deal with as it does with a point off its picture;
+// one behind the head lies far off the side it is on, and is not ahead.
+struct StagePoint {
+	float u = 0.5f, v = 0.5f;
+	bool ahead = false;
+};
+
+inline StagePoint PointOnStage(const HudPlane& plane, float right, float up, float ahead) {
+	StagePoint point;
+	if (!(ahead > 1e-4f)) {
+		point.u = right < 0.0f ? -9.0f : 10.0f;
+		return point;
+	}
+	const float aspect = plane.aspect > 1e-3f ? plane.aspect : 16.0f / 9.0f;
+	const float toRadians = 3.14159265358979f / 180.0f;
+	const float halfWidth = std::tan(Clamp(plane.widthDegrees, 1.0f, 178.0f) * 0.5f * toRadians);
+	const float lower = std::tan(Clamp(plane.lowerDegrees, -89.0f, 89.0f) * toRadians);
+	point.ahead = true;
+	point.u = 0.5f + (right / ahead) / (2.0f * halfWidth);
+	point.v = 0.5f - (up / ahead + lower) / (2.0f * halfWidth / aspect);
+	return point;
+}
+
+// The place the interface is told for a point of the world. x, y: where the
+// game's own camera sees the point, in the viewport's pixels - what the game
+// would go by. Only a point that camera has in its picture is moved: whether
+// a thing is "on the screen" stays the game's own decision (it shows a prompt
+// and takes its key by that - with the SMI's prompt placed off the stage the
+// map did not open, run win-marks-camera0 of 15:08). A point that is moved
+// stays on the stage: where the head sees it, or at the stage's edge on that
+// side. True when it was moved.
+inline bool MarkByHead(float& x, float& y, float viewportWidth, float viewportHeight, const StagePoint& point) {
+	if (!(viewportWidth > 0.0f) || !(viewportHeight > 0.0f) || x < 0.0f || y < 0.0f || x > viewportWidth ||
+	    y > viewportHeight) {
+		return false;
+	}
+	constexpr float kEdge = 0.03f;
+	x = Clamp(point.u, kEdge, 1.0f - kEdge) * viewportWidth;
+	y = Clamp(point.v, kEdge, 1.0f - kEdge) * viewportHeight;
+	return true;
+}
+
 // eyeInHead: the eye's pose in the head (IVRSystem::GetEyeToHeadTransform).
 // centreInHead: the plane's middle in the head's axes (PlaneCentreAhead,
 // PlaneCentreInRoom). Without a picture or a frustum: an empty rectangle. A

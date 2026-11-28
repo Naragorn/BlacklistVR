@@ -167,20 +167,33 @@ tap is planted only once a runtime runs, so that without a headset the Fusion Mo
 finds the site as the game left it.
 
 The game's own interface over the world goes with the head: its reticle is the aim.
-A scene that covers the game - a menu, a dialog, a loading screen; the interface's
-manager says when (game/Sites.h, CoveredScenes) - stands in the room instead, ahead of
-the recenter reference, like a cinema screen (`[VR] MenuScreen`, on): the head looks
-over it. Only the rectangle's place in the picture follows the head; it stays upright
-and as large as from straight on, because a viewport can be neither tilted nor a
-trapezium, and where the head has turned further than the picture reaches (some 20
-degrees to a side with the default width) it stops at the picture's edge and comes
-along. A screen that the runtime draws itself (an overlay) would not have those
-limits; it needs the interface in a texture of its own, which the game does not give.
+What the interface draws on a point of the world - a mark on a person, an objective -
+it places where the game's own camera sees the point; on a plane that goes with the
+head that means nothing, so the place it is told is where the point lies on the plane
+as the head sees it (game/Sites.h, WorldToViewport; `vr/HudPlacement.h`,
+PointOnStage), and the mark stands on the thing it marks.
 
-A frame presented outside the eye render - a loading screen drawn by the loading
-thread, a film - is shown to both eyes as it is, flat, and paced by the compositor
-(`FlatFrame` in Director.cpp). Its interface is drawn where the plane stands in the
-room, as a menu's.
+A scene that covers the game - a menu, a dialog, a loading screen; the interface's
+manager says when (game/Sites.h, CoveredScenes) - is shown on a screen in the room
+(`[VR] MenuScreen=1`, the default; `vr/FlatScreen.h`): an overlay, which the runtime
+draws itself into each eye from the head's pose of the moment, ahead of the recenter
+reference, as wide as the interface's plane. It stands still whatever the head does -
+no tilt with the head, no following. For as long, a tick is one render of the game's
+own view of its frame, as on a monitor; the screen shows the stage's part of that
+picture, the eyes get black, and the gaze does not aim (the camera's word stays the
+camera's, or the picture on the screen would turn with the head). A frame presented
+outside the eye render - a loading screen drawn by the loading thread, a film - goes
+to the same screen (`FlatFrame` in Director.cpp). The picture is a copy of the back
+buffer in a texture the compositor's process can open (a DXGI share handle); a runtime
+without overlays, or one that refuses the picture five times in a row, gets the menus
+in the eyes' pictures instead.
+
+`MenuScreen=2` keeps what covers the game inside the eyes' pictures, with the world
+around it: the interface's viewport is moved to where the plane stands in the room.
+Only the rectangle's place follows the head; it stays upright in the picture - it
+tilts with the head - and where the head has turned further than the picture reaches
+(some 20 degrees to a side with the default width) it comes along. A viewport can be
+neither tilted nor a trapezium.
 
 ## Module map
 

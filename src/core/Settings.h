@@ -55,10 +55,15 @@ struct Settings {
 	float hudDistance = 2.0f;
 	float hudWidth = 70.0f;
 	float hudLower = 0.0f;
-	// 1: a menu, a dialog or a loading screen stands in the room like a
-	// screen one sits before - the head looks over it. 0: it goes with the
-	// head as the HUD does.
-	bool menuScreen = true;
+	// What covers the game - a menu, a dialog, a loading screen:
+	// 1: is shown on a screen in the room, as on a cinema's - it stands
+	//    still whatever the head does, and the world's picture is taken away
+	//    for as long (vr/FlatScreen.h);
+	// 2: stays a part of the eyes' pictures, on a plane that keeps its place
+	//    while the head turns a little (vr/HudPlacement.h) - the world shows
+	//    around it; the plane tilts with the head;
+	// 0: goes with the head as the HUD does.
+	UInt32 menuScreen = 1;
 
 	// [Debug]
 	// A file beside BlacklistVR.asi loaded in place of openvr_api.dll: the
@@ -121,6 +126,10 @@ struct Settings {
 	// 1: the reticle stays where the game draws it. For measuring what
 	// moving it to the stage's middle does.
 	bool gazeSkipsReticle = false;
+	// 1: what the interface draws on a point of the world stays where the
+	// game's camera sees the point. For measuring what placing it by the
+	// head does.
+	bool marksByCamera = false;
 	// How many of the game's key events (its viewport's CauseInputEvent, the
 	// axes left out) are written to the log: which keys reach the game, and
 	// as what. 0: none.

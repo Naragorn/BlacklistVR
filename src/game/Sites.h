@@ -233,6 +233,20 @@ enum class Site : UInt32 {
 	// trace ran with the camera's own aim. Detoured: the aim rotation is the
 	// gaze for the length of the call (vr/GazeHooks.cpp).
 	AimTrace,                  // 0x00D8EF50 / 0x01024A50
+	// FVector* WorldToViewport(cameraActor, out, worldPoint): thiscall, ret
+	// 8. Where a point of the world lies in the viewport's pixels, as the
+	// game's own camera sees it: the camera's kept scene (+7E8h) projects it
+	// (0x00D4CCE0). One caller, the interface's own world-to-viewport
+	// (0x01A5B0E0), whose answer goes through the viewport-to-stage step
+	// (0x01A61D50; the Fusion Fix names it UI::HudScene::
+	// GetViewport2MoviePosition: "a viewport position stretched over the
+	// 1280x720 stage") to sixteen places that draw something on a point of
+	// the world (from 0x018E1A6B on). Read in the decompiles. MEASURED: run
+	// win-marks-camera0 (docs/status.md). Detoured: while the gaze aims, a
+	// point the game's camera has in its picture is answered with where it
+	// lies on the interface's plane as the head sees it (vr/HudPlacement.h,
+	// PointOnStage, MarkByHead).
+	WorldToViewport,           // 0x00D61700 / 0x00FF72C0
 	// float* ReticlePlace(cameraActor, out): thiscall, ret 4. Where the
 	// reticle is, in the viewport's pixels: the place the camera object keeps
 	// at +BCCh (game/EngineLayout.h), or the viewport's middle in another
@@ -342,6 +356,8 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"AimTrace",
 	 "83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC 6A FF 68 ? ? ? ? 64 A1 00 00 00 00 50 53 81 EC ? ? 00 00 A1 ? ? ? ? 33 C5 89 45 EC 56 57 50 8D 45 F4 64 A3 00 00 00 00 8B F1 8B 46 1C 8D 90 B4 06 00 00 8D 88 6C 06 00 00 8D B8 24 06 00 00",
 	 -6, 1, 0, nullptr, 0},
+	{"WorldToViewport", "8B 88 1C 06 00 00 85 C9 74 ? 8B 80 E8 07 00 00 85 C0 74 ? 8B 55 0C 56 8B 75 08 52 50 56 E8", -5, 1, 0,
+	 nullptr, 0},
 	{"ReticlePlace",
 	 "83 BE 1C 06 00 00 00 74 ? E8 ? ? ? ? F6 80 EC 00 00 00 10 74 ? 8B 86 1C 06 00 00 8B 48 20 8B 89 54 03 00 00 66 0F 6E 81 A0 04 00 00",
 	 -6, 1, 0, nullptr, 0},
@@ -387,6 +403,8 @@ inline constexpr UInt8 kCameraLookEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10
 inline constexpr UInt8 kMoveDirectionEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x44};
 //   AimTrace:       push ebx; mov ebx, esp; sub esp, 8 (as SubmitView)
 inline constexpr UInt8 kAimTraceEntry[6] = {0x53, 0x8B, 0xDC, 0x83, 0xEC, 0x08};
+//   WorldToViewport: push ebp; mov ebp, esp; mov eax, ecx
+inline constexpr UInt8 kWorldToViewportEntry[5] = {0x55, 0x8B, 0xEC, 0x8B, 0xC1};
 //   ReticlePlace:   push ebp; mov ebp, esp; push esi; mov esi, ecx
 inline constexpr UInt8 kReticlePlaceEntry[6] = {0x55, 0x8B, 0xEC, 0x56, 0x8B, 0xF1};
 //   CoveredScenes:  mov [esi+52Ch], bl

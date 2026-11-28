@@ -14,6 +14,14 @@ namespace {
 HMODULE g_library = nullptr;
 const openvr::IVRSystemFnTable* g_system = nullptr;
 const openvr::IVRCompositorFnTable* g_compositor = nullptr;
+const openvr::IVROverlayFnTable* g_overlay = nullptr;
+openvr::VROverlayHandle g_screen = openvr::kOverlayHandleInvalid;
+bool g_screenShown = false;
+// Pictures the runtime refused in a row. After a few the screen is given up
+// for the session: what would go to it stays in the eyes' pictures, rather
+// than the player sitting before nothing.
+UInt32 g_screenRefusals = 0;
+constexpr UInt32 kScreenRefusalsAllowed = 5;
 HeadsetInfo g_headset;
 bool g_active = false;
 
@@ -86,7 +94,75 @@ void ReadHeadset() {
 	         g_headset.eyeHeight, g_headset.displayHz);
 }
 
+// The screen in the room: one overlay, made at the start. Without the
+// overlay table, or where the runtime refuses, there is none, and what would
+// go to it stays in the eyes' pictures.
+void MakeScreen(openvr::VR_GetGenericInterfaceFn getInterface) {
+	int error = 0;
+	g_overlay = static_cast<const openvr::IVROverlayFnTable*>(getInterface(openvr::kIVROverlayFnTableVersion, &error));
+	if (g_overlay == nullptr || g_overlay->CreateOverlay == nullptr) {
+		g_overlay = nullptr;
+		BLVR_LOG("OpenVR: the runtime has no %s (error %d) - no screen in the room", openvr::kIVROverlayFnTableVersion, error);
+		return;
+	}
+	const int made = g_overlay->CreateOverlay("blacklistvr.screen", "BlacklistVR Screen", &g_screen);
+	if (made != openvr::kOverlayErrorNone || g_screen == openvr::kOverlayHandleInvalid) {
+		g_screen = openvr::kOverlayHandleInvalid;
+		BLVR_LOG("OpenVR: the screen in the room is refused (overlay error %d)", made);
+		return;
+	}
+	// The picture is a copy of the game's frame: its alpha is whatever the
+	// game left there.
+	const int flagged = g_overlay->SetOverlayFlag(g_screen, openvr::kOverlayFlagIgnoreTextureAlpha, true);
+	BLVR_LOG("OpenVR: a screen in the room (an overlay; the flag for its alpha answers %d)", flagged);
+}
+
 }  // namespace
+
+bool ScreenReady() {
+	return g_overlay != nullptr && g_screen != openvr::kOverlayHandleInvalid && g_screenRefusals < kScreenRefusalsAllowed;
+}
+
+int ShowScreen(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres) {
+	if (!ScreenReady() || sharedHandle == nullptr) {
+		return -1;
+	}
+	const openvr::HmdMatrix34 place = ToMatrix(inRoom);
+	const openvr::VRTextureBounds bounds{part.uMin, part.vMin, part.uMax, part.vMax};
+	openvr::Texture texture{};
+	texture.handle = sharedHandle;
+	texture.type = openvr::kTextureTypeDxgiSharedHandle;
+	texture.colorSpace = openvr::kColorSpaceGamma;
+	g_overlay->SetOverlayWidthInMeters(g_screen, widthMetres);
+	g_overlay->SetOverlayTextureBounds(g_screen, &bounds);
+	g_overlay->SetOverlayTransformAbsolute(g_screen, openvr::kTrackingUniverseSeated, &place);
+	int error = g_overlay->SetOverlayTexture(g_screen, &texture);
+	if (error == openvr::kOverlayErrorNone && !g_screenShown) {
+		error = g_overlay->ShowOverlay(g_screen);
+		g_screenShown = error == openvr::kOverlayErrorNone;
+	}
+	static int s_lastError = 0;
+	if (error != s_lastError) {
+		s_lastError = error;
+		BLVR_LOG("OpenVR: the screen in the room answers %d", error);
+	}
+	g_screenRefusals = error == openvr::kOverlayErrorNone ? 0 : g_screenRefusals + 1;
+	if (g_screenRefusals == kScreenRefusalsAllowed) {
+		BLVR_LOG("OpenVR: the runtime refused the screen's picture %u times in a row - no screen in the room this session; "
+		         "menus stay in the eyes' pictures",
+		         kScreenRefusalsAllowed);
+		g_overlay->HideOverlay(g_screen);
+		g_screenShown = false;
+	}
+	return error;
+}
+
+void HideScreen() {
+	if (ScreenReady() && g_screenShown) {
+		g_overlay->HideOverlay(g_screen);
+	}
+	g_screenShown = false;
+}
 
 bool StartRuntime(const char* library) {
 	if (g_active) {
@@ -128,6 +204,7 @@ bool StartRuntime(const char* library) {
 		BLVR_LOG("OpenVR: the runtime recommends no eye size - the game runs flat");
 		return false;
 	}
+	MakeScreen(getInterface);
 	g_active = true;
 	return true;
 }

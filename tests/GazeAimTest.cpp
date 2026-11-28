@@ -62,13 +62,16 @@ void TestWhyNot() {
 	state.cinematic = true;
 	Check(WhyNot(state) == GazeRefusal::Cinematic, "a camera, but the game directs it");
 	state.cinematic = false;
+	state.onScreen = true;
+	Check(WhyNot(state) == GazeRefusal::OnScreen, "a menu on the screen in the room: nothing to aim at");
+	state.onScreen = false;
 	Check(WhyNot(state) == GazeRefusal::NoReference, "the player's camera, no reference yet");
 	state.reference = true;
 	Check(WhyNot(state) == GazeRefusal::NoHeadPose, "a reference, no head pose");
 	state.headPose = true;
 	Check(WhyNot(state) == GazeRefusal::None && GazeAims(state), "everything there: it aims");
-	const GazeRefusal all[6] = {GazeRefusal::None, GazeRefusal::Off, GazeRefusal::NoCamera, GazeRefusal::Cinematic,
-	                            GazeRefusal::NoReference, GazeRefusal::NoHeadPose};
+	const GazeRefusal all[7] = {GazeRefusal::None, GazeRefusal::Off, GazeRefusal::NoCamera, GazeRefusal::Cinematic,
+	                            GazeRefusal::OnScreen, GazeRefusal::NoReference, GazeRefusal::NoHeadPose};
 	bool named = true;
 	for (const GazeRefusal refusal : all) {
 		named = named && RefusalText(refusal) != nullptr && RefusalText(refusal)[0] != '\0';

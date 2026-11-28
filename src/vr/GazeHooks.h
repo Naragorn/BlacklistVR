@@ -29,6 +29,9 @@ struct GazeHost {
 	// The actor the player's view is rendered for (the player's figure), or
 	// null; for the log only.
 	void* (*viewActor)() = nullptr;
+	// Whether a menu covers the game and is shown on the screen in the room
+	// (vr/FlatScreen.h): the game's own view is then what the screen shows.
+	bool (*onScreen)() = nullptr;
 };
 
 void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, const GazeHost& host);

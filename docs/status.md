@@ -1,9 +1,9 @@
 # Status
 
-As of 2026-11-28, 14:30. "Measured" means a harness run named here shows it (the runs
+As of 2026-11-28, 15:40. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
-**Seen in a headset three times** (the player, Pimax Dream Air). 2026-11-27, 20:21: a
+**Seen in a headset four times** (the player, Pimax Dream Air). 2026-11-27, 20:21: a
 picture, in stereo, the head moves the view - and the player's own figure seen double;
 the eyes' pictures were each the other eye's. 21:14, with that fixed and the game at
 the display's rate: "perfect" - the figure single, the picture smooth; F9 did nothing,
@@ -19,6 +19,17 @@ and measured in the harness since (below) and **not yet seen in a headset**:
   screen;
 - up and down on mouse or stick is to let the camera float up or down, as in Luke
   Ross's mods.
+
+2026-11-28, 14:32, eleven minutes with those three changes
+(`artifacts/runs/play-test/20261128-143234`): "everything seems to work". Three things
+said then, rebuilt and measured in the harness since and again **not yet seen in a
+headset**:
+
+- the main menu and the screens tilt with the headset - they are to stand before the
+  player like a cinema screen, without moving;
+- higher antialiasing, if it can be had (below: what each mode costs);
+- the marks on people marked stick to the headset and say nothing - they are to
+  stand on the people.
 
 The work runs on the Windows installation now (docs/harness.md, "On Windows"); the runs
 of the morning were made on Linux.
@@ -113,13 +124,31 @@ of the morning were made on Linux.
   their horizon. With `[VR] CameraUpDown=0` (`win-updown-0`) pitch and place stay as
   they are; sideways the camera turns in both. For the mouse the same hold was
   measured before (`win-pitch-held`, `win-pitch-free`).
-- **A menu stands in the room** (`win-menu-screen-1`, the Paladin's map open, the
-  head 12 degrees left, 12 right, 10 up): the map's plane moves the other way in the
-  eye's picture, with the room behind it, and is as large as before; with
-  `[VR] MenuScreen=0` (`win-menu-screen-0`) it keeps its place in the picture
-  whatever the head does. When a scene covers the game the interface's manager says
-  (docs/engine.md); in the Paladin without the map nothing covers it and the HUD
-  goes with the head.
+- **A menu is shown on a screen in the room, which does not move** (`win-screen`,
+  `[VR] MenuScreen=1`, the Paladin's map open, the head 12 degrees left, 12 right, 10
+  up): the stand-in runtime's log has the screen - an overlay - made once, 2.801 m
+  wide, at (0, 1.2, -2) m with its right (1 0 0) and its up (0 1 0), showing v 0.2219
+  to 0.7781 of its texture, and no second place for it while the head turned; 450
+  pictures every six seconds. The pictures are the game's own flat view, 2986x1680,
+  the same whatever the head does (`screen-02.png`, `screen-04.png`). The start
+  screens and the loading thread's frames go to the same screen, and a run through
+  the map, the briefing, the loadout and the loading screen into the mission passes
+  it four times (`win-marks-camera1`). When a scene covers the game the interface's
+  manager says (docs/engine.md). **Unverified in a headset:** that SteamVR takes the
+  shared texture and that its alpha is ignored (docs/architecture.md).
+  With `MenuScreen=2` the menu stays in the eyes' pictures on a plane that keeps its
+  place for small turns of the head (`win-menu-screen-1` of 13:54); the headset look
+  of 14:32 found it tilting with the head.
+- **The game's marks stand on what they mark** (`win-marks-camera1`, `-camera0`, a
+  mission, the objective's mark, the left eye's picture at 500 pixels): placed by the
+  game's camera the mark keeps its place in the picture, (295, 200), with the head
+  straight, 15 degrees left, 15 right and 10 down; placed by the head it lies at
+  (295, 200), (360, 200), (225, 205) and (295, 160) - over the same far building each
+  time. In the viewport's pixels the game's camera has the point at (1413, 1435)
+  throughout; the head at (1379, 1392), (1944, 1390), (797, 1386), (1376, 712). A
+  point is moved only while the game's camera has it in its picture, and then stays
+  on the stage - with every point moved, the Paladin's map no longer opened
+  (`win-marks-camera0` of 15:08: the prompt's point lay off the stage).
 - **The recenter key** (`win-recenter`, `win-gaze-final`): F9, posted to the game's
   window while the scripted head is turned 40 degrees right, makes that "straight
   ahead" (reference heading -40.0 degrees). It is taken from the key events the game
@@ -136,6 +165,24 @@ of the morning were made on Linux.
   the briefing, the loadout, the film and the loading screen into "Standort F", with
   keys alone; docs/harness.md, "Into a mission"). On the game's thread a tick's two
   renders take 6.0 to 6.7 and 3.3 ms there (the stand-ins, 2026-11-28).
+- **What the game's antialiasing costs** (the Paladin, the stand-in Dream Air,
+  4326x3368, the graphics card's time from its first to its last command of a tick -
+  an upper bound, some 3 ms over what SteamVR's compositor reports for the same
+  scene; `win-aa-hub-0` to `-5`, `win-ao-hub-13`, `-23`):
+
+  | `[VR] Antialiasing` | The game's name for it (derived, docs/engine.md) | The card, ms a tick | Ticks a second (of 72) |
+  | --- | --- | --- | --- |
+  | 0 | off | 7.7 | 71 |
+  | 1 (the session's default) | FXAA | 8.7 | 72 |
+  | 2 | MSAA 2x | 13.7 | 71 |
+  | 3 | MSAA 4x | 27.5 | 36 |
+  | 4 | TXAA 2x | 29.1 | 34 |
+  | 5 | TXAA 4x | 34.6 | 29 |
+
+  Ambient occlusion 13 or 23 with antialiasing 1: 15.0 and 14.2 ms. In the player's
+  sessions the compositor reports 6.1 ms a frame in the middle and 8.6 at most (the
+  play test of 14:32), of 11.1 at 90 a second: MSAA 2x, some 5 ms more, does not fit
+  where the mission is heaviest.
 - **90 pictures a second in a mission against SteamVR** (the play test of 12:43, the
   Dream Air, 4326x3368, a street mission of the player's own save): 51 of 59
   five-second stretches at 90 ticks a second; a tick's two renders 3.3 and 2.9 ms on
@@ -167,15 +214,17 @@ of the morning were made on Linux.
 
 ## Open, in the order planned
 
-1. **A fourth look in the headset**: a shot at something near with the head turned
-   away from the camera; the reticle's place against where the shot strikes; the
-   camera's rise and fall with stick and mouse; a menu as a screen in the room (the
-   map, the pause menu, a loading screen). Needs the player.
-2. The menu screen's limits: it stays upright when the head tilts, is not a trapezium
-   from the side, and comes along once the head has turned some 20 degrees to a side
-   (docs/architecture.md). Whether that is enough is the player's to say; a screen the
-   runtime draws itself would lift them and needs the interface in a texture of its
-   own.
+1. **A fifth look in the headset**: the menus, films and loading screens on the
+   screen in the room (whether SteamVR shows it at all, whether it is opaque, how
+   going into and out of a menu looks); the marks on people marked. Needs the player.
+2. **The VR settings in the game's own options** (the player's decision of
+   2026-11-28): through the "Plugins" entry the current Fusion Fix adds to the options
+   for every plugin that describes its settings (ASI Settings 1.0,
+   github.com/ThirteenAG/FusionFixUtils, `asi_settings/SPEC.md`: a description and
+   its texts as resources, the export `AsiSettings_GetApi`, the settings file in the
+   specification's format). Needs the settings to apply at run time, and the current
+   Fusion Fix in place of the Fusion Mod of 2024 the player has - beside which the
+   plugin has not run yet.
 3. **A gamepad** - the sticks, the buttons, the left trigger's aiming, the recenter:
    measured with the harness's stand-in pad and played by the player with a real one
    (docs/engine.md, docs/harness.md). The mark and execute and the cover moves pick
@@ -187,7 +236,8 @@ of the morning were made on Linux.
 5. The mouse in the menus: the frame and the window differ in size.
 6. A run beside the current Fusion Fix: it scales the interface's projection where the
    Fusion Mod of 2024 cuts the viewport; the plane's shape follows what stands at the
-   site (`vr/HudPlacement.h`, `ShapeFor`) - read in its source, not run.
+   site (`vr/HudPlacement.h`, `ShapeFor`) - read in its source, not run. It also hooks
+   the reticle's place, which the plugin detours too (chained, not run).
 7. Comfort settings.
 8. Single pass: no case for it now. Against SteamVR a mission's two renders take 6.2
    ms of the tick's 11.1 on the game's thread and the tick waits 3.5 ms for the

@@ -239,9 +239,67 @@ void TestInRoom() {
 	Check(!PlaneStands(true, true, false), "no reference yet: with the head");
 }
 
+void TestPointOnStage() {
+	std::printf("A point of the world on the stage\n");
+	HudPlane plane;
+	plane.distance = 2.0f;
+	plane.widthDegrees = 53.130102f;  // half a tangent to each side
+	plane.aspect = 2.0f;              // a quarter of a tangent up and down
+	StagePoint point = PointOnStage(plane, 0.0f, 0.0f, 10.0f);
+	Check(point.ahead && Near(point.u, 0.5f) && Near(point.v, 0.5f), "straight ahead of the head: the stage's middle");
+	point = PointOnStage(plane, 5.0f, 0.0f, 10.0f);
+	Check(Near(point.u, 1.0f) && Near(point.v, 0.5f), "half a tangent to the right: the stage's right edge");
+	point = PointOnStage(plane, -2.5f, 0.0f, 10.0f);
+	Check(Near(point.u, 0.25f), "a quarter of a tangent to the left: a quarter of the way in");
+	point = PointOnStage(plane, 0.0f, 2.5f, 10.0f);
+	Check(Near(point.v, 0.0f) && Near(point.u, 0.5f), "a quarter of a tangent up: the stage's top edge");
+	point = PointOnStage(plane, 0.0f, -1.25f, 10.0f);
+	Check(Near(point.v, 0.75f), "below: lower on the stage");
+	point = PointOnStage(plane, 500.0f, 0.0f, 1000.0f);
+	Check(Near(point.u, 1.0f), "how far away does not matter, only the direction");
+	point = PointOnStage(plane, 20.0f, 0.0f, 10.0f);
+	Check(point.ahead && point.u > 1.0f, "further to the side than the plane reaches: off the stage, for the game to deal with");
+
+	point = PointOnStage(plane, 1.0f, 0.0f, -5.0f);
+	Check(!point.ahead && point.u > 5.0f, "behind the head, to the right: far off the stage's right");
+	point = PointOnStage(plane, -1.0f, 0.0f, -5.0f);
+	Check(!point.ahead && point.u < -5.0f, "behind, to the left: far off its left");
+	point = PointOnStage(plane, 0.0f, 0.0f, 0.0f);
+	Check(!point.ahead, "at the head itself: nowhere ahead");
+
+	std::printf("Where the mark is put\n");
+	// A viewport of 2000x1000 pixels.
+	float x = 1200.0f, y = 400.0f;
+	Check(MarkByHead(x, y, 2000.0f, 1000.0f, PointOnStage(plane, -2.5f, 0.0f, 10.0f)) && Near(x, 500.0f) && Near(y, 500.0f),
+	      "a point the game's camera has in its picture: put where the head sees it");
+	x = 1200.0f, y = 400.0f;
+	Check(MarkByHead(x, y, 2000.0f, 1000.0f, PointOnStage(plane, 20.0f, 0.0f, 10.0f)) && Near(x, 1940.0f) && Near(y, 500.0f),
+	      "beyond the plane's reach for the head: held at the stage's edge on that side - it stays in the picture for the game");
+	x = 1200.0f, y = 400.0f;
+	Check(MarkByHead(x, y, 2000.0f, 1000.0f, PointOnStage(plane, 0.0f, -20.0f, 10.0f)) && Near(y, 970.0f), "below it: at the lower edge");
+	x = 1200.0f, y = 400.0f;
+	Check(MarkByHead(x, y, 2000.0f, 1000.0f, PointOnStage(plane, -1.0f, 0.0f, -5.0f)) && Near(x, 60.0f), "behind the head, to the left: at the left edge");
+	x = 2500.0f, y = 400.0f;
+	Check(!MarkByHead(x, y, 2000.0f, 1000.0f, PointOnStage(plane, 0.0f, 0.0f, 10.0f)) && x == 2500.0f && y == 400.0f,
+	      "a point off the game's own picture: left as it is - what the game does with such a point stays the game's");
+	x = 1200.0f, y = -1.0f;
+	Check(!MarkByHead(x, y, 2000.0f, 1000.0f, PointOnStage(plane, 0.0f, 0.0f, 10.0f)) && y == -1.0f, "above its picture: left as well");
+	x = 0.0f, y = 1000.0f;
+	Check(MarkByHead(x, y, 2000.0f, 1000.0f, PointOnStage(plane, 0.0f, 0.0f, 10.0f)) && Near(x, 1000.0f), "on its very edge counts as in it");
+	x = 5.0f, y = 5.0f;
+	Check(!MarkByHead(x, y, 0.0f, 1000.0f, PointOnStage(plane, 0.0f, 0.0f, 10.0f)) && x == 5.0f, "no viewport: nothing");
+
+	plane.lowerDegrees = 14.036243f;  // a quarter of a tangent below straight ahead
+	point = PointOnStage(plane, 0.0f, 0.0f, 10.0f);
+	Check(Near(point.v, 0.0f), "a plane set a quarter of a tangent lower: straight ahead is its top edge");
+	point = PointOnStage(plane, 0.0f, -2.5f, 10.0f);
+	Check(Near(point.v, 0.5f), "and its middle is where the head looks that much down");
+}
+
 }  // namespace
 
 int main() {
+	TestPointOnStage();
 	TestInRoom();
 	TestOnePictureForBothEyes();
 	TestShape();

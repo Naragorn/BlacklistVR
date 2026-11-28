@@ -42,6 +42,18 @@ bool HeadPoseNow(float secondsFromNow, openvr::HmdMatrix34& head);
 // the head is now. Returns the compositor's error code, 0 for none.
 int SubmitEye(int eye, void* texture, const EyeBounds& bounds, const openvr::HmdMatrix34* renderedWith);
 
+// The screen in the room (vr/FlatScreen.h): an overlay, which the runtime
+// draws itself into each eye from the head's pose of the moment. Whether the
+// runtime gave one.
+bool ScreenReady();
+
+// Shows the screen: `sharedHandle` is the DXGI share handle of its picture,
+// `part` the part of the picture it shows, `inRoom` where it stands in
+// tracking space, `widthMetres` how wide it is. The runtime's error, 0 for
+// none; the log says the first error and when it is over.
+int ShowScreen(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres);
+void HideScreen();
+
 // What the compositor measured about the last frame it has figures for: the
 // GPU time of the game's render as it saw it, and how often the frame was
 // shown. False when the runtime has none (the stand-in).

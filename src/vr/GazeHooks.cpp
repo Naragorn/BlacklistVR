@@ -12,6 +12,7 @@
 #include "game/EngineLayout.h"
 #include "game/TickTap.h"
 #include "vr/GazeAim.h"
+#include "vr/HudPlacement.h"
 #include "vr/Runtime.h"
 
 namespace blvr::vr {
@@ -44,6 +45,16 @@ CameraLookFn g_cameraLook = nullptr;
 CameraTickFn g_cameraTick = nullptr;
 AimTraceFn g_aimTrace = nullptr;
 ReticlePlaceFn g_reticlePlace = nullptr;
+// thiscall on the camera's actor, ret 8.
+using WorldToViewportFn = Vector*(__thiscall*)(void*, Vector*, const Vector*);
+WorldToViewportFn g_worldToViewport = nullptr;
+// The last point the interface asked about, for the log: where it is, where
+// the game's camera sees it in the viewport, and where it was put.
+struct MarkSeen {
+	bool any = false;
+	Vector world{}, games{}, heads{};
+};
+MarkSeen g_mark;
 JoyAxisFn g_joyAxis = nullptr;
 // Whether the gaze was put into the camera actor's rotation (CameraTickHook),
 // what was put there, and the camera's own heading it stands on. Kept until
@@ -271,6 +282,44 @@ Vector* __fastcall ReticlePlaceHook(void* actor, void*, Vector* out) {
 	return answer;
 }
 
+// Where a point of the world lies in the viewport, asked by the interface
+// for what it draws on that point - a mark on a person, an objective
+// (game/Sites.h, WorldToViewport). The interface is on a plane that goes with
+// the head, so while the gaze aims the answer is where the point lies on that
+// plane as the head sees it: the mark then stands on the thing it marks.
+Vector* __fastcall WorldToViewportHook(void* actor, void*, Vector* out, const Vector* world) {
+	Vector* answer = g_worldToViewport(actor, out, world);
+	if (out == nullptr || world == nullptr || g.camera == nullptr || g.viewport == nullptr || g_settings.marksByCamera ||
+	    !GazeAnswers(g.aims, 0, actor, g.actor, GetCurrentThreadId(), g.thread)) {
+		return answer;
+	}
+	const float width = static_cast<float>(Field<SInt32>(g.viewport, game::kViewportSizeX));
+	const float height = static_cast<float>(Field<SInt32>(g.viewport, game::kViewportSizeY));
+	if (!(width > 0.0f) || !(height > 0.0f)) {
+		return answer;
+	}
+	// The head as the eyes' pictures are built on it: the camera's place and
+	// heading, the head's turn and lean on top (vr/Director.cpp).
+	const SInt32 heading = Field<Rotator>(g.camera, game::kCameraWorkingRotation).yaw;
+	const EngineAxes head = AxesInEngine(g.head, Field<Vector>(g.camera, game::kCameraLocation),
+	                                     game::RotatorUnitsToRadians(heading), g_settings.worldUnitsPerMetre);
+	const Vector to = {world->x - head.location.x, world->y - head.location.y, world->z - head.location.z};
+	const auto along = [&to](const Vector& axis) { return to.x * axis.x + to.y * axis.y + to.z * axis.z; };
+	HudPlane plane;
+	plane.distance = g_settings.hudDistance;
+	plane.widthDegrees = g_settings.hudWidth;
+	plane.lowerDegrees = g_settings.hudLower;
+	const StagePoint point = PointOnStage(plane, along(head.right), along(head.up), along(head.forward));
+	const Vector games = *out;
+	if (MarkByHead(out->x, out->y, width, height, point)) {
+		g_mark.any = true;
+		g_mark.world = *world;
+		g_mark.games = games;
+		g_mark.heads = *out;
+	}
+	return answer;
+}
+
 // The camera about to turn by the player's look input (game/Sites.h,
 // CameraLook). With [VR] CameraUpDown=0 the up-and-down part of that input
 // is taken out here while the gaze aims, for the player's own camera: the
@@ -350,6 +399,12 @@ void LogGaze(void* controller, void* camera) {
 	         g_gazeInActor ? "the gaze was put there" : "the camera's own",
 	         Field<Rotator>(camera, game::kCameraAimRotation).yaw, Field<Rotator>(camera, game::kCameraAimRotation).pitch,
 	         facing.yaw, known ? "" : " (not known)", struck);
+	if (g_mark.any) {
+		g_mark.any = false;
+		BLVR_LOG("Marks: the last point of the game's picture the interface drew on - (%.0f %.0f %.0f) of the world; the "
+		         "game's camera sees it at (%.0f, %.0f) of the viewport, the head at (%.0f, %.0f)",
+		         g_mark.world.x, g_mark.world.y, g_mark.world.z, g_mark.games.x, g_mark.games.y, g_mark.heads.x, g_mark.heads.y);
+	}
 	char axes[256];
 	int length = 0;
 	for (UInt32 key = 0; key < 256 && length < static_cast<int>(sizeof(axes)) - 40; ++key) {
@@ -430,6 +485,7 @@ void GazeAtTickStart(void* viewport) {
 	state.reference = g_host.reference(referenceYaw, referencePosition);
 	state.playersCamera = camera != nullptr;
 	state.cinematic = camera != nullptr && game::InCinematic(Field<UInt32>(controller, game::kControllerCameraFlags));
+	state.onScreen = g_host.onScreen != nullptr && g_host.onScreen();
 	state.headPose = state.wanted && state.reference && HeadPoseNow(0.0f, head);
 	// Said whenever it changes: a report's log should show when the aim was
 	// the head's and, when not, what was missing.
@@ -515,6 +571,12 @@ void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, co
 	                             sizeof(game::kAimTraceEntry), reinterpret_cast<void*>(&AimTraceHook),
 	                             reinterpret_cast<void**>(&g_aimTrace))) {
 		BLVR_LOG("VR: the aim's trace is not reached - a shot at something near goes where the camera looks");
+	}
+	if (settings.hud &&
+	    !mem::InstallEntryDetour("WorldToViewport", sites.Get(game::Site::WorldToViewport), game::kWorldToViewportEntry,
+	                             sizeof(game::kWorldToViewportEntry), reinterpret_cast<void*>(&WorldToViewportHook),
+	                             reinterpret_cast<void**>(&g_worldToViewport))) {
+		BLVR_LOG("VR: the interface's view of the world is not reached - its marks stay where the game's camera sees them");
 	}
 	if (!mem::InstallEntryDetour("ReticlePlace", sites.Get(game::Site::ReticlePlace), game::kReticlePlaceEntry,
 	                             sizeof(game::kReticlePlaceEntry), reinterpret_cast<void*>(&ReticlePlaceHook),

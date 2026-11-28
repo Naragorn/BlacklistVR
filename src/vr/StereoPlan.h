@@ -39,6 +39,11 @@ enum class StereoMode : UInt8 { Stereo, Aer };
 constexpr int kViewFlush = 2;
 constexpr int kNoEye = -1;
 
+// A screen in the room (vr/FlatScreen.h): while a menu covers the game a tick
+// is one render of the game's own view of its frame, as on a monitor. Its
+// picture goes to the screen; it is no eye's.
+constexpr int kViewScreen = 3;
+
 // How many renders late the picture of a view is presented, by the game's
 // antialiasing (videoSettings.ini, AntialiasingStrategy; the session's is
 // [VR] Antialiasing). Measured 2026-11-27 with the left eye's camera lifted
@@ -63,6 +68,14 @@ inline TickPlan PlanTick(StereoMode mode, UInt32 tick, UInt32 behind) {
 	} else if (behind != 0) {
 		plan.count = 3;
 	}
+	return plan;
+}
+
+// The tick while the screen in the room is shown.
+inline TickPlan PlanScreen() {
+	TickPlan plan;
+	plan.count = 1;
+	plan.views[0] = plan.views[1] = plan.views[2] = kViewScreen;
 	return plan;
 }
 

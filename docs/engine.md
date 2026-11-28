@@ -230,6 +230,28 @@ and `WidescreenFix.ixx` name the same functions.
 - A plugin that changes the bytes after `0x016DB3B7` before the Fusion Mod has looked
   for its pattern keeps it from its hook (measured: the same run).
 
+## The interface: marks on the world
+
+What the interface draws on a point of the world - a mark on a person, an objective -
+it places through one chain: its world-to-stage step (`0x01A621A0`, sixteen callers)
+asks its world-to-viewport step (`0x01A5B0E0`), which asks the camera's actor
+(`0x00D61700`, `WorldToViewport`: the camera's kept scene at +7E8h projects the point,
+`0x00D4CCE0`), and the answer in the viewport's pixels goes through the
+viewport-to-stage step (`0x01A61D50`; the Fusion Fix's `Viewport2Movie`), which
+stretches the viewport over the 1280x720 stage where the game's letterbox is off.
+Read in the decompiles. The game also decides by that answer whether a thing is on the
+screen: with the Paladin's map prompt answered with a place off the stage, the pad's A
+no longer opened the map (`win-marks-camera0` of 15:08).
+
+## The game's antialiasing modes
+
+`AntialiasingStrategy` in videoSettings.ini, 0 to 7. The names, derived from the order
+of the option's texts in the executable (`0x02C4889C` to `0x02C48924`, last to first)
+and fitting what was measured - 4 and 5 are the two modes whose picture shows the view
+of the render before, as a temporal mode's would: 0 off, 1 FXAA, 2 MSAA 2x, 3 MSAA 4x,
+4 TXAA 2x, 5 TXAA 4x, 6 SSAA 2x2 grid, 7 SSAA 2x2 rotated grid. Not checked against
+the game's options menu. What each costs: docs/status.md.
+
 ## The interface: what covers the game
 
 The interface's manager works out, when its scenes change, whether a scene that covers

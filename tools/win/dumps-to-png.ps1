@@ -1,4 +1,4 @@
-# The plugin's eye dumps (eye-NN-L.bmp, eye-NN-R.bmp, eye-NN-whole-*.bmp) as PNGs
+# The plugin's dumps (eye-NN-L.bmp, eye-NN-R.bmp, eye-NN-whole-*.bmp, screen-NN.bmp) as PNGs
 # no wider than -Width, and each pair side by side (eye-NN-pair.png). Called by
 # tools/blvr-run-win.py; Windows has what it needs (System.Drawing).
 param(
@@ -44,7 +44,7 @@ function Save-Pair([string]$left, [string]$right, [string]$to) {
 	}
 }
 
-foreach ($dump in Get-ChildItem -Path $Source -Filter '*.bmp' | Where-Object Name -match '^(eye|shot)-' | Sort-Object Name) {
+foreach ($dump in Get-ChildItem -Path $Source -Filter '*.bmp' | Where-Object Name -match '^(eye|shot|screen)-' | Sort-Object Name) {
 	Save-Scaled $dump.FullName (Join-Path $Target ($dump.BaseName + '.png')) $Width
 }
 foreach ($left in Get-ChildItem -Path $Target -Filter 'eye-*-L.png' | Sort-Object Name) {

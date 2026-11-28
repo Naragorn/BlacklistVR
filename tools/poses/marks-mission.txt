@@ -1,0 +1,18 @@
+# A head that looks about in the mission, for the game's marks on the world
+# (tools/mock-openvr/MockRuntime.h): straight ahead, 15 degrees to the left,
+# 15 to the right, 10 down - each held for six seconds. A mark placed by the
+# head stays on the thing it marks; one placed by the game's camera keeps its
+# place in the picture. The stand-in's clock starts with the runtime, four to
+# five seconds after the game's; with
+#   --ini Debug.EyeDumpAtSecond=386 --ini Debug.EyeDumpCount=4 --ini Debug.EyeDumpEverySeconds=6
+# the dumps fall in the middle of each hold.
+# <seconds> <yaw> <pitch> <roll> <x> <y> <z>
+0       0    0  0   0   1.2  0
+384.4   0    0  0   0   1.2  0
+384.5  15    0  0   0   1.2  0
+390.4  15    0  0   0   1.2  0
+390.5 -15    0  0   0   1.2  0
+396.4 -15    0  0   0   1.2  0
+396.5   0  -10  0   0   1.2  0
+402.4   0  -10  0   0   1.2  0
+402.5   0    0  0   0   1.2  0

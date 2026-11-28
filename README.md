@@ -5,8 +5,9 @@ VR for Tom Clancy's Splinter Cell Blacklist (2013).
 You sit, wear the headset and play with mouse and keyboard or a gamepad. The game is
 drawn once for each eye and your head moves the view. You aim where you look. Mouse
 and stick turn the camera round Sam as before; up and down they carry the camera
-higher or lower, and the picture stays level. Menus stand in front of you like a
-cinema screen. No motion controllers.
+higher or lower, and the picture stays level. Menus, films and loading screens are
+shown on a cinema screen that stands still in front of you. Marks on people and
+objectives sit on the things they mark. No motion controllers.
 
 **State: early.** It runs in a headset (Pimax Dream Air, SteamVR) at the display's
 rate, in the hub and in a mission. [docs/status.md](docs/status.md) says what works.
@@ -40,7 +41,7 @@ To remove it, delete the three files. Without a headset the game runs as before.
 | `CameraUpDown` | 1: mouse or stick up and down carry the camera higher or lower; the picture stays level. 0: up and down do nothing |
 | `Hud` | 1 puts the HUD and the menus on a screen floating in front of you |
 | `HudDistance`, `HudWidth`, `HudLower` | that screen: metres away, degrees wide, degrees below straight ahead |
-| `MenuScreen` | 1: menus and loading screens stand still in front of you, where you last recentered. 0: they follow your head like the HUD |
+| `MenuScreen` | 1: menus, films and loading screens are shown on a cinema screen that stands still in front of you, where you last recentered; the world goes dark for as long. 2: they stay inside the 3D picture on a plane that keeps its place for small head turns but tilts with your head. 0: they follow your head like the HUD |
 | `RecenterKey` | makes where you look "straight ahead" (default F9). The game's window has to have the keyboard |
 | `RecenterPad` | the same on a gamepad: two buttons pressed together (default `PadL3+PadR3`, both sticks pressed in). The game still gets the one you press first. `None` turns it off |
 | `EyeSizedFrame` | 1 draws the picture at your headset's own size |

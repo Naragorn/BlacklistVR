@@ -16,6 +16,13 @@ namespace blvr::vr {
 // (vr/HudPlacement.h): the runtime draws that screen itself (an overlay), in
 // front of nothing - the world's picture is taken away for as long.
 //
+// A menu that covers the game goes the same way ([VR] MenuScreen=1): for as
+// long, a tick is one render of the game's own view of its frame, as on a
+// monitor, and that picture is what the screen shows. The screen stands
+// still - upright and where it was put, whatever the head does - because the
+// runtime draws it into each eye from the head's pose of the moment, which a
+// rectangle inside the eyes' own pictures cannot be.
+//
 // What the screen shows is the stage's part of the frame: these pictures
 // are made for 16:9 and sit in the middle of a frame of another shape.
 //
@@ -41,6 +48,32 @@ inline EyeBounds StagePart(UInt32 frameWidth, UInt32 frameHeight, float stageAsp
 		part.uMax = 1.0f - part.uMin;
 	}
 	return part;
+}
+
+// The same part in pixels: where the interface's viewport goes in a frame
+// that nobody has cut to the stage's shape.
+inline HudRect StageRect(UInt32 frameWidth, UInt32 frameHeight, float stageAspect) {
+	HudRect rect;
+	if (frameWidth == 0 || frameHeight == 0) {
+		return rect;
+	}
+	const EyeBounds part = StagePart(frameWidth, frameHeight, stageAspect);
+	const auto round = [](float value) { return static_cast<SInt32>(value + 0.5f); };
+	rect.x = round(part.uMin * static_cast<float>(frameWidth));
+	rect.y = round(part.vMin * static_cast<float>(frameHeight));
+	rect.width = round((part.uMax - part.uMin) * static_cast<float>(frameWidth));
+	rect.height = round((part.vMax - part.vMin) * static_cast<float>(frameHeight));
+	return rect;
+}
+
+// What a tick shows: the eyes' pictures of the world, or the screen in the
+// room. The screen: wanted ([VR] MenuScreen=1), a scene covers the game, the
+// runtime has given the screen (an overlay), and straight ahead is known -
+// the screen stands ahead of the recenter reference.
+enum class Showing : UInt8 { Eyes, Screen };
+
+inline Showing WhatToShow(SInt32 menuScreen, bool covered, bool screenReady, bool referenceKnown) {
+	return menuScreen == 1 && covered && screenReady && referenceKnown ? Showing::Screen : Showing::Eyes;
 }
 
 inline float PlaneDistance(const HudPlane& plane) { return plane.distance > kNearestHud ? plane.distance : kNearestHud; }

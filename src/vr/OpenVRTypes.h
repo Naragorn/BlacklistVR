@@ -479,6 +479,15 @@ constexpr int kEyeRight = 1;
 // see section 13 of HANDOFF.md.
 constexpr int kTextureTypeDirectX = 0;  // ID3D11Texture
 constexpr int kTextureTypeVulkan = 2;   // VRVulkanTextureData_t*
+// TextureType_DXGISharedHandle: the handle is a DXGI share HANDLE (the handle
+// itself). For overlays only; the renderer uses the texture directly, so only
+// whole copies or resolves are done on it (openvr.h's comment, read through
+// DeepWiki 2026-11-28; the value 5 follows Vulkan 2, IOSurface 3, DirectX12 4
+// in the same enum). An ID3D11Texture2D handed to an overlay as it is "works
+// very poorly" and can stop after a few hundred frames (F. Emmott,
+// fredemmott.com/blog/2022/05/31/in-game-overlays.html; the same advice on
+// Steam's SteamVR developer forum, 2025-02-06).
+constexpr int kTextureTypeDxgiSharedHandle = 5;
 
 // EColorSpace (openvr_capi.h)
 constexpr int kColorSpaceAuto = 0;
@@ -755,6 +764,13 @@ constexpr VROverlayHandle kOverlayHandleInvalid = 0;
 // EVROverlayError (openvr_capi.h, lines 1204ff). None is the one acted on;
 // the rest are reported by number.
 constexpr int kOverlayErrorNone = 0;
+
+// VROverlayFlags_IgnoreTextureAlpha, 1 << 22 (openvr.h's enum, read through
+// DeepWiki 2026-11-28: IsPremultiplied 1 << 21, IgnoreTextureAlpha 1 << 22,
+// EnableControlBar 1 << 23): the texture's alpha is not used. A copy of the
+// game's back buffer carries whatever the game left in its alpha.
+// UNVERIFIED in a headset.
+constexpr int kOverlayFlagIgnoreTextureAlpha = 1 << 22;
 
 // Excerpt from VR_IVROverlay_FnTable (openvr_capi.h, struct at line 3146,
 // entries from line 3148), in order from the top:

@@ -35,7 +35,7 @@ constexpr int kCompositorErrorRequestFailed = 1;  // VRCompositorError_RequestFa
 
 // -------------------------------------------------------------- interfaces
 
-enum class Interface { None, System, Compositor };
+enum class Interface { None, System, Compositor, Overlay };
 
 inline Interface InterfaceByName(const char* name) {
 	if (name == nullptr) {
@@ -46,6 +46,9 @@ inline Interface InterfaceByName(const char* name) {
 	}
 	if (std::strcmp(name, openvr::kIVRCompositorFnTableVersion) == 0) {
 		return Interface::Compositor;
+	}
+	if (std::strcmp(name, openvr::kIVROverlayFnTableVersion) == 0) {
+		return Interface::Overlay;
 	}
 	return Interface::None;
 }

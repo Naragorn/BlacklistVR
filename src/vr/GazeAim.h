@@ -54,11 +54,12 @@ struct GazeState {
 	bool headPose = false;       // the runtime gives a head pose
 	bool playersCamera = false;  // the question is about the player's own camera
 	bool cinematic = false;      // the game directs the camera itself
+	bool onScreen = false;       // a menu covers the game and is shown on the screen in the room
 };
 
 // Why the gaze does not aim, for the log: the first thing missing, in the
 // order a player would look for it.
-enum class GazeRefusal { None, Off, NoCamera, Cinematic, NoReference, NoHeadPose };
+enum class GazeRefusal { None, Off, NoCamera, Cinematic, OnScreen, NoReference, NoHeadPose };
 
 inline GazeRefusal WhyNot(const GazeState& state) {
 	if (!state.wanted) {
@@ -69,6 +70,11 @@ inline GazeRefusal WhyNot(const GazeState& state) {
 	}
 	if (state.cinematic) {
 		return GazeRefusal::Cinematic;
+	}
+	if (state.onScreen) {
+		// The screen shows the game's own view: the camera's word stays the
+		// camera's, or the picture on the screen would turn with the head.
+		return GazeRefusal::OnScreen;
 	}
 	if (!state.reference) {
 		return GazeRefusal::NoReference;
@@ -82,6 +88,7 @@ inline const char* RefusalText(GazeRefusal refusal) {
 	case GazeRefusal::Off: return "the gaze does not aim: head-gaze aiming is off";
 	case GazeRefusal::NoCamera: return "the gaze does not aim: the player has no camera of their own here";
 	case GazeRefusal::Cinematic: return "the gaze does not aim: the game directs the camera";
+	case GazeRefusal::OnScreen: return "the gaze does not aim: a menu is shown on the screen in the room";
 	case GazeRefusal::NoReference: return "the gaze does not aim: no reference yet (no head pose so far)";
 	case GazeRefusal::NoHeadPose: return "the gaze does not aim: the runtime gives no head pose";
 	}

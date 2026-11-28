@@ -107,7 +107,7 @@ void LoadSettings(Settings& out) {
 	out.hudDistance = ReadPositive(path, "VR", "HudDistance", out.hudDistance);
 	out.hudWidth = ReadPositive(path, "VR", "HudWidth", out.hudWidth);
 	out.hudLower = ReadFloat(path, "VR", "HudLower", out.hudLower);
-	out.menuScreen = ReadBool(path, "VR", "MenuScreen", out.menuScreen);
+	out.menuScreen = ReadNumber(path, "VR", "MenuScreen", out.menuScreen);
 
 	ReadText(path, "Debug", "OpenVRLibrary", out.openVRLibrary, sizeof(out.openVRLibrary));
 	out.eyeCamera = ReadBool(path, "Debug", "EyeCamera", out.eyeCamera);
@@ -135,6 +135,7 @@ void LoadSettings(Settings& out) {
 	out.gazeSkipsAim = ReadBool(path, "Debug", "GazeSkipsAim", out.gazeSkipsAim);
 	out.gazeSkipsTrace = ReadBool(path, "Debug", "GazeSkipsTrace", out.gazeSkipsTrace);
 	out.gazeSkipsReticle = ReadBool(path, "Debug", "GazeSkipsReticle", out.gazeSkipsReticle);
+	out.marksByCamera = ReadBool(path, "Debug", "MarksByCamera", out.marksByCamera);
 	out.cameraProbeAtSecond = ReadNumber(path, "Debug", "CameraProbeAtSecond", out.cameraProbeAtSecond);
 	out.watchAtSecond = ReadNumber(path, "Debug", "WatchAtSecond", out.watchAtSecond);
 	ReadText(path, "Debug", "Watch", out.watch, sizeof(out.watch));

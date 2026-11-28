@@ -40,6 +40,7 @@ add_library(BlacklistVR SHARED
 	src/vr/FrameHooks.cpp
 	src/vr/GazeHooks.cpp
 	src/vr/Runtime.cpp
+	src/vr/TickTimes.cpp
 )
 
 target_include_directories(BlacklistVR PRIVATE src)

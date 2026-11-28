@@ -7,22 +7,22 @@
 
 #include "core/Hook.h"
 #include "core/Log.h"
-#include "core/SpanStats.h"
 #include "game/EngineLayout.h"
 #include "game/Rtti.h"
 #include "game/TickTap.h"
 #include "platform/Paths.h"
 #include "render/DeviceHook.h"
 #include "render/EyeTargets.h"
-#include "render/GpuSpan.h"
 #include "render/GpuTimer.h"
 #include "vr/EyeFrame.h"
 #include "vr/EyeProjection.h"
+#include "vr/FlatScreen.h"
 #include "vr/FrameHooks.h"
 #include "vr/GazeHooks.h"
 #include "vr/HudPlacement.h"
 #include "vr/Runtime.h"
 #include "vr/StereoPlan.h"
+#include "vr/TickTimes.h"
 #include "vr/VrMath.h"
 
 namespace blvr::vr {
@@ -84,6 +84,7 @@ struct TickState {
 	int previousView = kNoEye;    // what the render before submitted - kept across ticks
 	UInt32 tick = 0;
 
+	bool screen = false;          // this tick's picture goes to the screen in the room (vr/FlatScreen.h)
 	bool headValid = false;
 	openvr::HmdMatrix34 headMatrix{};
 	Pose headRelative;            // the head against the recenter reference
@@ -114,74 +115,7 @@ struct TickState {
 };
 TickState g;
 
-// [Debug] FrameTimes: how long the tick's steps take.
-struct TickTimes {
-	SpanStats wait, render[3], submit, whole;
-	// Inside a render: running what was queued before it (its present
-	// skipped), and the render's own frame.
-	SpanStats drain[3], frame[3];
-	render::GpuStats card;  // the graphics card's time for a tick's renders (render/GpuSpan.h)
-	UInt64 frequency = 0;
-	DWORD lastReport = 0;
-};
 TickTimes g_times;
-
-UInt64 Clock() {
-	LARGE_INTEGER now;
-	QueryPerformanceCounter(&now);
-	return static_cast<UInt64>(now.QuadPart);
-}
-
-void ReportTimesIfDue() {
-	const DWORD now = GetTickCount();
-	if (g_times.lastReport == 0) {
-		g_times.lastReport = now;
-	}
-	if (now - g_times.lastReport < 5000) {
-		return;
-	}
-	const UInt64 f = g_times.frequency;
-	BLVR_LOG("Times: %u tick(s) in %u ms - mean / worst ms: wait %.2f / %.2f, the tick's renders %.2f / %.2f, "
-	         "%.2f / %.2f, %.2f / %.2f, submit %.2f / %.2f, tick's VR part %.2f / %.2f",
-	         g_times.whole.count, now - g_times.lastReport, g_times.wait.MeanMs(f), g_times.wait.WorstMs(f),
-	         g_times.render[0].MeanMs(f), g_times.render[0].WorstMs(f), g_times.render[1].MeanMs(f),
-	         g_times.render[1].WorstMs(f), g_times.render[2].MeanMs(f), g_times.render[2].WorstMs(f),
-	         g_times.submit.MeanMs(f), g_times.submit.WorstMs(f), g_times.whole.MeanMs(f), g_times.whole.WorstMs(f));
-	BLVR_LOG("Times: of the first render - what was queued before it %.2f ms, its own frame %.2f ms; of the second - %.2f "
-	         "and %.2f ms (means; the rest of a render is the game's own work before it hands the frame on)",
-	         g_times.drain[0].MeanMs(f), g_times.frame[0].MeanMs(f), g_times.drain[1].MeanMs(f), g_times.frame[1].MeanMs(f));
-	if (g_times.card.count != 0) {
-		UInt32 width = 0, height = 0;
-		render::EyeTextureSize(width, height);
-		BLVR_LOG("Times: the graphics card - from its first to its last command of a tick's renders %.2f / %.2f ms (mean / "
-		         "worst of %u ticks, a %ux%u frame each render; its work at most, the compositor's not in it)",
-		         g_times.card.Mean(), g_times.card.worst, g_times.card.count, width, height);
-	}
-	// The compositor's side of the same: what the graphics card needed for the
-	// game's frame, and whether each frame was shown once. A frame shown more
-	// than once is the compositor holding the game below the display's rate.
-	openvr::CompositorFrameTiming timing;
-	if (LastFrameTiming(timing)) {
-		BLVR_LOG("Times: the compositor - the game's frame took the graphics card %.2f ms (%.2f before the submit, %.2f "
-		         "after), the compositor's own %.2f ms; the frame was shown %u time(s), %u late, %u dropped, reprojection "
-		         "flags %X; %.2f ms between the game's waits",
-		         timing.totalRenderGpuMs, timing.preSubmitGpuMs, timing.postSubmitGpuMs, timing.compositorRenderGpuMs,
-		         timing.numFramePresents, timing.numMisPresented, timing.numDroppedFrames, timing.reprojectionFlags,
-		         timing.clientFrameIntervalMs);
-	}
-	g_times.wait.Reset();
-	for (SpanStats& render : g_times.render) {
-		render.Reset();
-	}
-	g_times.submit.Reset();
-	g_times.whole.Reset();
-	for (UInt32 i = 0; i < 3; ++i) {
-		g_times.drain[i].Reset();
-		g_times.frame[i].Reset();
-	}
-	g_times.card.Reset();
-	g_times.lastReport = now;
-}
 
 // The projection fields of a viewport BlacklistVR writes for an eye.
 struct ViewportProjection {
@@ -240,6 +174,37 @@ bool Reference(float& yaw, Vec3& position) {
 // The actor the player's view was last rendered for - the player's figure.
 void* ViewActor() { return g.viewActor; }
 
+HudPlane InterfacePlane();
+
+// Whether what covers the game goes to the screen in the room, as things
+// stand now (vr/FlatScreen.h).
+bool MenuOnScreen() {
+	return WhatToShow(static_cast<SInt32>(g_settings.menuScreen), g_covered, ScreenReady(), g.referenceSet) == Showing::Screen;
+}
+
+// The same for a picture that is no view of the world at all (a loading
+// screen, a film): nothing has to cover anything.
+bool FlatOnScreen() {
+	return WhatToShow(static_cast<SInt32>(g_settings.menuScreen), true, ScreenReady(), g.referenceSet) == Showing::Screen;
+}
+
+// The swap chain's back buffer on the screen in the room - its stage's part,
+// ahead of the recenter reference - and black for the eyes.
+void ShowOnScreen(void* swapChain) {
+	UInt32 width = 0, height = 0;
+	void* picture = render::CaptureScreen(swapChain);
+	if (picture == nullptr || !render::ScreenTextureSize(width, height)) {
+		return;
+	}
+	const HudPlane plane = InterfacePlane();
+	ShowScreen(picture, StagePart(width, height, plane.aspect), ScreenInRoom(plane, g.referenceYaw, g.referencePosition),
+	           ScreenWidthMetres(plane));
+	void* black = render::BlackTexture(swapChain);
+	for (int eye = 0; eye < 2 && black != nullptr; ++eye) {
+		SubmitEye(eye, black, EyeBounds{}, nullptr);
+	}
+}
+
 void BeginTick() {
 	openvr::HmdMatrix34 head;
 	g.headValid = WaitPoses(head);
@@ -276,6 +241,16 @@ void BeginTick() {
 		g.headRelative = RelativeTo(pose, g.referenceYaw, g.referencePosition);
 	}
 	g.freshPose[0] = g.freshPose[1] = false;
+	const bool screen = MenuOnScreen();
+	if (screen != g.screen) {
+		g.screen = screen;
+		BLVR_LOG(screen ? "VR: what covers the game is shown on the screen in the room (tick %u)"
+		                : "VR: the eyes get the world again (tick %u)",
+		         g.tick);
+	}
+	if (!g.screen) {
+		HideScreen();
+	}
 }
 
 void DumpEyes() {
@@ -285,6 +260,19 @@ void DumpEyes() {
 	}
 	CreateDirectoryA(folder, nullptr);
 	UInt32 width = 0, height = 0;
+	if (g.screen && render::ScreenTextureSize(width, height)) {
+		// The eyes get black: what there is to see is the screen's picture,
+		// the part of it the screen shows.
+		const HudRect part = StageRect(width, height, InterfacePlane().aspect);
+		char path[MAX_PATH + 40];
+		_snprintf_s(path, sizeof(path), _TRUNCATE, "%s\\screen-%02u.bmp", folder, g.dumps);
+		const bool written = render::DumpScreen(path, static_cast<UInt32>(part.x), static_cast<UInt32>(part.y),
+		                                        static_cast<UInt32>(part.width), static_cast<UInt32>(part.height));
+		BLVR_LOG("VR: screen dump %u %s (tick %u) - %dx%d at (%d, %d) of the %ux%u picture", g.dumps,
+		         written ? "written" : "NOT written", g.tick, part.width, part.height, part.x, part.y, width, height);
+		++g.dumps;
+		return;
+	}
 	render::EyeTextureSize(width, height);
 	for (int eye = 0; eye < 2; ++eye) {
 		// What the eye sees: its rectangle of the picture.
@@ -347,7 +335,9 @@ void SubmitEyes() {
 }
 
 void EndTick() {
-	SubmitEyes();
+	if (!g.screen) {
+		SubmitEyes();  // the screen's tick has shown its picture where it was presented (OnPresent)
+	}
 	DumpIfDue();
 	++g.tick;
 	if (QuitRequested()) {
@@ -385,15 +375,15 @@ char __cdecl RenderFrameHook(void* renderer, void* scene) {
 		return g_renderFrame(renderer, scene);
 	}
 	const UInt32 index = g.renderIndex < 3 ? g.renderIndex : 2;
-	const UInt64 started = Clock();
+	const UInt64 started = TickClock();
 	g.draining = true;
 	g_renderFrame(renderer, scene);
 	g.draining = false;
-	const UInt64 drained = Clock();
+	const UInt64 drained = TickClock();
 	Flip();
 	const char answer = g_renderFrame(renderer, scene);
 	g_times.drain[index].Add(drained - started);
-	g_times.frame[index].Add(Clock() - drained);
+	g_times.frame[index].Add(TickClock() - drained);
 	return answer;
 }
 
@@ -407,9 +397,9 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 	g.inTick = true;
 	g.thread = GetCurrentThreadId();
 	g.viewport = info->viewport;
-	const UInt64 started = Clock();
+	const UInt64 started = TickClock();
 	BeginTick();
-	UInt64 mark = Clock();
+	UInt64 mark = TickClock();
 	g_times.wait.Add(mark - started);
 	// Whether a view's picture comes a render late follows from the game's
 	// antialiasing in force (vr/StereoPlan.h).
@@ -423,7 +413,7 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 		                     : "the view it submits - a tick is the two eyes",
 		         AppliedAntialiasing(), g_settings.viewsBehind >= 0 ? "; set by [Debug] ViewsBehind" : "");
 	}
-	const TickPlan plan = PlanTick(g_mode, g.tick, behind);
+	const TickPlan plan = g.screen ? PlanScreen() : PlanTick(g_mode, g.tick, behind);
 	if (g_settings.cardTimes && g.swapChain != nullptr) {
 		render::GpuSpanBegin(g.swapChain);
 	}
@@ -441,13 +431,13 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 		g_renderViewport(info);
 		g.inRender = false;
 		g.previousView = g.view;
-		const UInt64 now = Clock();
+		const UInt64 now = TickClock();
 		g_times.render[i].Add(now - mark);
 		mark = now;
 	}
 	g.view = g.shown = kNoEye;
 	EndTick();
-	const UInt64 ended = Clock();
+	const UInt64 ended = TickClock();
 	g_times.submit.Add(ended - mark);
 	g_times.whole.Add(ended - started);
 	if (g_settings.frameTimes) {
@@ -455,7 +445,7 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 		while (g_settings.cardTimes && g.swapChain != nullptr && render::GpuSpanTake(g.swapChain, milliseconds)) {
 			g_times.card.Add(milliseconds);
 		}
-		ReportTimesIfDue();
+		ReportTimesIfDue(g_times);
 	}
 	g.inTick = false;
 	LeaveCriticalSection(&g_lock);
@@ -516,6 +506,18 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 	const ViewportProjection projection = ReadProjection(viewport);
 	const SInt32 width = Field<SInt32>(viewport, game::kViewportSizeX);
 	const SInt32 height = Field<SInt32>(viewport, game::kViewportSizeY);
+	if (g.view == kViewScreen) {
+		// The screen in the room shows the game's own view of its frame, as a
+		// monitor would: nothing of it is the head's. (For the one tick in
+		// which the gaze may still stand in what is handed in, the heading
+		// at least is the camera's own.)
+		g.frameWidth = static_cast<UInt32>(width > 0 ? width : 0);
+		g.frameHeight = static_cast<UInt32>(height > 0 ? height : 0);
+		CameraOwnHeading(rotation, info->rotation.yaw);
+		g_submitView(info, views, renderTarget);
+		info->rotation = rotation;
+		return;
+	}
 
 	const HeadsetInfo& headset = Headset();
 	// The game's camera gives the place and the heading; the head adds its
@@ -605,7 +607,7 @@ HudPlane InterfacePlane() {
 // The plane's middle in the head's axes: ahead of the head, or - for what
 // covers the game - where it stands in the room (vr/HudPlacement.h).
 Vec3 InterfaceCentre(const HudPlane& plane, bool covered) {
-	return PlaneStands(g_settings.menuScreen, covered, g.referenceSet) ? PlaneCentreInRoom(plane, g.headRelative)
+	return PlaneStands(g_settings.menuScreen != 0, covered, g.referenceSet) ? PlaneCentreInRoom(plane, g.headRelative)
 	                                                                   : PlaneCentreAhead(plane);
 }
 
@@ -618,6 +620,17 @@ Vec3 InterfaceCentre(const HudPlane& plane, bool covered) {
 // what a plugin cuts out of it lies in its middle.
 void PlaceFlatInterface(SInt32& x, SInt32& y, SInt32& width, SInt32& height) {
 	if (x < 0 || y < 0 || width <= 0 || height <= 0) {
+		return;
+	}
+	if (FlatOnScreen()) {
+		// The whole picture goes to the screen in the room (FlatFrame), which
+		// shows the stage's part of it: the interface is drawn there, as on a
+		// monitor. A plugin before us has cut the viewport to it already, or
+		// nobody has.
+		if (x == 0 && y == 0) {
+			const HudRect stage = StageRect(static_cast<UInt32>(width), static_cast<UInt32>(height), InterfacePlane().aspect);
+			x = stage.x, y = stage.y, width = stage.width, height = stage.height;
+		}
 		return;
 	}
 	const UInt32 frameWidth = static_cast<UInt32>(width + 2 * x), frameHeight = static_cast<UInt32>(height + 2 * y);
@@ -665,6 +678,15 @@ void __cdecl HudViewportTap(mem::TapContext* context) {
 	SInt32& height = *reinterpret_cast<SInt32*>(dx11 ? &context->eax : &context->edx);
 	if (!g.inRender || GetCurrentThreadId() != g.thread) {
 		PlaceFlatInterface(x, y, width, height);
+		return;
+	}
+	if (g.view == kViewScreen) {
+		// As on a monitor: the stage's part of the frame, which the screen in
+		// the room shows.
+		if (x == 0 && y == 0 && width == static_cast<SInt32>(g.frameWidth) && height == static_cast<SInt32>(g.frameHeight)) {
+			const HudRect stage = StageRect(g.frameWidth, g.frameHeight, InterfacePlane().aspect);
+			x = stage.x, y = stage.y, width = stage.width, height = stage.height;
+		}
 		return;
 	}
 	// The interface is drawn at once, into the picture this render presents:
@@ -715,6 +737,22 @@ void __cdecl HudViewportTap(mem::TapContext* context) {
 // picture rather than two. The frame's edges fall outside (open:
 // docs/status.md, the interface).
 void FlatFrame(void* swapChain) {
+	if (FlatOnScreen()) {
+		// On the screen in the room, where a menu is shown too: it stands
+		// still, and the compositor's beat paces the picture's maker.
+		g.screen = true;
+		ShowOnScreen(swapChain);
+		DumpIfDue();
+		openvr::HmdMatrix34 head;
+		if (WaitPoses(head)) {
+			g.headMatrix = head;
+		}
+		if (++g.flatFrames == 1) {
+			BLVR_LOG("VR: a frame from outside the eye render (thread %lu) - shown on the screen in the room",
+			         GetCurrentThreadId());
+		}
+		return;
+	}
 	if (!render::CaptureEye(0, swapChain) || !render::CaptureEye(1, swapChain)) {
 		return;
 	}
@@ -777,7 +815,9 @@ render::PresentDecision OnPresent(void* swapChain) {
 		if (g.lastRender && g_settings.cardTimes) {
 			render::GpuSpanEnd(swapChain);
 		}
-		if (eye != kNoEye && render::CaptureEye(eye, swapChain)) {
+		if (g.view == kViewScreen) {
+			ShowOnScreen(swapChain);
+		} else if (eye != kNoEye && render::CaptureEye(eye, swapChain)) {
 			g.hasPicture[eye] = true;
 			g.renderedWith[eye] = g.submittedWith[eye];
 			g.freshPose[eye] = g.submittedTick[eye] == g.tick;
@@ -785,7 +825,8 @@ render::PresentDecision OnPresent(void* swapChain) {
 			                    ? BoundsOfEye(RenderedFrustum(g.frameWidth, g.frameHeight), Headset().projection[eye])
 			                    : EyeBounds{};
 		}
-		decision.skip = !GoesToMonitor(eye);
+		// The screen's picture is the monitor's too.
+		decision.skip = g.view != kViewScreen && !GoesToMonitor(eye);
 	} else {
 		FlatFrame(swapChain);
 	}
@@ -801,8 +842,7 @@ void __cdecl CoveredScenesTap(mem::TapContext* context) {
 		return;
 	}
 	g_covered = covered;
-	BLVR_LOG(covered ? "VR: a scene covers the game (a menu, a dialog, a loading screen) - the interface stands in the room"
-	                 : "VR: nothing covers the game - the interface goes with the head");
+	BLVR_LOG(covered ? "VR: a scene covers the game (a menu, a dialog, a loading screen)" : "VR: nothing covers the game");
 }
 
 // The tap that gives the interface its place (HudViewportTap). Planted only
@@ -827,7 +867,7 @@ void PlantHudTap() {
 	}
 	// What covers the game stands still ([VR] MenuScreen). Without the tap
 	// everything goes with the head, as the HUD does.
-	if (g_settings.menuScreen &&
+	if (g_settings.menuScreen != 0 &&
 	    !mem::InstallTap("CoveredScenes", g_sites.Get(game::Site::CoveredScenes), game::kCoveredScenesSite,
 	                     sizeof(game::kCoveredScenesSite), &CoveredScenesTap)) {
 		BLVR_LOG("VR: what covers the game is not known - menus go with the head as the HUD does");
@@ -917,7 +957,7 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		BLVR_LOG("VR: the threading tap is missing - the runtime is not started, the game runs flat");
 		return;
 	}
-	InstallGazeHooks(sites, settings, {&MainViewport, &Reference, &ViewActor});
+	InstallGazeHooks(sites, settings, {&MainViewport, &Reference, &ViewActor, &MenuOnScreen});
 	InstallFrameHooks(image, sites, settings, &EnsureRuntime);
 }
 

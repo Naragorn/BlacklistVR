@@ -156,6 +156,33 @@ void TestEngineCamera() {
 	Check(camera.rotation.pitch == 16384, "looking straight up is a quarter turn of pitch");
 }
 
+void TestEngineAxes() {
+	std::printf("A pose's axes in the engine's space\n");
+	// The head at the reference, the camera heading along X: forward X,
+	// right Y, up Z.
+	EngineAxes axes = AxesInEngine(Pose{}, {100.0f, 200.0f, 50.0f}, 0.0f, 100.0f);
+	Check(Near(axes.forward, {1.0f, 0.0f, 0.0f}) && Near(axes.right, {0.0f, 1.0f, 0.0f}) && Near(axes.up, {0.0f, 0.0f, 1.0f}),
+	      "a head that looks straight: the camera's axes");
+	Check(Near(axes.location, {100.0f, 200.0f, 50.0f}), "at the camera's place");
+	// The camera turned a quarter to the right (the engine's sense).
+	axes = AxesInEngine(Pose{}, {0.0f, 0.0f, 0.0f}, 90.0f * kDegrees, 100.0f);
+	Check(Near(axes.forward, {0.0f, 1.0f, 0.0f}) && Near(axes.right, {-1.0f, 0.0f, 0.0f}), "the camera's heading turns them");
+	// The head turned 90 degrees to the left: forward is the camera's left.
+	axes = AxesInEngine(YawPose(90.0f * kDegrees), {0.0f, 0.0f, 0.0f}, 0.0f, 100.0f);
+	Check(Near(axes.forward, {0.0f, -1.0f, 0.0f}) && Near(axes.right, {1.0f, 0.0f, 0.0f}), "the head's turn on top");
+	Pose leaning;
+	leaning.position = {0.5f, 0.2f, -1.0f};  // right, up, ahead
+	axes = AxesInEngine(leaning, {100.0f, 200.0f, 50.0f}, 0.0f, 100.0f);
+	Check(Near(axes.location, {200.0f, 250.0f, 70.0f}), "the head's lean moves the place, in world units");
+	// They are what the camera's rotation says.
+	const Pose head = Compose(YawPose(-40.0f * kDegrees), PitchPose(-15.0f * kDegrees));
+	axes = AxesInEngine(head, {0.0f, 0.0f, 0.0f}, 0.3f, 100.0f);
+	const EngineCamera camera = ToEngineCamera(head, {0.0f, 0.0f, 0.0f}, 0.3f, 100.0f);
+	Check(RadiansToRotatorUnits(std::asin(axes.forward.z)) == camera.rotation.pitch &&
+	          RadiansToRotatorUnits(std::atan2(axes.forward.y, axes.forward.x)) == camera.rotation.yaw,
+	      "the forward axis is the direction of the camera's rotation");
+}
+
 void TestRotatorUnits() {
 	std::printf("Rotator units\n");
 	Check(RadiansToRotatorUnits(0.0f) == 0, "zero");
@@ -172,6 +199,7 @@ int main() {
 	TestAnglePoses();
 	TestRelativeTo();
 	TestEngineCamera();
+	TestEngineAxes();
 	TestRotatorUnits();
 	if (g_failures != 0) {
 		std::printf("%d check(s) failed\n", g_failures);
