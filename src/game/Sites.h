@@ -198,17 +198,21 @@ enum class Site : UInt32 {
 	// 22:54, the stand-in's log). The camera probe calls it to play a stick.
 	JoyAxis,                   // 0x008BE2E0 / 0x00B590C0
 	// void CameraTick(cameraActor): thiscall. The camera's tick: the camera
-	// object's update (0x00DC4A90, called at 0x00DC68AD), which ends by
-	// putting the camera's place and rotation into the camera's ACTOR (+9Ch,
-	// +A8h; the write at 0x005ED53E, called from 0x00D60CCC). One caller, the
-	// controller's view function (0x00E5C460 at 0x00E5C4C6), which then hands
-	// the actor's place and rotation to the renderer. The game's logic takes
-	// "where the camera looks" from the actor's rotation, some two dozen
-	// times a tick (0x004F0D18, called from 0x00E70B3B) - the shot among it.
-	// Read in the decompiles; MEASURED with the access watch in a mission (run
-	// win-shot-watch of 23:27: who touches actor +ACh, in a tick's order) and
-	// with a shot (runs win-shot of 23:05 and win-shot-gaze: where the figure
-	// turns to when it fires).
+	// object's update (0x00DC4A90, called at 0x00DC68AD). The update works
+	// out the camera's aim rotation (game/EngineLayout.h, kCameraAimRotation)
+	// and puts the camera's place and rotation into the camera's ACTOR (+9Ch,
+	// +A8h; the write at 0x005ED53E, called from 0x00D60CCC) and its rotation
+	// into the player's controller as well (the same write, called from
+	// 0x00D60D15). One caller, the controller's view function (0x00E5C460 at
+	// 0x00E5C4C6), which then hands the actor's place and rotation to the
+	// renderer. Read in the decompiles; MEASURED with the access watch (runs
+	// win-shot-watch of 23:27 and win-watch-controller: who touches the
+	// actor's and the controller's +ACh, in a tick's order). The game's logic
+	// reads the actor's rotation some two dozen times a tick (0x004F0D18,
+	// called from 0x00E70B3B) and the controller's some six times (called
+	// from 0x008E25E7); what for is not known - a shot does NOT go by them
+	// (run win-shot-controller: with the gaze in both, the figure still turned
+	// to the camera's own heading).
 	CameraTick,                // 0x00DC67C0 / 0x0105C220
 
 	Count

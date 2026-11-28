@@ -16,15 +16,22 @@ namespace blvr::vr {
 // down is the head's alone: the up-and-down part of the player's look input
 // is taken out where the camera takes it, mouse or stick.
 //
-// How. The game's logic learns where the camera looks in two places: from
-// the rotation of the camera's ACTOR, which the camera's tick fills from the
-// camera's own state (game/Sites.h, CameraTick) - the shot goes by that - and
-// by asking a function (CameraRotation) - the controller's view rotation
-// comes from there. While the gaze aims, both say the camera's heading plus
-// the head's direction: the direction the middle of the picture shows. The
-// camera's own state is never written, and the actor's rotation is written
-// only after the camera's tick, which rewrites it before it reads it: so the
-// camera neither follows the head nor circles the player with it.
+// How. The game's logic learns where the camera looks in several places,
+// all filled from the camera's own state:
+//   - the camera's AIM rotation, worked out by the camera's tick
+//     (game/EngineLayout.h, kCameraAimRotation): a shot goes by it, and the
+//     player's figure turns to it when it fires;
+//   - the rotations of the camera's actor and of the player's controller,
+//     which the same tick fills (game/Sites.h, CameraTick);
+//   - a function it asks (CameraRotation): the controller's view rotation
+//     comes from there. Seen with this part alone: the prompt for a thing to
+//     use comes up when the head looks at the thing (run win-shot of 23:05).
+// While the gaze aims, all of them say the camera's heading plus the head's
+// direction: the direction the middle of the picture shows. The camera's
+// state itself - where it stands, where it looks - is never written. What
+// the tick fills is given the gaze only after the tick, and the aim rotation,
+// which the tick reads, gets the camera's own back before the next one: so
+// the camera neither follows the head nor circles the player with it.
 //
 // The renderer takes the picture's direction from the actor too; the picture
 // is therefore built on the camera's own heading, kept aside, not on what

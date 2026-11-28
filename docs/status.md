@@ -1,14 +1,15 @@
 # Status
 
-As of 2026-11-27, 22:10. "Measured" means a harness run named here shows it (the runs
+As of 2026-11-28, 09:35. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
-**Seen in a headset twice** (the player, Pimax Dream Air). 20:21: a picture, in
-stereo, the head moves the view - and the player's own figure seen double; the eyes'
-pictures were each the other eye's. 21:14, with that fixed and the game at the
-display's rate: "perfect" - the figure single, the picture smooth. Two things said
-then, both acted on since and neither seen in a headset yet: F9 did nothing, and
-head-gaze aiming is to move the aim, not the camera (below).
+**Seen in a headset twice** (the player, Pimax Dream Air, 2026-11-27). 20:21: a
+picture, in stereo, the head moves the view - and the player's own figure seen double;
+the eyes' pictures were each the other eye's. 21:14, with that fixed and the game at
+the display's rate: "perfect" - the figure single, the picture smooth. Two things said
+then: F9 did nothing, and head-gaze aiming is to move the aim, not the camera. Both
+are rebuilt and measured in the harness since (below); **neither has been seen in a
+headset yet.**
 
 The work runs on the Windows installation now (docs/harness.md, "On Windows"); the runs
 of the morning were made on Linux.
@@ -18,7 +19,7 @@ of the morning were made on Linux.
 - The plugin loads through the Ultimate ASI Loader beside the Fusion Mod and finds its
   sites in `Blacklist_DX11_game.exe`, on Linux (`first-light`) and on Windows
   (`win-first-light`). Tests and plugin build with clang-cl on Linux and with MSVC x86
-  on Windows; 25 of 25 tests pass there, the site table among them against both
+  on Windows; 27 of 27 tests pass there, the site table among them against both
   executables.
 - A VR session against the stand-in runtime: the renderer on the game's thread, the
   game held to the headset's rate, two eye textures submitted every tick, the queues
@@ -53,25 +54,49 @@ of the morning were made on Linux.
   screen and the Paladin's hint come out as a 16:9 plane in both eyes, whole,
   undistorted, 40 pixels apart between the eyes for 2 m. The Fusion Mod's own hook at
   the same site stays in place and runs first.
-- **Head-gaze aiming moves the aim, not the camera** (`win-gaze-final` of 22:04, a
-  scripted head, the Paladin). The game's logic is told where the head looks, and its
-  view rotation follows to the unit - 30 degrees left: yaw -5668; 20 degrees up: pitch
-  3641; 40 degrees right and 15 down: 7075 and -2731 - while the camera's own heading
-  (-207) and place stay as they are: the player's figure is where the mouse put it,
-  out of the middle of the picture when the head turns away. Until 21:48 the camera
-  itself was steered to the head and circled the player with it.
+- **Head-gaze aiming moves the aim, not the camera** (`win-gaze-aimrot-hub` of
+  2026-11-28, a scripted head, the Paladin). The game is told where the head looks -
+  its view rotation, the camera actor's rotation and the camera's aim rotation follow
+  to a few units: 30 degrees left: yaw -5668; 20 degrees up: pitch 3641 - while the
+  camera's own heading (-207) and place stay as they are: the player's figure is where
+  the mouse put it, out of the middle of the picture when the head turns away. Until
+  2026-11-27, 21:48 the camera itself was steered to the head and circled the player
+  with it.
+- **A shot goes where the head looks** (a mission, "Standort F"; the head 25 degrees
+  left of the camera and 20 down; one shot from the hip with the left mouse button):
+
+  | | The figure turns to | The pictures after the shot |
+  | --- | --- | --- |
+  | the aim left to the camera (`win-shot-noaim`, `[Debug] GazeSkipsAim=1`) | 17669 - the camera's own heading is 17667 | the figure aims out over the yard |
+  | the default (`win-shot-aim`) | 13105 - the gaze is 13116 | the tracer ends and the bullet strikes in the picture's middle |
+
+  What the game aims by is the camera's aim rotation (docs/engine.md, "The player's
+  camera"); until 09:04 the gaze reached everything but that.
 - **The player walks by the camera** (`win-gaze-walk-camera` of 22:01): one press of a
   key moves the figure 31 units along the camera's heading, with the head straight
   and with it turned 30 degrees. Before, the step went 31 degrees off with the head.
-- **The mouse turns the camera and cannot look up or down** (`win-gaze-mouse`): 150
-  units of horizontal look input turned the camera from -207 to 3216 and moved it
-  round the player; 150 units of vertical look input left the pitch at 0.
+- **The mouse turns the camera and cannot look up or down** (`win-gaze-aimrot-hub`,
+  `win-pitch-held`, `win-pitch-free`): 150 units of horizontal look input turn the
+  camera from -207 to 3216 and move it round the player; 150 units of vertical look
+  input leave the pitch at 0 (-4313 with `[Debug] PitchInput=1`). The up-and-down part
+  is taken out where the camera takes its look input, so it holds for any device
+  that looks through the camera - derived for a stick, which no run has played.
 - **The recenter key** (`win-recenter`, `win-gaze-final`): F9, posted to the game's
   window while the scripted head is turned 40 degrees right, makes that "straight
   ahead" (reference heading -40.0 degrees). It is taken from the key events the game
   itself gets. Before, it was read from the keyboard's state and did nothing in the
   headset session; why not there is not known - the next session's log says whether
   the game's window had the keyboard and which keys reached the game.
+- **Films and loading screens stand on the interface's plane** (`win-mission` of
+  2026-11-27, 22:47: the film before the mission and the mission's loading screen,
+  each a 16:9 picture in both eyes, shifted between them as the plane is; the world,
+  where there is one, shows around it). Seen with `HudWidth=100`, where the plane's
+  sides fall outside an eye's picture; at the default 70 it has not been looked at.
+- **A mission runs** (`win-shot-aim` and its fellows: from the Paladin through the map,
+  the briefing, the loadout, the film and the loading screen into "Standort F", with
+  keys alone; docs/harness.md, "Into a mission"). On the game's thread a tick's two
+  renders take 6.0 and 3.3 ms there (the stand-in Beyond, 2986x3020; the Paladin: 1.9
+  and 1.6 ms). The graphics card's time in a mission has not been measured.
 - A game window that DXGI reports as occluded no longer stops the eyes' frames
   (`render/PresentPolicy.h`; every run on the hidden desktop).
 
@@ -81,9 +106,6 @@ of the morning were made on Linux.
   (`aer-pair`). Its pictures showed a glare with spots that the Stereo runs do not
   show - not explained. Not run since the centred frustum, nor since the pictures
   were given to the right eyes.
-- Loading screens on the interface's plane (`PlaceFlatInterface`): it acts (`win-keys`:
-  "the interface's viewport outside an eye's render ... the plane as the head's middle
-  sees it"); the picture it gives has not been looked at.
 - The window mode of the headset's frame: a window (the default) and borderless both
   reach the world on Windows (`win-frame-window`, `win-vr-mission`); the headset
   sessions ran borderless.
@@ -103,13 +125,14 @@ of the morning were made on Linux.
    runs at the display's rate: whether the player's figure is one again, the world's
    scale (the figure's disparity fits 2 m at 100 units to the metre - derived), the
    interface's distance and size, aiming by head. Needs the player.
-2. Head-gaze aiming in a mission: **whether the shot goes where the head looks** has
-   not been measured - no weapon has been fired in a run. Cover, the scripted cameras.
-   The gamepad's stick: its vertical axis is not known to come through the viewport's
-   input, where the mouse's is dropped - not seen with a real pad.
-3. Pictures that are not the world - loading screens, films: still shown flat over
-   the whole frame (`FlatFrame`), larger than an eye sees. They belong on the
-   interface's plane.
+2. Head-gaze aiming beyond the shot from the hip: aiming down the sights, cover,
+   gadgets, marking - a held button cannot be played in the harness (the game lets go
+   of a key that is only posted). The scripted cameras: the briefing's and the film's
+   run with the gaze aiming, and nothing was seen to go wrong.
+3. **A gamepad.** How it reaches the game is read (docs/engine.md); none has been
+   played: the game asks XInput only for a pad DirectInput has listed, so the
+   harness's stand-in pad is never asked. Open: whether the stick's up-and-down is
+   held as the mouse's is (derived: yes), and a recenter by a pad's button.
 4. What the game draws over the whole stage on purpose (a fade, the damage overlay)
    now covers the plane only. The game's markers on the world are placed with the
    game's camera and field of view, not the eye's.
@@ -117,15 +140,19 @@ of the morning were made on Linux.
 6. A run beside the current Fusion Fix: it scales the interface's projection where the
    Fusion Mod of 2024 cuts the viewport; the plane's shape follows what stands at the
    site (`vr/HudPlacement.h`, `ShapeFor`) - read in its source, not run.
-7. A recenter by gamepad, comfort settings.
-8. Measure a heavy scene - a mission, not the hub; decide on single pass from the
-   numbers. In the hub the game's thread needs 3.5 ms for both eyes and the card
-   6.4 ms at the Dream Air's size.
+7. Comfort settings.
+8. The graphics card's time in a mission, at the Dream Air's size, against SteamVR;
+   decide on single pass from it. The game's thread needs 9.3 ms for both eyes there
+   (the second render 3.3 ms of it) - at 90 pictures a second that leaves little.
 
 ## Not known
 
-- Which of the game's code aims a weapon, and whether it takes the camera's direction
-  from what head-gaze aiming answers (docs/engine.md, "The player's camera").
+- What the game's logic reads the camera actor's and the controller's rotation for
+  (some thirty times a tick). Both are given the gaze; a shot does not go by them.
+- Why head-gaze aiming stood still for one whole mission run (2026-11-28, 07:48: no
+  camera of the player's own was found after the level change). The check that looks
+  at the camera object now walks memory regions (`core/Readable.h`) and the log says
+  why the gaze does not aim; the eight mission runs looked at since have aimed.
 - Why a new start of the game ended once 26 s in with a jump to nowhere (21:31,
   access violation executing 0x39, called from ntdll) right after a run that had
   crashed in the access watch. It did not come again in the fifteen runs since.

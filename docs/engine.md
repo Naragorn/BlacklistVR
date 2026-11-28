@@ -257,6 +257,47 @@ and `WidescreenFix.ixx` name the same functions.
   the answer to its view rotation, +5D8h (`0x00E822D5`). Eight other callers
   (`0x01416890` ... `0x014BB540`) have not been read. The camera's own update and the
   renderer do not go through it - they use +6Ch and +E0h.
+- **What the game aims by is the camera's aim rotation, +BD8h** (pitch, yaw, roll). The
+  camera's update writes it (`0x00D4D585`, in the step called at `0x00DB19D5`); the
+  game's logic reads it some four times a tick (`0x00D139F6`, called from `0x0143DB22`)
+  and, when the player fires, for as long as the figure turns (`0x00D68627`,
+  `0x00D689A7`: 23 ticks). Measured in a mission, the head 25 degrees left of the
+  camera and 20 down, one shot from the hip (`win-shot-*` of 2026-11-28):
+
+  | The gaze put into | The figure turns to | |
+  | --- | --- | --- |
+  | the view rotation (`CameraRotation`'s answer) | 17661 | the camera's own heading is 17667, the gaze 13116 |
+  | and the camera actor's rotation | 17661 | `win-shot-gaze` |
+  | and the controller's rotation | 17661 | `win-shot-controller` |
+  | and the camera's +6Ch, +78h, +84h, +1530h between its ticks | 17665 | `win-shot-incamera` |
+  | and the camera's +BD8h between its ticks | **13105** | `win-shot-aimrot`, `win-shot-aim`: the tracer ends and the bullet strikes in the picture's middle |
+
+  How it was found: the object dumps (`tools/objscan.py`, `win-shot-dump`) showed the
+  camera's own heading still standing at +BDCh when everything else held the gaze, and
+  the access watch (`win-shot-watch2`) showed two readers of it that run only while
+  the figure turns.
+- **The camera's tick** (`0x00DC67C0`, on the camera's actor; one caller, the
+  controller's view function `0x00E5C460`, which then hands the actor's place and
+  rotation to the renderer) runs the update and with it fills, from the camera's own
+  rotation: the aim rotation; the actor's rotation (`0x005ED53E`, called from
+  `0x00D60CCC`); the controller's rotation (the same write, called from `0x00D60D15`).
+  The game's logic reads the actor's rotation some two dozen times a tick
+  (`0x004F0D18`, called from `0x00E70B3B`) and the controller's some six times (called
+  from `0x008E25E7`); what for is not known.
+- **The player's look input reaches the camera at +470h / +474h** (sideways, up and
+  down): the camera's look update fills the two floats from the input's axes and
+  shapes them (`0x00D8E190`), and `CameraLook` (`0x00DA4030`) hands them to the camera
+  mode, which turns the rotation at +6Ch by them. Measured for the mouse: with +474h
+  set to zero where `CameraLook` begins, 150 units of vertical look input leave the
+  pitch at 0; without, they take it to -4313 (`win-pitch-held`, `win-pitch-free`).
+- **A gamepad** is read in the viewport's input update (`0x01AF2880`): `XInputGetState`
+  (imported by ordinal 2 from `XINPUT1_3.dll`), then `JoyAxis` (`0x008BE2E0`: viewport,
+  input, key, value, seconds) for the keys E0h, E1h (left stick), E2h, E9h (right
+  stick; E9h up and down, negated) and E3h, E8h (triggers) - not `CauseInputEvent`.
+  Only for a pad that DirectInput has listed as an XInput device (`0x01AF24E0`); read
+  in the decompiles. Measured: a stand-in `xinput1_3.dll` alone is never asked
+  (`win-shot` of 22:54). **No pad has been played in a run**: that a stick's look
+  input comes through +474h too, and is taken out with the mouse's, is derived.
 - **Which way the player walks** is reckoned in `MoveDirection` (`0x00E71240`, a
   virtual of the controller): the keys' or the stick's direction turned by the
   camera's heading, once from `CameraRotation`'s answer (to +578h) and once from the

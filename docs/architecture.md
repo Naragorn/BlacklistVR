@@ -31,7 +31,9 @@ main loop
                                    which head (vr/GazeHooks.cpp)
     game logic                          asks where the camera looks <- hook: where the
                                    head looks (vr/GazeAim.h); walking: the camera's own
-    camera update                       the game's own: mouse and stick
+    camera tick (in the first render)   the game's own: mouse and stick, less the look
+                                   input's up-and-down <- hook; after it the aim
+                                   rotation, the actor and the controller get the gaze
     client tick -> Repaint -> Draw
       RenderViewport            <- hook: for the player's viewport, with a runtime
         WaitGetPoses                    the head pose for this tick, once
@@ -102,29 +104,40 @@ as in the flat game, the player's figure stays where they put it and walks by th
 camera, and the head looks about freely from the camera's place - as in Luke Ross's
 mods and OBVR's VR View.
 
-The game's logic asks one function where its camera looks (docs/engine.md, "The
-player's camera"). While the gaze aims, that function answers with the camera's
-heading plus the head's direction - the direction the middle of the picture shows.
-The camera's own state is never written, so the camera neither follows the head nor
-circles the player with it, and there is nothing to steer and no lag.
+The game's logic learns where the camera looks in several places, all filled from the
+camera's own state (docs/engine.md, "The player's camera"): the camera's aim rotation,
+which a shot goes by; the rotations of the camera's actor and of the player's
+controller; and a function it asks, from which the controller's view rotation comes.
+While the gaze aims, all of them say the camera's heading plus the head's direction -
+the direction the middle of the picture shows. What the camera's tick fills is given
+the gaze after the tick; the aim rotation, which the tick reads, gets the camera's own
+back before the next one. The camera's state itself is never written, so the camera
+neither follows the head nor circles the player with it, and there is nothing to
+steer and no lag.
+
+The renderer is handed the actor's rotation as the picture's direction. The picture
+is therefore built on the camera's own heading, kept aside - but only when what was
+handed in is exactly the gaze that was put there, not another camera's or a new
+level's rotation.
 
 One asker gets the camera's own direction: the game's reckoning of which way the
 player walks. The controller's view rotation, which that reckoning also reads, holds
 the camera's own for the length of the call.
 
-The player's vertical look input is dropped on its way into the game
-(`CauseInputEvent`): looking up and down is the head's alone, the comfort rule of this
-kind of mod. During a film, without a head pose, or where the player has no camera of
-their own, the game is told nothing and nothing is dropped.
+Looking up and down is the head's alone, the comfort rule of this kind of mod: the
+up-and-down part of the player's look input is taken out where the camera takes its
+look input, whichever device it came from. During a film, without a head pose, or
+where the player has no camera of their own, the game is told nothing and nothing is
+taken out; the log says which.
 
 The plugin's recenter key is taken from the same key events the game gets, not from
 the keyboard's state: it works when the game has the keyboard, and a test presses it
 the way it presses the game's keys.
 
-**Not measured yet: the shot.** That the game's aim follows what it is told is derived
-- the controller's view rotation follows the gaze to the unit (`win-gaze`), and its
-direction is what an Unreal Engine 2 game aims with - but no weapon has been fired in
-a run. The eight unread callers of `CameraRotation` are told the gaze too.
+**Measured** (a mission, a scripted head, one shot from the hip; `win-shot-aim`): the
+figure turns to where the head looks and the bullet strikes in the picture's middle.
+**Not measured:** aiming down the sights (a held button cannot be played in the
+harness), a gamepad, and all of it in a headset.
 
 ## The interface, and pictures that are not the world
 
