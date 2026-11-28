@@ -30,6 +30,8 @@ using CameraRotationFn = Rotator*(__thiscall*)(void*, Rotator*);
 using MoveDirectionFn = void(__thiscall*)(void*);
 using CameraLookFn = void(__thiscall*)(void*);
 using CameraTickFn = void(__thiscall*)(void*);
+// thiscall on the viewport, ret 10h.
+using JoyAxisFn = void(__thiscall*)(void*, void*, int, float, float);
 
 GetActorCameraFn g_getActorCamera = nullptr;
 CauseInputEventFn g_causeInputEvent = nullptr;
@@ -37,6 +39,7 @@ CameraRotationFn g_cameraRotation = nullptr;
 MoveDirectionFn g_moveDirection = nullptr;
 CameraLookFn g_cameraLook = nullptr;
 CameraTickFn g_cameraTick = nullptr;
+JoyAxisFn g_joyAxis = nullptr;
 // Whether the gaze was put into the camera actor's rotation (CameraTickHook),
 // what was put there, and the camera's own heading it stands on. Kept until
 // the camera's next tick: a paused game renders on without one.
@@ -124,6 +127,18 @@ int __fastcall CauseInputEventHook(void* viewport, void*, void* input, int key, 
 		seen.sum += delta;
 	}
 	return g_causeInputEvent(viewport, input, key, action, delta, controller, unknown);
+}
+
+// A gamepad's stick or trigger on its way into the game (game/Sites.h,
+// JoyAxis) - these do not come through CauseInputEvent. Hooked with [Debug]
+// AimLog only, and only counted: which axes a pad sends, and how much.
+void __fastcall JoyAxisHook(void* viewport, void*, void* input, int key, float value, float seconds) {
+	if (value != 0.0f) {
+		AxisSeen& seen = g_axes[key & 0xFF];
+		++seen.count;
+		seen.sum += value;
+	}
+	g_joyAxis(viewport, input, key, value, seconds);
 }
 
 // Where the player's camera looks, as the game's logic asks it (game/Sites.h,
@@ -260,7 +275,7 @@ void LogGaze(void* controller, void* camera) {
 		}
 	}
 	if (length != 0) {
-		BLVR_LOG("Axes: the game got%s", axes);
+		BLVR_LOG("Axes: the game got%s (E4h, E5h: the mouse; E0h..E3h, E8h, E9h: a gamepad)", axes);
 	}
 }
 
@@ -374,6 +389,10 @@ void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, co
 	if (!game::OnTickStart(sites, &GazeAtTickStart)) {
 		BLVR_LOG("VR: the tick's start is not tapped - no recenter key, no head-gaze aiming");
 		return;
+	}
+	if (settings.aimLog) {
+		mem::InstallEntryDetour("JoyAxis", sites.Get(game::Site::JoyAxis), game::kJoyAxisEntry, sizeof(game::kJoyAxisEntry),
+		                        reinterpret_cast<void*>(&JoyAxisHook), reinterpret_cast<void**>(&g_joyAxis));
 	}
 	if (!settings.headAim ||
 	    !mem::InstallEntryDetour("CameraRotation", sites.Get(game::Site::CameraRotation), game::kCameraRotationEntry,

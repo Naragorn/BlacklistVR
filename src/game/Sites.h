@@ -195,7 +195,8 @@ enum class Site : UInt32 {
 	// (triggers) - not CauseInputEvent (read: 0x01AF2B6E ff.). It only does so
 	// for a pad DirectInput has listed as an XInput device (0x01AF24E0), so a
 	// stand-in xinput1_3.dll alone is never asked (MEASURED: run win-shot of
-	// 22:54, the stand-in's log). The camera probe calls it to play a stick.
+	// 22:54, the stand-in's log). The camera probe calls it to play a stick;
+	// with [Debug] AimLog it is detoured, to count what a real pad sends.
 	JoyAxis,                   // 0x008BE2E0 / 0x00B590C0
 	// void CameraTick(cameraActor): thiscall. The camera's tick: the camera
 	// object's update (0x00DC4A90, called at 0x00DC68AD). The update works
@@ -283,8 +284,8 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"CameraLook", "53 56 8B F1 8B 46 74 F3 0F 7E 46 6C 8B 4E 24 8D 5E 6C 66 0F D6 46 78 89 86 80 00 00 00 8B 11 8B 82 F4 04 00 00 57 FF D0",
 	 -6, 1, 0, nullptr, 0},
 	{"JoyAxis",
-	 "55 8B EC F3 0F 10 45 14 56 57 8B 7D 0C 83 EC 08 F3 0F 11 44 24 04 F3 0F 10 45 10 8B F1 8B 4D 08 F3 0F 11 04 24 57 E8 ? ? ? ? 8B 06 8B 90 A8 00 00 00",
-	 0, 1, 0, nullptr, 0},
+	 "56 57 8B 7D 0C 83 EC 08 F3 0F 11 44 24 04 F3 0F 10 45 10 8B F1 8B 4D 08 F3 0F 11 04 24 57 E8 ? ? ? ? 8B 06 8B 90 A8 00 00 00",
+	 -8, 1, 0, nullptr, 0},
 	{"CameraTick",
 	 "68 ? ? ? ? 64 A1 00 00 00 00 50 83 EC 08 53 56 57 A1 ? ? ? ? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 8B F1 83 BE 20 06 00 00 00 0F 84 ? ? 00 00 8B 9E 1C 06 00 00 89 5D F0 85 DB 0F 84",
 	 -5, 1, 0, nullptr, 0},
@@ -319,6 +320,8 @@ inline constexpr UInt8 kLetterboxEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08}
 //   CameraRotation: push ebp; mov ebp, esp; mov ecx, [ecx+61Ch]
 inline constexpr UInt8 kCameraRotationEntry[9] = {0x55, 0x8B, 0xEC, 0x8B, 0x89, 0x1C, 0x06, 0x00, 0x00};
 //   CameraTick:     the scene constructors' entry (kSceneNodeEntry)
+//   JoyAxis:        push ebp; mov ebp, esp; movss xmm0, [ebp+14h]
+inline constexpr UInt8 kJoyAxisEntry[8] = {0x55, 0x8B, 0xEC, 0xF3, 0x0F, 0x10, 0x45, 0x14};
 //   CameraLook:     push ebp; mov ebp, esp; sub esp, 10h
 inline constexpr UInt8 kCameraLookEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10};
 //   MoveDirection:  push ebp; mov ebp, esp; sub esp, 44h
