@@ -34,6 +34,7 @@ from typing import Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blvr_harness as logic  # noqa: E402
+import blvr_held as held_store  # noqa: E402
 import blvr_win as win  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -101,16 +102,6 @@ def entries(folder: Path):
     return out
 
 
-def contents(folder: Path) -> Dict[str, bytes]:
-    """Every file of a folder, by its relative path."""
-    found: Dict[str, bytes] = {}
-    if folder.is_dir():
-        for path in folder.rglob("*"):
-            if path.is_file():
-                found[path.relative_to(folder).as_posix()] = path.read_bytes()
-    return found
-
-
 class Run:
     def __init__(self, args: argparse.Namespace):
         self.args = args
@@ -125,6 +116,9 @@ class Run:
         self.build = Path(args.build) if args.build else ROOT / "build-msvc"
         self.documents = documents()
         self.guarded = player_folders(self.documents)
+        # The player's files as they were, on disk for the length of the run
+        # (tools/blvr_held.py).
+        self.held = self.slot / "held-documents"
         self.guarded_before: Dict[Path, Dict[str, bytes]] = {}
         self.connect_before = bool(win.processes_named(CONNECT_PROCESSES))
         self.desktop: Optional[win.Desktop] = None
@@ -190,6 +184,10 @@ class Run:
                 shutil.copy2(self.args.poses, self.scripts / "openvr_mock_poses.txt")
         else:
             ini.append("VR.Enabled=0")
+        if self.args.pad:
+            # The game asks XInput only for a pad it found through DirectInput; the
+            # plugin says so for the stand-in (src/probe/PadGate.h).
+            ini.append("Debug.StandInPad=1")
         (self.scripts / "BlacklistVR.ini").write_text(logic.plugin_ini(ini), encoding="utf-8")
         if self.args.pad:
             # A gamepad that is not there, played from a script: XInput's place
@@ -216,8 +214,28 @@ class Run:
             text = logic.set_ini_value(text, *logic.split_setting(pair))
         path.write_bytes(text.encode("latin-1"))
 
+    def settle_held(self) -> None:
+        """A run that was ended from outside put nothing back; its copy of the
+        player's files is still there."""
+        found = held_store.held(self.held)
+        differs = held_store.differences(found) if found is not None else {}
+        what = held_store.decide(held_store.begun(self.held), found is not None, bool(differs), self.args.put_back,
+                                 self.args.keep_as_is)
+        said = "; ".join(f"{folder}: changed {changed}, added {added}, removed {removed}"
+                         for folder, (changed, added, removed) in differs.items())
+        if what == "refuse":
+            raise SystemExit(f"a run that was interrupted left the player's files changed - {said}. The files as they "
+                             f"were before it are in {self.held}. Run again with --put-back to make them what they "
+                             "were (what was played since is lost), or with --keep-as-is to leave them as they are.")
+        if what == "put back":
+            for folder, before in found.items():
+                held_store.put_back(folder, before)
+            self.notes.append(f"put back after an interrupted run - {said}")
+        if what != "nothing":
+            held_store.drop(self.held)
+
     def hold_documents(self) -> None:
-        self.guarded_before = {folder: contents(folder) for folder in self.guarded}
+        self.guarded_before = held_store.hold(self.held, self.guarded)
         if self.args.video:
             video = self.documents / "videoSettings.ini"
             video.write_text(logic.video_settings(video.read_text(encoding="latin-1"), self.args.video),
@@ -227,15 +245,10 @@ class Run:
         """Whatever the run changed in the player's settings and saves is put
         back, and said."""
         for folder, before in self.guarded_before.items():
-            changed, added, removed = logic.changed_files(before, contents(folder))
-            for relative in changed + removed:
-                target = folder / relative
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(before[relative])
-            for relative in added:
-                (folder / relative).unlink()
+            changed, added, removed = held_store.put_back(folder, before)
             if changed or added or removed:
                 self.notes.append(f"put back in {folder}: changed {changed}, added {added}, removed {removed}")
+        held_store.drop(self.held)
 
     # --- the run --------------------------------------------------------------
 
@@ -507,6 +520,7 @@ class Run:
             # once with exit code 1.
             say(f"what is left of an exited game is still listed ({path}, {pid}) - ending it")
             win.terminate(pid)
+        self.settle_held()
         self.run_dir.mkdir(parents=True, exist_ok=True)
         self.mirror()
         self.deploy()
@@ -523,6 +537,13 @@ class Run:
 def parse() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--name", default="run")
+    # A run ended from outside leaves the player's files as the game wrote
+    # them, and a copy of what they were (tools/blvr_held.py).
+    after = p.add_mutually_exclusive_group()
+    after.add_argument("--put-back", action="store_true",
+                       help="after an interrupted run: make the player's settings and saves what they were before it")
+    after.add_argument("--keep-as-is", action="store_true",
+                       help="after an interrupted run: leave the player's settings and saves as they are now")
     p.add_argument("--slot", type=int, default=1)
     p.add_argument("--exe", choices=sorted(logic.EXECUTABLES), default="dx11")
     # How long the game runs once its process is there, and how long to wait for it.
