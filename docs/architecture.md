@@ -92,3 +92,18 @@ the room is open.
 | `src/probe` | reconnaissance: who builds scenes, the view steps, a tape of a few frames |
 | `tools` | the harness and its stand-in runtime, the executable readers |
 | `tests` | one test program a pure header |
+
+## State-change audit (2026-11-28)
+
+A code read against the rule set "State changes without glitches or side effects" (claude-md-state-changes.md): every visible state change happens as specified, nothing visible, empty or in a wrong state for even a frame, both eyes always agree, side effects set and fully reset, robust input. Nothing was built or run; each finding says whether it was read, derived or guessed.
+
+| # | Transition | Rule | What happens | Evidence | Label | Suggested fix |
+|---|---|---|---|---|---|---|
+| 1 | A film or loading screen ends and the world is rendered again, in AER | Both eyes; old state stays until new is ready | A flat frame writes both eye textures. AER then renders one eye a tick and submits the other eye's texture "with its pose". In the first world tick after a film one eye shows the world, the other the film's last frame. | `src/vr/Director.cpp:469-481`, `:252-264`; `src/vr/StereoPlan.h:28-35`, `:51-55` | derived | After a flat frame, render both eyes on the next tick (or drop `hasPicture` for both), whatever the mode. |
+| 2 | The player changes window mode or resolution in the game's options during VR | Menu shows the true state | The applied block is rewritten to the headset's frame in a window, and the saved block gets the first choice back. The options screen then shows values the player did not pick, and the pick itself is dropped without a word. Intended ("neither changed nor changeable in one"), but the menu shows a wrong state. | `src/vr/FrameHooks.cpp:58-77`, `:90-104`; `src/vr/FrameOptions.h:14-25`, `:79-97` | derived | Grey out or hide the window and resolution rows while VR runs, or show a notice that VR holds them. |
+| 3 | The game's start screen with the headset's frame | No flip-flop between states | The Fusion Mod asks for fullscreen every 100 ms while the window has a border; the game stays at "PRESS ANY KEY". Known blocker. | `docs/status.md`, "Where the work stopped" | read (measured there) | As status.md plans: `Debug.FrameMode=2` (borderless) or the toggle at 0x01AF2420. |
+| 4 | Recenter key (F9) | Clean transition | The reference is taken from the next valid pose: the view snaps in one tick, with no fade. Input is edge-triggered and foreground-checked, so no double trigger. | `src/vr/Director.cpp:185-215` | read | A short fade around the snap, if a snap turns out to be uncomfortable in a headset. |
+
+Mapped to the rule file's principles: 1 P4 and the Games/VR note "the same checks for both eyes"; 2 P8 (the menu shows a state the player did not set); 3 P3 (two parties toggle the window mode with no single owner); 4 P5 and the VR note on head-locked snaps; P7 fine for the recenter key.
+
+Not verified: no run, no headset. Finding 1 rests on the order of flat frames and eye ticks read in the code; an AER harness run that goes through a film with an eye dump on the first world tick would show it. Whether the options screen really shows the session's values (2) depends on the menu reading the applied block; not read. None of the rule file's mandatory checks were made: no stress run (low frame rate, reload, key spam, abort midway) and no per-frame state log or frame-by-frame test; until they are, every finding stays open.
