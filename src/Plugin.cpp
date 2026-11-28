@@ -11,6 +11,7 @@
 #include "core/Settings.h"
 #include "core/SettingsApi.h"
 #include "game/GameImage.h"
+#include "platform/GameStart.h"
 #include "platform/Paths.h"
 #include "probe/AccessWatch.h"
 #include "probe/CameraProbe.h"
@@ -26,6 +27,8 @@ namespace {
 Settings g_settings;
 game::GameImage g_image;
 game::SiteTable g_sites;
+
+void InstallHooks();
 
 void Start() {
 	log::Open("BlacklistVR.log");
@@ -47,7 +50,14 @@ void Start() {
 		return;
 	}
 
+	// An import of the game's, not its code: in place at once. Everything that
+	// changes the game's code waits for the game's first step
+	// (platform/GameStart.h).
 	render::InstallDeviceHook();
+	platform::AtGameStart(&InstallHooks);
+}
+
+void InstallHooks() {
 	vr::InstallDirector(g_image, g_sites, g_settings);
 	if (g_settings.cameraProbeAtSecond != 0) {
 		probe::InstallCameraProbe(g_sites, g_settings);

@@ -39,4 +39,13 @@ constexpr UInt32 kTapStubMaxSize = 96;
 UInt32 BuildTapStub(UInt8* buffer, UInt32 capacity, UInt32 stubAddress, UInt32 siteAddress,
                     const UInt8* siteBytes, UInt32 siteLength, UInt32 callbackAddress);
 
+// The same for a site where another plugin's jump already stands (the Fusion
+// Fix hooks the middle of functions too): the callback runs first, and then
+// the stub goes where that jump led - the other plugin's code, which runs the
+// displaced instructions and returns behind them itself. Only the jump's five
+// bytes of the site are replaced. Returns the stub's size, or 0 when the
+// capacity is too small.
+UInt32 BuildTapStubBefore(UInt8* buffer, UInt32 capacity, UInt32 stubAddress, UInt32 callbackAddress,
+                          UInt32 foreignTarget);
+
 }  // namespace blvr::mem

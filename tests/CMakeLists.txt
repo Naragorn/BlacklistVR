@@ -76,6 +76,8 @@ blvr_test(span_stats SpanStatsTest.cpp)
 blvr_test(present_policy PresentPolicyTest.cpp)
 blvr_test(hud_placement HudPlacementTest.cpp)
 blvr_test(flat_screen FlatScreenTest.cpp)
+blvr_test(start_thunk StartThunkTest.cpp)
+blvr_test(mirror_pace MirrorPaceTest.cpp)
 blvr_test(settings_table SettingsTableTest.cpp)
 target_compile_definitions(settings_table_test PRIVATE BLVR_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../assets")
 # The built plugin's settings interface as a menu host uses it: Windows only,

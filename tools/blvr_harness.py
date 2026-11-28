@@ -126,6 +126,17 @@ def launch_environment(base: Dict[str, str], prefix: str, steam: str, extra: Seq
     return env
 
 
+def taken_scripts(names: Iterable[str], without: Sequence[str]) -> List[str]:
+    """Which files of the player's scripts folder a run's mirror gets: all but
+    BlacklistVR's own (the build's come in their place) and those the run leaves
+    out (--without: another plugin, to run without it or beside another build
+    of it). Names compare without case; a pattern may have * and ?."""
+    own = ("blacklistvr", "openvr_")
+    patterns = [pattern.lower() for pattern in without]
+    return [name for name in names
+            if not name.lower().startswith(own) and not any(fnmatch.fnmatchcase(name.lower(), p) for p in patterns)]
+
+
 def plugin_ini(pairs: Sequence[str]) -> str:
     """BlacklistVR.ini from 'Section.Key=Value' pairs, sections in first-seen order."""
     sections: Dict[str, List[str]] = {}

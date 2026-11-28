@@ -15,6 +15,7 @@
 #include "render/DeviceHook.h"
 #include "render/EyeTargets.h"
 #include "render/GpuTimer.h"
+#include "render/MirrorPace.h"
 #include "vr/EyeDumps.h"
 #include "vr/EyeFrame.h"
 #include "vr/EyeProjection.h"
@@ -124,6 +125,7 @@ struct TickState {
 TickState g;
 
 TickTimes g_times;
+render::MirrorPace g_mirror;  // how many of the pictures the monitor gets
 
 // The centred frustum both eyes are rendered with into a frame of this size
 // (vr/EyeProjection.h).
@@ -793,9 +795,16 @@ render::PresentDecision OnPresent(void* swapChain) {
 		return decision;
 	}
 	EnterCriticalSection(&g_lock);
-	// The headset paces the game; the monitor's vsync must not.
+	// The headset paces the game; the monitor's vsync must not, nor anything
+	// else that holds the present of the monitor's picture (render/MirrorPace.h).
 	decision.overrideInterval = true;
 	decision.interval = 0;
+	float took = 0.0f;
+	if (render::TakePresentTime(took) && render::MirrorTook(g_mirror, took)) {
+		BLVR_LOG("VR: showing a picture on the monitor held the game (%.1f ms the last time; a frame limiter, or the "
+		         "monitor's sync forced on) - the monitor gets every %u. picture from now on, the headset is not held",
+		         took, g_mirror.every);
+	}
 	if (g.draining && GetCurrentThreadId() == g.thread) {
 		// The frame of what was queued before this render: nothing to show.
 		decision.skip = true;
@@ -803,6 +812,7 @@ render::PresentDecision OnPresent(void* swapChain) {
 		// The picture is the view of the render before this one: that eye's,
 		// with the head pose that view was submitted with - or nobody's.
 		const int eye = g.shown;
+		const bool toMonitor = (g.view == kViewScreen || GoesToMonitor(eye)) && render::MirrorShows(g_mirror);
 		g.swapChain = swapChain;
 		if (g.lastRender && g_settings.cardTimes) {
 			render::GpuSpanEnd(swapChain);
@@ -824,15 +834,16 @@ render::PresentDecision OnPresent(void* swapChain) {
 			if (GivesLayer(g.worldKept, g.layerGiven)) {
 				GiveLayer(swapChain);
 			}
-			if (GoesToMonitor(eye)) {
+			if (toMonitor) {
 				render::RestoreFrame(eye, swapChain);  // the monitor gets the world, without the interface
 			}
 			g.worldKept = false;
 		}
-		// The screen's picture is the monitor's too.
-		decision.skip = g.view != kViewScreen && !GoesToMonitor(eye);
+		// (The screen's picture is the monitor's too.)
+		decision.skip = !toMonitor;
 	} else {
 		FlatFrame(swapChain);
+		decision.skip = !render::MirrorShows(g_mirror);
 	}
 	LeaveCriticalSection(&g_lock);
 	return decision;

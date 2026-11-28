@@ -69,6 +69,35 @@ void TestStub() {
 	CheckBytes(buffer, expected, sizeof(expected), "the stub's bytes");
 }
 
+void TestBeforeAnotherJump() {
+	std::printf("Tap stub in front of another plugin's jump\n");
+	UInt8 buffer[kTapStubMaxSize] = {};
+	// Another plugin's code at 0x0EB61F0A. The jump to it sits at stub + 34
+	// and ends at stub + 39:
+	//   rel = 0x0EB61F0A - 0x20000027 = 0xEEB61EE3
+	const UInt32 size = BuildTapStubBefore(buffer, sizeof(buffer), kStub, kCallback, 0x0EB61F0A);
+	const UInt8 expected[] = {
+		0x9C,                                // pushfd
+		0x60,                                // pushad
+		0x8B, 0xEC,                          // mov ebp, esp
+		0x83, 0xE4, 0xF0,                    // and esp, -16
+		0x81, 0xEC, 0x00, 0x02, 0x00, 0x00,  // sub esp, 512
+		0x0F, 0xAE, 0x04, 0x24,              // fxsave [esp]
+		0x55,                                // push ebp
+		0xE8, 0xE9, 0xFF, 0xFF, 0x0F,        // call callback
+		0x83, 0xC4, 0x04,                    // add esp, 4
+		0x0F, 0xAE, 0x0C, 0x24,              // fxrstor [esp]
+		0x8B, 0xE5,                          // mov esp, ebp
+		0x61,                                // popad
+		0x9D,                                // popfd
+		0xE9, 0xE3, 0x1E, 0xB6, 0xEE,        // jmp where the other plugin's jump led
+	};
+	Check(size == sizeof(expected), "its size: no displaced instructions, they are the other plugin's to run");
+	CheckBytes(buffer, expected, sizeof(expected), "its bytes");
+	Check(BuildTapStubBefore(buffer, 38, kStub, kCallback, 0x0EB61F0A) == 0, "a buffer one byte short is refused");
+	Check(BuildTapStubBefore(buffer, 39, kStub, kCallback, 0x0EB61F0A) == 39, "one that just fits is taken");
+}
+
 void TestRefusals() {
 	std::printf("Refusals\n");
 	UInt8 buffer[kTapStubMaxSize] = {};
@@ -96,6 +125,7 @@ void TestContext() {
 
 int main() {
 	TestStub();
+	TestBeforeAnotherJump();
 	TestRefusals();
 	TestContext();
 	if (g_failures != 0) {

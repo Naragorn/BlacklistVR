@@ -121,6 +121,27 @@ class LaunchTest(unittest.TestCase):
             logic.launch_environment({}, "/p", "/s", ["=x"])
 
 
+class TakenScriptsTest(unittest.TestCase):
+    NAMES = ["SplinterCellBlacklist.FusionMod.asi", "SplinterCellBlacklist.FusionMod.ini", "BlacklistVR.asi",
+             "BlacklistVR.ini", "blacklistvr.log", "openvr_api.dll", "Other.asi"]
+
+    def test_everything_but_the_plugins_own(self):
+        self.assertEqual(logic.taken_scripts(self.NAMES, []),
+                         ["SplinterCellBlacklist.FusionMod.asi", "SplinterCellBlacklist.FusionMod.ini", "Other.asi"])
+
+    def test_a_plugin_left_out_by_name_whatever_the_case(self):
+        self.assertEqual(logic.taken_scripts(self.NAMES, ["splintercellblacklist.fusionmod.ASI"]),
+                         ["SplinterCellBlacklist.FusionMod.ini", "Other.asi"])
+
+    def test_left_out_by_pattern(self):
+        self.assertEqual(logic.taken_scripts(self.NAMES, ["SplinterCellBlacklist.FusionMod.*"]), ["Other.asi"])
+        self.assertEqual(logic.taken_scripts(self.NAMES, ["*.asi", "*.in?"]), [])
+
+    def test_a_pattern_that_fits_nothing_leaves_nothing_out(self):
+        self.assertEqual(len(logic.taken_scripts(self.NAMES, ["Nothing.asi"])), 3)
+        self.assertEqual(logic.taken_scripts([], ["*"]), [])
+
+
 class PluginIniTest(unittest.TestCase):
     def test_sections_in_first_seen_order(self):
         text = logic.plugin_ini(["Debug.SceneProbe=1", "VR.Enabled=0", "Debug.Other=a=b"])

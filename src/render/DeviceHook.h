@@ -30,6 +30,11 @@ struct PresentDecision {
 using PresentHandler = PresentDecision (*)(void* swapChain);
 void SetPresentHandler(PresentHandler handler);
 
+// How long the last present the handler let pass took, once for each: what
+// showing a picture on the monitor held the game (render/MirrorPace.h).
+// False when none passed since the last call.
+bool TakePresentTime(float& milliseconds);
+
 // Frames presented since the start: IDXGISwapChain::Present calls that show
 // a picture, the tests not counted.
 UInt32 PresentedFrames();

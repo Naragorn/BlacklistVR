@@ -4,13 +4,10 @@
 
 namespace blvr::mem {
 
-UInt32 BuildTapStub(UInt8* buffer, UInt32 capacity, UInt32 stubAddress, UInt32 siteAddress,
-                    const UInt8* siteBytes, UInt32 siteLength, UInt32 callbackAddress) {
-	if (siteLength < 5) {
-		return 0;
-	}
-	CodeWriter code(buffer, capacity, stubAddress);
+namespace {
 
+// Everything saved, the callback called, everything restored.
+void CallWithContext(CodeWriter& code, UInt32 callbackAddress) {
 	code.PushFlags();           // 9C
 	code.PushAllRegisters();    // 60
 	// ebp is saved by now and free: it keeps the context's address across the
@@ -32,7 +29,25 @@ UInt32 BuildTapStub(UInt8* buffer, UInt32 capacity, UInt32 stubAddress, UInt32 s
 	code.Bytes(kRestoreState, sizeof(kRestoreState));
 	code.PopAllRegisters();     // 61
 	code.PopFlags();            // 9D
+}
 
+}  // namespace
+
+UInt32 BuildTapStubBefore(UInt8* buffer, UInt32 capacity, UInt32 stubAddress, UInt32 callbackAddress,
+                          UInt32 foreignTarget) {
+	CodeWriter code(buffer, capacity, stubAddress);
+	CallWithContext(code, callbackAddress);
+	code.JumpRelative(foreignTarget);
+	return code.Overflowed() ? 0 : code.Size();
+}
+
+UInt32 BuildTapStub(UInt8* buffer, UInt32 capacity, UInt32 stubAddress, UInt32 siteAddress,
+                    const UInt8* siteBytes, UInt32 siteLength, UInt32 callbackAddress) {
+	if (siteLength < 5) {
+		return 0;
+	}
+	CodeWriter code(buffer, capacity, stubAddress);
+	CallWithContext(code, callbackAddress);
 	code.Bytes(siteBytes, siteLength);
 	code.JumpRelative(siteAddress + siteLength);
 

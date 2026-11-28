@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Runs Splinter Cell Blacklist on Windows with a BlacklistVR build under test,
 beside the player's game: from a slot of its own (a mirror of the game folder)
 and on a desktop of its own - nothing on the player's desktop, no keyboard or
@@ -159,9 +159,12 @@ class Run:
         # do in the player's game; BlacklistVR's own files come from the build.
         scripts = self.game / logic.SYSTEM / "scripts"
         if scripts.is_dir():
-            for entry in os.scandir(scripts):
-                if entry.is_file() and not entry.name.lower().startswith(("blacklistvr", "openvr_")):
-                    shutil.copy2(entry.path, self.scripts / entry.name)
+            files = [entry.name for entry in os.scandir(scripts) if entry.is_file()]
+            for name in logic.taken_scripts(files, self.args.without):
+                shutil.copy2(scripts / name, self.scripts / name)
+            left = sorted(set(logic.taken_scripts(files, [])) - set(logic.taken_scripts(files, self.args.without)))
+            if left:
+                say("Left out of the mirror's scripts folder: " + ", ".join(left))
 
     def deploy(self) -> None:
         plugin = Path(self.args.plugin) if self.args.plugin else self.build / "BlacklistVR.asi"
@@ -169,7 +172,10 @@ class Run:
             raise SystemExit(f"no plugin at {plugin} - build it first (cmake --build build-msvc)")
         shutil.copy2(plugin, self.scripts / "BlacklistVR.asi")
         for extra in self.args.file:
-            shutil.copy2(extra, self.scripts / Path(extra).name)
+            if Path(extra).is_dir():
+                shutil.copytree(extra, self.scripts / Path(extra).name, dirs_exist_ok=True)
+            else:
+                shutil.copy2(extra, self.scripts / Path(extra).name)
         ini = list(self.args.ini)
         if self.args.steamvr:
             shutil.copy2(ROOT / "third_party/openvr/win32/openvr_api.dll", self.scripts / "openvr_api.dll")
@@ -209,7 +215,8 @@ class Run:
     def change_ini(path: Path, pairs: List[str]) -> None:
         if not pairs:
             return
-        text = path.read_bytes().decode("latin-1")
+        # (Another plugin's file may not be there yet: it then starts as these values.)
+        text = path.read_bytes().decode("latin-1") if path.is_file() else ""
         for pair in pairs:
             text = logic.set_ini_value(text, *logic.split_setting(pair))
         path.write_bytes(text.encode("latin-1"))
@@ -560,7 +567,11 @@ def parse() -> argparse.Namespace:
     p.add_argument("--end-connect", action="store_true", help="end Ubisoft Connect and leave")
     p.add_argument("--build", default="", help="the build folder (default: build-msvc)")
     p.add_argument("--plugin", default="", help="the BlacklistVR.asi under test (default: the build folder's)")
-    p.add_argument("--file", action="append", default=[], metavar="FILE", help="another file for the scripts folder")
+    p.add_argument("--file", action="append", default=[], metavar="FILE",
+                   help="another file for the scripts folder, or a folder with all that is in it")
+    p.add_argument("--without", action="append", default=[], metavar="NAME",
+                   help="a file of the player's scripts folder the mirror does not get (* and ? allowed): "
+                        "another plugin to run without, or beside another build of")
     p.add_argument("--ini", action="append", default=[], metavar="Section.Key=Value")
     p.add_argument("--game-ini", action="append", default=[], metavar="Section.Key=Value",
                    help="a value for the mirror's Blacklist.ini")

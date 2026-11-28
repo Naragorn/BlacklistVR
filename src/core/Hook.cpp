@@ -107,10 +107,21 @@ bool InstallTap(const char* name, UInt32 address, const UInt8* expected, UInt32 
 		return false;
 	}
 	const auto* current = reinterpret_cast<const UInt8*>(address);
-	if (expected != nullptr && PlanEntry(current, address, expected, siteLength).state != EntryState::Pristine) {
+	EntryPlan plan;
+	plan.state = EntryState::Pristine;
+	if (expected != nullptr) {
+		plan = PlanEntry(current, address, expected, siteLength);
+	}
+	if (plan.state == EntryState::Unknown) {
 		BLVR_LOG("Tap %s: at %08X the bytes are %02X %02X %02X %02X %02X %02X - not the game's own; left alone",
 		         name, address, current[0], current[1], current[2], current[3], current[4], current[5]);
 		return false;
+	}
+	// Another plugin's jump stands at the site: the tap goes in front of it,
+	// and only the jump's five bytes are replaced (core/TapStub.h).
+	const bool chained = plan.state == EntryState::ForeignJump;
+	if (chained) {
+		siteLength = 5;
 	}
 	auto* stub = static_cast<UInt8*>(
 		VirtualAlloc(nullptr, kTapStubMaxSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
@@ -119,8 +130,17 @@ bool InstallTap(const char* name, UInt32 address, const UInt8* expected, UInt32 
 		return false;
 	}
 	UInt8 patch[kMaxEntryLength];
-	if (BuildTapStub(stub, kTapStubMaxSize, reinterpret_cast<UInt32>(stub), address, current, siteLength,
-	                 reinterpret_cast<UInt32>(callback)) == 0 ||
+	const UInt32 built =
+		chained ? BuildTapStubBefore(stub, kTapStubMaxSize, reinterpret_cast<UInt32>(stub), reinterpret_cast<UInt32>(callback),
+		                             plan.foreignTarget)
+		        : BuildTapStub(stub, kTapStubMaxSize, reinterpret_cast<UInt32>(stub), address, current, siteLength,
+		                       reinterpret_cast<UInt32>(callback));
+	if (chained) {
+		char path[MAX_PATH];
+		BLVR_LOG("Tap %s: a jump to %08X (%s) already stands at %08X - chained in front of it", name, plan.foreignTarget,
+		         ModuleNameOf(plan.foreignTarget, path, sizeof(path)), address);
+	}
+	if (built == 0 ||
 	    BuildEntryPatch(patch, sizeof(patch), address, reinterpret_cast<UInt32>(stub), siteLength) == 0 ||
 	    !SafeWrite(address, patch, siteLength)) {
 		BLVR_LOG("Tap %s: the site at %08X could not be written", name, address);
