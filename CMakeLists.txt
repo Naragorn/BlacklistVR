@@ -34,6 +34,7 @@ add_library(BlacklistVR SHARED
 	src/probe/SceneProbe.cpp
 	src/render/DeviceHook.cpp
 	src/render/EyeTargets.cpp
+	src/render/GpuTimer.cpp
 	src/vr/Director.cpp
 	src/vr/FrameHooks.cpp
 	src/vr/GazeHooks.cpp

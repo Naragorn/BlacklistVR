@@ -140,6 +140,20 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   loadout: "Beenden und Mission starten"), `--key 268=Enter` (yes). A film, a loading
   screen, and the player stands in the mission about 375 seconds after the game's
   start. The run changes the player's two save files and puts them back.
+- **The game drops the player's video settings when the display has another name**
+  than the one the settings file keeps (`[ConfigSentinel] PrimaryMonitorDisplayName`):
+  it then starts with settings of its own finding and writes those at its end (which
+  a run puts back). Measured 2026-11-28: the file names `\\.\DISPLAY2`, the display
+  that day was `\\.\DISPLAY1`, and every run began with antialiasing 1 and ambient
+  occlusion 13 for the file's 5 and 23; with `--video
+  ConfigSentinel.PrimaryMonitorDisplayName=\\.\DISPLAY1` it began with 5 and 23
+  (`win-times-sentinel`). `--video` takes `Section.Key=Value` for the file's other
+  sections for this.
+- **Times:** `--ini Debug.FrameTimes=1` logs a tick's parts every five seconds and
+  where each render's time goes; `--ini Debug.CardTimes=1` adds the graphics card's
+  time for the tick's renders by the card's own timestamps (`render/GpuSpan.h` says
+  what that number is and is not: an upper bound for the card's work, and measuring
+  it hands the command buffer to the card twice a tick).
 - **A gamepad:** `--pad FILE` puts a stand-in `xinput1_3.dll` (`tools/mock-xinput`)
   beside the mirror's executable - the game imports XInput by ordinal from the file of
   that name - and plays pad 0 from the script (`tools/mock-xinput/PadScript.h`:

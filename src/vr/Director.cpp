@@ -14,6 +14,8 @@
 #include "platform/Paths.h"
 #include "render/DeviceHook.h"
 #include "render/EyeTargets.h"
+#include "render/GpuSpan.h"
+#include "render/GpuTimer.h"
 #include "vr/EyeFrame.h"
 #include "vr/EyeProjection.h"
 #include "vr/FrameHooks.h"
@@ -65,6 +67,9 @@ struct TickState {
 	DWORD thread = 0;
 	void* viewport = nullptr;
 	void* viewActor = nullptr;    // the actor the player's view was last rendered for
+	void* swapChain = nullptr;    // the swap chain the tick's renders present to
+	bool lastRender = false;      // inside the tick's last render
+	UInt32 renderIndex = 0;       // which of the tick's renders
 	UInt32 timedDumps = 0;        // eye dumps made by the clock
 	UInt32 burstLeft = 0;         // eye dumps still to make after the dump key
 	UInt32 burstWait = 0;         // ticks until the next of them
@@ -108,6 +113,10 @@ TickState g;
 // [Debug] FrameTimes: how long the tick's steps take.
 struct TickTimes {
 	SpanStats wait, render[3], submit, whole;
+	// Inside a render: running what was queued before it (its present
+	// skipped), and the render's own frame.
+	SpanStats drain[3], frame[3];
+	render::GpuStats card;  // the graphics card's time for a tick's renders (render/GpuSpan.h)
 	UInt64 frequency = 0;
 	DWORD lastReport = 0;
 };
@@ -134,6 +143,16 @@ void ReportTimesIfDue() {
 	         g_times.render[0].MeanMs(f), g_times.render[0].WorstMs(f), g_times.render[1].MeanMs(f),
 	         g_times.render[1].WorstMs(f), g_times.render[2].MeanMs(f), g_times.render[2].WorstMs(f),
 	         g_times.submit.MeanMs(f), g_times.submit.WorstMs(f), g_times.whole.MeanMs(f), g_times.whole.WorstMs(f));
+	BLVR_LOG("Times: of the first render - what was queued before it %.2f ms, its own frame %.2f ms; of the second - %.2f "
+	         "and %.2f ms (means; the rest of a render is the game's own work before it hands the frame on)",
+	         g_times.drain[0].MeanMs(f), g_times.frame[0].MeanMs(f), g_times.drain[1].MeanMs(f), g_times.frame[1].MeanMs(f));
+	if (g_times.card.count != 0) {
+		UInt32 width = 0, height = 0;
+		render::EyeTextureSize(width, height);
+		BLVR_LOG("Times: the graphics card - from its first to its last command of a tick's renders %.2f / %.2f ms (mean / "
+		         "worst of %u ticks, a %ux%u frame each render; its work at most, the compositor's not in it)",
+		         g_times.card.Mean(), g_times.card.worst, g_times.card.count, width, height);
+	}
 	// The compositor's side of the same: what the graphics card needed for the
 	// game's frame, and whether each frame was shown once. A frame shown more
 	// than once is the compositor holding the game below the display's rate.
@@ -152,6 +171,11 @@ void ReportTimesIfDue() {
 	}
 	g_times.submit.Reset();
 	g_times.whole.Reset();
+	for (UInt32 i = 0; i < 3; ++i) {
+		g_times.drain[i].Reset();
+		g_times.frame[i].Reset();
+	}
+	g_times.card.Reset();
 	g_times.lastReport = now;
 }
 
@@ -356,11 +380,17 @@ char __cdecl RenderFrameHook(void* renderer, void* scene) {
 	if (!g.inRender || GetCurrentThreadId() != g.thread) {
 		return g_renderFrame(renderer, scene);
 	}
+	const UInt32 index = g.renderIndex < 3 ? g.renderIndex : 2;
+	const UInt64 started = Clock();
 	g.draining = true;
 	g_renderFrame(renderer, scene);
 	g.draining = false;
+	const UInt64 drained = Clock();
 	Flip();
-	return g_renderFrame(renderer, scene);
+	const char answer = g_renderFrame(renderer, scene);
+	g_times.drain[index].Add(drained - started);
+	g_times.frame[index].Add(Clock() - drained);
+	return answer;
 }
 
 void __cdecl RenderViewportHook(ViewInfo* info) {
@@ -390,6 +420,9 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 		         AppliedAntialiasing(), g_settings.viewsBehind >= 0 ? "; set by [Debug] ViewsBehind" : "");
 	}
 	const TickPlan plan = PlanTick(g_mode, g.tick, behind);
+	if (g_settings.cardTimes && g.swapChain != nullptr) {
+		render::GpuSpanBegin(g.swapChain);
+	}
 	for (UInt32 i = 0; i < plan.count; ++i) {
 		if (i != 0) {
 			// Back to the side the tick's game logic wrote, for this render's
@@ -398,6 +431,8 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 		}
 		g.view = plan.views[i];
 		g.shown = ShownEye(g.view, g.previousView, behind);
+		g.lastRender = i + 1 == plan.count;
+		g.renderIndex = i;
 		g.inRender = true;
 		g_renderViewport(info);
 		g.inRender = false;
@@ -412,6 +447,10 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 	g_times.submit.Add(ended - mark);
 	g_times.whole.Add(ended - started);
 	if (g_settings.frameTimes) {
+		float milliseconds = 0.0f;
+		while (g_settings.cardTimes && g.swapChain != nullptr && render::GpuSpanTake(g.swapChain, milliseconds)) {
+			g_times.card.Add(milliseconds);
+		}
 		ReportTimesIfDue();
 	}
 	g.inTick = false;
@@ -715,6 +754,10 @@ render::PresentDecision OnPresent(void* swapChain) {
 		// The picture is the view of the render before this one: that eye's,
 		// with the head pose that view was submitted with - or nobody's.
 		const int eye = g.shown;
+		g.swapChain = swapChain;
+		if (g.lastRender && g_settings.cardTimes) {
+			render::GpuSpanEnd(swapChain);
+		}
 		if (eye != kNoEye && render::CaptureEye(eye, swapChain)) {
 			g.hasPicture[eye] = true;
 			g.renderedWith[eye] = g.submittedWith[eye];
@@ -723,7 +766,7 @@ render::PresentDecision OnPresent(void* swapChain) {
 			                    ? BoundsOfEye(RenderedFrustum(g.frameWidth, g.frameHeight), Headset().projection[eye])
 			                    : EyeBounds{};
 		}
-		decision.skip = eye == kNoEye || !GoesToMonitor(eye);
+		decision.skip = !GoesToMonitor(eye);
 	} else {
 		FlatFrame(swapChain);
 	}

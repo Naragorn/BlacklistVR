@@ -110,6 +110,10 @@ struct Settings {
 	// axes left out) are written to the log: which keys reach the game, and
 	// as what. 0: none.
 	UInt32 keyLog = 0;
+	// With FrameTimes: the graphics card's time for a tick's renders too
+	// (render/GpuSpan.h). A switch of its own: it hands the command buffer to
+	// the card twice a tick, which the game otherwise does not.
+	bool cardTimes = false;
 	// A key (as RecenterKey; "0x01" is the left mouse button) after whose
 	// press four eye dumps are made within a third of a second: what a shot
 	// looks like. Empty: none.

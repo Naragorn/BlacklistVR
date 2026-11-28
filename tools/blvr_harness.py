@@ -174,13 +174,23 @@ def set_ini_value(text: str, section: str, key: str, value: str) -> str:
 
 
 def video_settings(text: str, pairs: Sequence[str]) -> str:
-    """The game's videoSettings.ini with 'Key=Value' pairs set in its one section of
-    settings."""
+    """The game's videoSettings.ini with 'Key=Value' pairs set in its section of
+    settings - or, for 'Section.Key=Value' with the name of one of the file's
+    sections, in that one ([ConfigSentinel] holds the display the settings were
+    made for; the game drops the settings when it finds another)."""
+    sections = {line.strip()[1:-1].strip().lower() for line in text.splitlines()
+                if line.strip().startswith("[") and line.strip().endswith("]")}
     for pair in pairs:
         key, separator, value = pair.partition("=")
         if not separator or not key:
             raise ValueError(f"not Key=Value: {pair!r}")
-        text = set_ini_value(text, VIDEO_SECTION, key, value)
+        section = VIDEO_SECTION
+        # The longest section name the key begins with, if any.
+        for name in sorted(sections, key=len, reverse=True):
+            if key.lower().startswith(name + ".") and len(key) > len(name) + 1:
+                section, key = key[:len(name)], key[len(name) + 1:]
+                break
+        text = set_ini_value(text, section, key, value)
     return text
 
 

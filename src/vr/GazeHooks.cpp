@@ -90,15 +90,31 @@ using mem::Readable;
 // (GetActorCamera) holds it, and it names that actor as its owner
 // (game/EngineLayout.h). Anything else - no actor, memory that cannot be
 // read, an object that does not point back - is no camera.
-void* CameraObjectOf(void* controller) {
+// `why` gets a word for the log on what was missing.
+void* CameraObjectOf(void* controller, const char*& why) {
 	void* actor = g_getActorCamera != nullptr ? g_getActorCamera(controller) : nullptr;
-	if (actor == nullptr || !Readable(actor, game::kCameraActorObject + 4)) {
+	if (actor == nullptr) {
+		why = "the controller has no camera actor";
+		return nullptr;
+	}
+	if (!Readable(actor, game::kCameraActorObject + 4)) {
+		why = "the camera actor's memory cannot be read";
 		return nullptr;
 	}
 	void* camera = Field<void*>(actor, game::kCameraActorObject);
-	if (camera == nullptr || !Readable(camera, game::kCameraObjectSize) || Field<void*>(camera, game::kCameraOwner) != actor) {
+	if (camera == nullptr) {
+		why = "the camera actor holds no camera object";
 		return nullptr;
 	}
+	if (!Readable(camera, game::kCameraObjectSize)) {
+		why = "the camera object's memory cannot be read";
+		return nullptr;
+	}
+	if (Field<void*>(camera, game::kCameraOwner) != actor) {
+		why = "the camera object does not name the actor as its owner";
+		return nullptr;
+	}
+	why = "";
 	return camera;
 }
 
@@ -300,7 +316,8 @@ void GazeAtTickStart(void* viewport) {
 		return;
 	}
 	void* controller = Field<void*>(viewport, game::kViewportActor);
-	void* camera = controller != nullptr ? CameraObjectOf(controller) : nullptr;
+	const char* why = "the viewport has no controller";
+	void* camera = controller != nullptr ? CameraObjectOf(controller, why) : nullptr;
 	// A key held for a test: pressed and let go here, as the game's own
 	// input would.
 	const KeyHold::Step step = g_hold.OnTick(GetTickCount() - g_startTick);
@@ -314,21 +331,26 @@ void GazeAtTickStart(void* viewport) {
 			BLVR_LOG("VR: the held key %02Xh %s", g_hold.key, step == KeyHold::Step::Press ? "goes down" : "comes up");
 		}
 	}
-	// Said for every new camera object: where it lies, and whether in one
-	// region of memory - one that lies across two was once taken for
-	// unreadable (core/Readable.h).
+	// Said for every new camera object, and for every new reason there is
+	// none: where it lies, and whether in one region of memory - a check that
+	// stops at a region's end would refuse one that lies across two
+	// (core/Readable.h).
 	static void* s_camera = nullptr;
-	if (camera != s_camera) {
+	static const char* s_why = nullptr;
+	if (camera != s_camera || (camera == nullptr && why != s_why)) {
 		s_camera = camera;
+		s_why = why;
 		MEMORY_BASIC_INFORMATION region = {};
 		const bool known = camera != nullptr && VirtualQuery(camera, &region, sizeof(region)) != 0;
 		const UInt32 left = known ? reinterpret_cast<UInt32>(region.BaseAddress) + static_cast<UInt32>(region.RegionSize) -
 		                                reinterpret_cast<UInt32>(camera)
 		                          : 0;
-		BLVR_LOG("VR: the player's camera object is %p%s", camera,
-		         camera == nullptr              ? ""
-		         : left >= game::kCameraObjectSize ? " - in one region of memory"
-		                                           : " - across two regions of memory");
+		if (camera == nullptr) {
+			BLVR_LOG("VR: no camera object of the player's - %s", why);
+		} else {
+			BLVR_LOG("VR: the player's camera object is %p - %s", camera,
+			         left >= game::kCameraObjectSize ? "in one region of memory" : "across two regions of memory");
+		}
 	}
 	openvr::HmdMatrix34 head;
 	GazeState state;

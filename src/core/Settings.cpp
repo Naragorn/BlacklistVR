@@ -122,6 +122,7 @@ void LoadSettings(Settings& out) {
 	out.eyeDumpEverySeconds = ReadNumber(path, "Debug", "EyeDumpEverySeconds", out.eyeDumpEverySeconds);
 	out.aimLog = ReadBool(path, "Debug", "AimLog", out.aimLog);
 	out.keyLog = ReadNumber(path, "Debug", "KeyLog", out.keyLog);
+	out.cardTimes = ReadBool(path, "Debug", "CardTimes", out.cardTimes);
 	ReadText(path, "Debug", "EyeDumpOnKey", out.eyeDumpOnKey, sizeof(out.eyeDumpOnKey));
 	ReadText(path, "Debug", "HoldKey", out.holdKey, sizeof(out.holdKey));
 	out.holdKeyAtSecond = ReadNumber(path, "Debug", "HoldKeyAtSecond", out.holdKeyAtSecond);

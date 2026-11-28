@@ -176,6 +176,18 @@ class GameIniTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 logic.video_settings(text, [bad])
 
+    def test_video_settings_in_another_section(self):
+        text = ("[WinDrv.WindowsClient]\nGamma=0.6\n[ConfigSentinel]\nInitialMonitorX=2560\n"
+                "PrimaryMonitorDisplayName=\\\\.\\DISPLAY2\n")
+        # A key with the name of one of the file's sections before it goes there...
+        out = logic.video_settings(text, ["ConfigSentinel.PrimaryMonitorDisplayName=\\\\.\\DISPLAY1"])
+        self.assertEqual(out, "[WinDrv.WindowsClient]\nGamma=0.6\n[ConfigSentinel]\nInitialMonitorX=2560\n"
+                              "PrimaryMonitorDisplayName=\\\\.\\DISPLAY1\n")
+        # ...the settings' own section can be named too...
+        self.assertIn("[WinDrv.WindowsClient]\nGamma=0.8\n", logic.video_settings(text, ["WinDrv.WindowsClient.Gamma=0.8"]))
+        # ...and a dotted key that names no section of the file is a key of the settings.
+        self.assertIn("[WinDrv.WindowsClient]\nGamma=0.6\nMy.Key=1\n", logic.video_settings(text, ["My.Key=1"]))
+
     def test_split_setting(self):
         self.assertEqual(logic.split_setting("l3d.Threading=false"), ("l3d", "Threading", "false"))
         self.assertEqual(logic.split_setting("D3DDrv.D3DRenderDevice.UseFullscreen=a=b"),

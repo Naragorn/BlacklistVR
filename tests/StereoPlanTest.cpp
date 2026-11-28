@@ -96,6 +96,7 @@ void TestFlush() {
 void TestMonitor() {
 	std::printf("Monitor\n");
 	Check(GoesToMonitor(kLeft) && !GoesToMonitor(kRight), "the monitor shows the left eye only");
+	Check(!GoesToMonitor(kNoEye), "a render that presents no eye's picture shows nothing");
 }
 
 void TestSubmit() {

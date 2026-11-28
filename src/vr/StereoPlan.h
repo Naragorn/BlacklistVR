@@ -84,7 +84,9 @@ inline float FlushFarPlane(float nearPlane) {
 }
 
 // The monitor window shows the left eye's pictures and nothing else: one
-// steady view for whoever watches, in either mode.
+// steady view for whoever watches, in either mode. (Leaving the monitor
+// without pictures saves nothing that could be measured: runs
+// win-times-spans-0 and -1 of 2026-11-28.)
 inline bool GoesToMonitor(int eye) { return eye == openvr::kEyeLeft; }
 
 // How an eye's picture is handed to the compositor at the end of a tick.

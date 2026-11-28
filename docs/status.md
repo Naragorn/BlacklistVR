@@ -1,6 +1,6 @@
 # Status
 
-As of 2026-11-28, 09:35. "Measured" means a harness run named here shows it (the runs
+As of 2026-11-28, 10:25. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
 **Seen in a headset twice** (the player, Pimax Dream Air, 2026-11-27). 20:21: a
@@ -19,7 +19,7 @@ of the morning were made on Linux.
 - The plugin loads through the Ultimate ASI Loader beside the Fusion Mod and finds its
   sites in `Blacklist_DX11_game.exe`, on Linux (`first-light`) and on Windows
   (`win-first-light`). Tests and plugin build with clang-cl on Linux and with MSVC x86
-  on Windows; 27 of 27 tests pass there, the site table among them against both
+  on Windows; 28 of 28 tests pass there, the site table among them against both
   executables.
 - A VR session against the stand-in runtime: the renderer on the game's thread, the
   game held to the headset's rate, two eye textures submitted every tick, the queues
@@ -93,16 +93,16 @@ of the morning were made on Linux.
   itself gets. Before, it was read from the keyboard's state and did nothing in the
   headset session; why not there is not known - the next session's log says whether
   the game's window had the keyboard and which keys reached the game.
-- **Films and loading screens stand on the interface's plane** (`win-mission` of
-  2026-11-27, 22:47: the film before the mission and the mission's loading screen,
-  each a 16:9 picture in both eyes, shifted between them as the plane is; the world,
-  where there is one, shows around it). Seen with `HudWidth=100`, where the plane's
-  sides fall outside an eye's picture; at the default 70 it has not been looked at.
+- **Films and loading screens stand on the interface's plane** (`win-mission-dreamair`
+  of 2026-11-28, the stand-in Dream Air, the plane at its default width of 70
+  degrees: the film before the mission and the mission's loading screen, each a whole
+  16:9 picture in the middle of what an eye sees; the world, where there is one,
+  shows around it. With `HudWidth=100` the plane's sides fall outside an eye's
+  picture, `win-mission` of 2026-11-27).
 - **A mission runs** (`win-shot-aim` and its fellows: from the Paladin through the map,
   the briefing, the loadout, the film and the loading screen into "Standort F", with
   keys alone; docs/harness.md, "Into a mission"). On the game's thread a tick's two
-  renders take 6.0 and 3.3 ms there (the stand-in Beyond, 2986x3020; the Paladin: 1.9
-  and 1.6 ms). The graphics card's time in a mission has not been measured.
+  renders take 6.0 to 6.7 and 3.3 ms there (the stand-ins, 2026-11-28).
 - A game window that DXGI reports as occluded no longer stops the eyes' frames
   (`render/PresentPolicy.h`; every run on the hidden desktop).
 
@@ -146,18 +146,30 @@ of the morning were made on Linux.
    Fusion Mod of 2024 cuts the viewport; the plane's shape follows what stands at the
    site (`vr/HudPlacement.h`, `ShapeFor`) - read in its source, not run.
 7. Comfort settings.
-8. The graphics card's time in a mission, at the Dream Air's size, against SteamVR;
-   decide on single pass from it. The game's thread needs 9.3 ms for both eyes there
-   (the second render 3.3 ms of it) - at 90 pictures a second that leaves little.
+8. A mission's times against SteamVR, at the Dream Air's size; decide on single pass
+   from them. What the harness gave on 2026-11-28: 9.3 to 10 ms on the game's thread
+   for both eyes in the mission, the second render 3.3 ms of it - what single pass or
+   AER could save at most. But those numbers carry something not understood (below),
+   so they are a bound, not the figure to decide by.
 
 ## Not known
 
 - What the game's logic reads the camera actor's and the controller's rotation for
   (some thirty times a tick). Both are given the gaze; a shot does not go by them.
+- Why the first of a tick's two renders took 4 to 6 ms in the Paladin on 2026-11-28
+  where it took 1.9 ms the evening before - in the render's own frame (`[Debug]
+  FrameTimes` now says where a render's time goes), the second render unchanged at
+  1.4 to 1.9 ms. Not the plugin: the evening's build gives the same 6 ms today
+  (`win-times-old-7keys`). Not the game's video options, not the picture for the
+  monitor (`win-times-sentinel`, `win-times-spans-0`). What differed: SteamVR ran the
+  evening before and the headset was connected. Guessed: the graphics card idles at a
+  lower clock without them, and the first render waits for it.
 - Why head-gaze aiming stood still for one whole mission run (2026-11-28, 07:48: no
   camera of the player's own was found after the level change). The check that looks
   at the camera object now walks memory regions (`core/Readable.h`) and the log says
-  why the gaze does not aim; the eight mission runs looked at since have aimed.
+  why the gaze does not aim and which step of finding the camera failed; the mission
+  runs looked at since have aimed. A camera object lying across two memory regions,
+  which the old check would have refused, has not been met since (69 of 69 in one).
 - Why a new start of the game ended once 26 s in with a jump to nowhere (21:31,
   access violation executing 0x39, called from ntdll) right after a run that had
   crashed in the access watch. It did not come again in the fifteen runs since.
