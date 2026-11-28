@@ -224,7 +224,11 @@ of the morning were made on Linux.
    its texts as resources, the export `AsiSettings_GetApi`, the settings file in the
    specification's format). Needs the settings to apply at run time, and the current
    Fusion Fix in place of the Fusion Mod of 2024 the player has - beside which the
-   plugin has not run yet.
+   plugin has not run yet. **The menu is not in a released Fusion Fix yet:** the
+   release's archive (`releases/download/scb/SplinterCellBlacklist.FusionFix.zip`,
+   last updated 2026-10-04, looked into on 2026-11-28) has neither the export nor the
+   resources in its `.asi`; the menu's code is in the source only (master,
+   `NativeMenu.ixx`).
 3. **A gamepad** - the sticks, the buttons, the left trigger's aiming, the recenter:
    measured with the harness's stand-in pad and played by the player with a real one
    (docs/engine.md, docs/harness.md). The mark and execute and the cover moves pick
