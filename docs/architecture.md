@@ -243,7 +243,11 @@ What another plugin has put where BlacklistVR wants to be is kept:
   (`render/DeviceHook.cpp`), so that a plugin that wraps the device's making and hooks
   Present there finds the swap chain's own;
 - a present that holds the game - another plugin's frame limiter, a forced monitor
-  sync - costs the monitor pictures, not the headset (`render/MirrorPace.h`).
+  sync - costs the monitor pictures, not the headset (`render/MirrorPace.h`);
+- a frame that comes out another than the headset's - the Fusion Fix replaces the
+  session's first request with the player's saved window mode and size - is asked
+  for again, and as a window where borderless does not come out as asked
+  (`vr/EyeFrame.h`, AfterRequest).
 
 ## The settings from outside
 

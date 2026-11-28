@@ -37,6 +37,9 @@ Settings g_settings;
 FrameSession g_session;
 // Inside a SetRes whose request is the headset's frame.
 bool g_settingFrame = false;
+// A borderless frame did not come out as asked: the session's frame is a
+// window (vr/EyeFrame.h, AfterRequest).
+bool g_windowOnly = false;
 
 constexpr FrameChoiceLayout kLayout{game::kVideoOptionsMode, game::kVideoOptionsWidth, game::kVideoOptionsHeight};
 constexpr QualityLayout kQuality{game::kVideoOptionsAntialiasing, game::kVideoOptionsAmbientOcclusion};
@@ -50,7 +53,9 @@ bool HeadsetFrameWanted() { return g_ensureRuntime != nullptr && g_ensureRuntime
 // The window mode the headset's frame is set in: a window, the mode the runs
 // so far were made in. [Debug] FrameMode=2 makes it borderless - UNTESTED,
 // meant against the Fusion Mod's "fullscreen at startup" (docs/status.md).
-SInt32 SessionMode() { return g_settings.frameMode == 2 ? game::kModeBorderless : game::kModeWindowed; }
+SInt32 SessionMode() {
+	return g_settings.frameMode == 2 && !g_windowOnly ? game::kModeBorderless : game::kModeWindowed;
+}
 
 FrameSize HeadsetFrame() {
 	const HeadsetInfo& headset = Headset();
@@ -160,7 +165,26 @@ int __fastcall SetResHook(void* device, void*, void* viewport, int width, int he
 		}
 	}
 	g_settingFrame = true;
-	const int result = g_setRes(device, viewport, wanted.width, wanted.height, wanted.mode, refresh, adapter);
+	ResolutionRequest asking = wanted;
+	int result = 0;
+	for (UInt32 times = 1;; ++times) {
+		result = g_setRes(device, viewport, asking.width, asking.height, asking.mode, refresh, adapter);
+		// Another plugin may have had the last word on the request
+		// (vr/EyeFrame.h, AfterRequest): the frame is asked for again.
+		const ResolutionRequest got{Field<SInt32>(device, game::kDeviceWidth), Field<SInt32>(device, game::kDeviceHeight),
+		                            Field<SInt32>(device, game::kDeviceMode)};
+		const AskAgain again = AfterRequest(asking, got, times, game::kModeWindowed);
+		if (again == AskAgain::No) {
+			break;
+		}
+		if (again == AskAgain::AsWindow) {
+			g_windowOnly = true;
+			asking.mode = game::kModeWindowed;
+		}
+		BLVR_LOG("VR: the frame came out %dx%d in mode %d, asked was %dx%d in mode %d (SetRes answered %d) - asked again%s",
+		         got.width, got.height, got.mode, wanted.width, wanted.height, wanted.mode, result,
+		         again == AskAgain::AsWindow ? ", as a window; the session's frame is a window from now on" : "");
+	}
 	g_settingFrame = false;
 	static SInt32 s_width = 0, s_height = 0;
 	const SInt32 nowWidth = Field<SInt32>(device, game::kDeviceWidth);

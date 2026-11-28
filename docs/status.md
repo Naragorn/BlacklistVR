@@ -277,7 +277,12 @@ of the morning were made on Linux.
    over the whole frame and handles the reticle's place itself, the plugin follows
    what its source says, and the harness's runs beside it end in the paused film
    before the mission (docs/engine.md). `tools\win\play-test-fusionfix.cmd` starts a
-   headset session beside it from the harness's copy of the game.
+   headset session beside it from the harness's copy of the game. The player's
+   session of 20:41 that way: "everything works as expected", but at a low
+   resolution - the Fusion Fix had put the player's saved fullscreen of 2560x1440 in
+   place of the headset's frame. The frame is asked for again since; whether that
+   gives the headset's frame on a real desktop the next session's log says ("the
+   game's frame is ...").
 3. **A gamepad** - the sticks, the buttons, the left trigger's aiming, the recenter:
    measured with the harness's stand-in pad and played by the player with a real one
    (docs/engine.md, docs/harness.md). The mark and execute and the cover moves pick

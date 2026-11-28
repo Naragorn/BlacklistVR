@@ -90,4 +90,29 @@ inline bool KeepAskedSize(SInt32 askedWidth, SInt32 askedHeight, SInt32 modeAfte
 	return askedWidth > 0 && askedHeight > 0 && modeAfterCheck == windowedMode;
 }
 
+// What to do when the frame the device has after a request is not the one
+// asked for. Another plugin may have the last word on a request: the Fusion
+// Fix puts the player's saved window mode and size in place of whatever the
+// session's FIRST request says, and makes a borderless frame the monitor's
+// size whenever one is asked for (read in its Window.ixx; MEASURED: a session
+// beside it ran in exclusive fullscreen at 2560x1440, each eye a third of the
+// headset's pixels - the play test of 20:41).
+//   - the first time: ask the same again - what replaces only the first
+//     request lets the second through;
+//   - still another frame, and what was asked was not a window: ask for the
+//     same size as a window, and keep to windows for the session;
+//   - otherwise leave it: nothing more to try.
+enum class AskAgain : UInt8 { No, Same, AsWindow };
+
+inline AskAgain AfterRequest(const ResolutionRequest& asked, const ResolutionRequest& got, UInt32 timesAsked,
+                             SInt32 windowedMode) {
+	if (got.width == asked.width && got.height == asked.height && got.mode == asked.mode) {
+		return AskAgain::No;
+	}
+	if (timesAsked <= 1) {
+		return AskAgain::Same;
+	}
+	return timesAsked == 2 && asked.mode != windowedMode ? AskAgain::AsWindow : AskAgain::No;
+}
+
 }  // namespace blvr::vr

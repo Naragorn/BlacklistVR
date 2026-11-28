@@ -83,6 +83,21 @@ void TestRequests() {
 	Check(!KeepAskedSize(2986, 3020, 2, 0), "nor borderless");
 	Check(!KeepAskedSize(0, 3020, 0, 0) && !KeepAskedSize(2986, 0, 0, 0) && !KeepAskedSize(-1, -1, 0, 0),
 	      "nor when no real size was asked for");
+
+	std::printf("A frame that came out another than asked\n");
+	const ResolutionRequest borderless{4326, 3368, 2}, window{4326, 3368, 0};
+	Check(AfterRequest(borderless, {4326, 3368, 2}, 1, 0) == AskAgain::No, "the frame asked for: nothing more to ask");
+	Check(AfterRequest(borderless, {2560, 1440, 1}, 1, 0) == AskAgain::Same,
+	      "the player's saved fullscreen in its place, at the first request: the same again");
+	Check(AfterRequest(borderless, {4326, 3368, 1}, 1, 0) == AskAgain::Same, "the right size in another mode is another frame too");
+	Check(AfterRequest(borderless, {4326, 3367, 2}, 1, 0) == AskAgain::Same, "and so is a size one pixel off");
+	Check(AfterRequest(borderless, {2560, 1440, 2}, 2, 0) == AskAgain::AsWindow,
+	      "borderless made the monitor's size, asked twice: the same size as a window");
+	Check(AfterRequest(window, {4326, 3368, 0}, 3, 0) == AskAgain::No, "the window comes out as asked: done");
+	Check(AfterRequest(window, {2560, 1440, 0}, 2, 0) == AskAgain::No, "a window asked twice in vain: left - nothing more to try");
+	Check(AfterRequest(window, {2560, 1440, 0}, 3, 0) == AskAgain::No && AfterRequest(borderless, {2560, 1440, 2}, 3, 0) == AskAgain::No,
+	      "never a fourth time");
+	Check(AfterRequest(window, {2228, 1253, 0}, 1, 0) == AskAgain::Same, "a window that came out smaller at the first request: the same again");
 }
 
 }  // namespace

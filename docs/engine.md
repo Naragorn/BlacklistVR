@@ -486,6 +486,15 @@ of the player's Fusion Mod. Read in its source and met in runs:
   15 ticks a second with BlacklistVR's own function hooked that way, 60 with the swap
   chain's hooked and one present a tick, 75 of the stand-in's 75 with the monitor
   given every second picture (`win-fusionfix-hub` of 19:34, 19:36, 19:39).
+- The frame: its hook of SetRes puts the player's saved window mode and size
+  (videoSettings.ini) in place of whatever the session's first request says, and
+  makes a borderless frame the monitor's size whenever one is asked for (read in its
+  Window.ixx). Measured: the headset session of 20:41 beside it ran in exclusive
+  fullscreen at 2560x1440 - each eye 1725x1440 of that, where the headset asks
+  4036x3376 - with the headset's frame asked for once. Asked again, the request goes
+  through (`vr/EyeFrame.h`, AfterRequest; on the harness's desktop, where exclusive
+  fullscreen cannot be had, the frame ends as the headset's either way:
+  `win-frame-fusionfix-borderless`, `-window`. **Not seen on a real desktop yet.**)
 - `MAIN.PauseOnFocusLoss` (on by default) pauses the world while the game's window is
   not in front: on the harness's desktop the Paladin's loading screen never ended
   (`win-fusionfix-hub` of 19:32).
