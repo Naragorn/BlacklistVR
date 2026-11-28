@@ -1,0 +1,15 @@
+# The stand-in gamepad for a shot while aiming (tools/mock-xinput/PadScript.h),
+# to go with tools/poses/aim-mission-right.txt (the head turns right and down at
+# the game's second 395) and the keys into the mission without Space
+# (docs/harness.md, "Into a mission"; with a pad there the map takes A).
+#   39   A: the map
+#   392  the left trigger held: aiming
+#   400  the right trigger for a third of a second: one shot
+# <seconds> <left x> <left y> <right x> <right y> [buttons] [left trigger] [right trigger]
+0     0 0  0 0
+39    0 0  0 0  0x1000
+39.3  0 0  0 0
+392   0 0  0 0  0  1 0
+400   0 0  0 0  0  1 1
+400.3 0 0  0 0  0  1 0
+408   0 0  0 0

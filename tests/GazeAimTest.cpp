@@ -132,15 +132,76 @@ void TestDirection() {
 	Check(gaze.yaw == -207 && gaze.pitch == 0, "leaning moves the eye, not the direction");
 }
 
+void TestAimTrace() {
+	std::printf("The camera's aim trace of a tick\n");
+	const void* camera = &g_failures;
+	const void* other = &camera;
+	Check(TraceGetsGaze(true, camera, camera, 7, 7), "the gaze aims, the player's camera, the game's thread: by the gaze");
+	Check(!TraceGetsGaze(false, camera, camera, 7, 7), "the gaze does not aim: by the camera");
+	Check(!TraceGetsGaze(true, other, camera, 7, 7), "another camera: by its own aim");
+	Check(!TraceGetsGaze(true, camera, camera, 8, 7), "another thread: left alone");
+	Check(!TraceGetsGaze(true, nullptr, nullptr, 7, 7), "no camera: nothing");
+
+	const game::Rotator put = {-3641, 13012, 0};
+	Check(AimHoldsGaze(true, put, put), "the aim rotation is the gaze that was put there: it holds the gaze");
+	Check(!AimHoldsGaze(false, put, put), "nothing was put: it is the camera's own, whatever it says");
+	Check(!AimHoldsGaze(true, {-3641, 13013, 0}, put), "another heading: the tick has worked the camera's own out again");
+	Check(!AimHoldsGaze(true, {-3640, 13012, 0}, put) && !AimHoldsGaze(true, {-3641, 13012, 1}, put),
+	      "another pitch, another roll: the camera's own as well");
+
+	std::printf("Where a point lies from another\n");
+	const game::Vector from = {100.0f, 200.0f, 50.0f};
+	game::Rotator to = DirectionTo(from, {1100.0f, 200.0f, 50.0f});
+	Check(to.yaw == 0 && to.pitch == 0 && to.roll == 0, "straight along X: heading 0, level");
+	to = DirectionTo(from, {100.0f, 1200.0f, 50.0f});
+	Check(Near(to.yaw, 16384) && to.pitch == 0, "along Y: a quarter turn to the right");
+	to = DirectionTo(from, {-900.0f, 200.0f, 50.0f});
+	Check(Near(to.yaw, 32768) || Near(to.yaw, -32768), "behind: half a turn");
+	to = DirectionTo(from, {1100.0f, 200.0f, 1050.0f});
+	Check(to.yaw == 0 && Near(to.pitch, 8192), "as far up as ahead: 45 degrees up");
+	to = DirectionTo(from, {1100.0f, 1200.0f, 50.0f - 1414.2136f});
+	Check(Near(to.yaw, 8192) && Near(to.pitch, -8192), "to the right and down");
+	to = DirectionTo(from, {100.0f, 200.0f, 950.0f});
+	Check(to.yaw == 0 && Near(to.pitch, 16384), "straight up: no heading, a quarter turn of pitch");
+	to = DirectionTo(from, from);
+	Check(to.yaw == 0 && to.pitch == 0 && to.roll == 0, "the same point: no direction");
+}
+
+void TestReticle() {
+	std::printf("The reticle's place in the interface\n");
+	// The camera keeps the reticle as a fraction of the viewport and in its
+	// pixels: 0.5 and 0.4 of a 4326x3368 viewport.
+	const game::Vector fraction = {0.5f, 0.4f, 0.0f};
+	const game::Vector pixels = {2163.0f, 1347.2f, 0.0f};
+	game::Vector place = pixels;
+	Check(ReticleToMiddle(place, fraction, pixels), "the camera's own reticle place: moved");
+	Check(Near(static_cast<SInt32>(place.x), 2163) && Near(static_cast<SInt32>(place.y), 1684),
+	      "to the viewport's middle - where the head looks");
+	Check(place.z == 0.0f, "its third number stays");
+
+	place = {1000.0f, 500.0f, 0.0f};
+	Check(!ReticleToMiddle(place, fraction, pixels) && place.x == 1000.0f && place.y == 500.0f,
+	      "another place than the camera keeps (the game's other way to it): left alone");
+	place = pixels;
+	Check(!ReticleToMiddle(place, {0.0f, 0.4f, 0.0f}, pixels) && place.x == pixels.x,
+	      "no fraction across: the viewport's size is not known, left alone");
+	place = pixels;
+	Check(!ReticleToMiddle(place, {0.5f, 0.0f, 0.0f}, pixels) && place.y == pixels.y, "nor without a fraction down");
+}
+
 void TestLookInput() {
 	std::printf("The player's look input while the gaze aims\n");
 	const void* camera = &g_failures;
 	const void* other = &camera;
 	LookInput look = {120.0f, -45.0f};
-	Check(HeadOwnsPitch(true, camera, camera), "the gaze aims, the player's camera: up and down is the head's alone");
-	Check(!HeadOwnsPitch(false, camera, camera), "the gaze does not aim: the look input is the game's");
-	Check(!HeadOwnsPitch(true, other, camera), "another camera: its look input is its own");
-	Check(!HeadOwnsPitch(true, nullptr, nullptr), "no camera: nothing to hold");
+	Check(HeadOwnsPitch(true, false, camera, camera),
+	      "the gaze aims, the player's camera, the camera held level: up and down is taken out");
+	Check(!HeadOwnsPitch(true, true, camera, camera),
+	      "the camera may rise and sink: up and down stays, and moves the camera round the player");
+	Check(!HeadOwnsPitch(false, false, camera, camera), "the gaze does not aim: the look input is the game's");
+	Check(!HeadOwnsPitch(false, true, camera, camera), "and so it is with a camera that may rise");
+	Check(!HeadOwnsPitch(true, false, other, camera), "another camera: its look input is its own");
+	Check(!HeadOwnsPitch(true, false, nullptr, nullptr), "no camera: nothing to hold");
 	look = WithoutPitch(look);
 	Check(look.sideways == 120.0f && look.upDown == 0.0f, "sideways stays - it turns the camera round the player - up and down goes");
 }
@@ -153,6 +214,8 @@ int main() {
 	TestPictureBase();
 	TestWhoIsTold();
 	TestDirection();
+	TestAimTrace();
+	TestReticle();
 	TestLookInput();
 	if (g_failures != 0) {
 		std::printf("%d check(s) failed\n", g_failures);

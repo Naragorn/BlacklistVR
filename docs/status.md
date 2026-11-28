@@ -1,15 +1,24 @@
 # Status
 
-As of 2026-11-28, 11:15. "Measured" means a harness run named here shows it (the runs
+As of 2026-11-28, 14:30. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
-**Seen in a headset twice** (the player, Pimax Dream Air, 2026-11-27). 20:21: a
+**Seen in a headset three times** (the player, Pimax Dream Air). 2026-11-27, 20:21: a
 picture, in stereo, the head moves the view - and the player's own figure seen double;
 the eyes' pictures were each the other eye's. 21:14, with that fixed and the game at
-the display's rate: "perfect" - the figure single, the picture smooth. Two things said
-then: F9 did nothing, and head-gaze aiming is to move the aim, not the camera. Both
-are rebuilt and measured in the harness since (below); **neither has been seen in a
-headset yet.**
+the display's rate: "perfect" - the figure single, the picture smooth; F9 did nothing,
+and head-gaze aiming is to move the aim, not the camera. 2026-11-28, 12:43, seven
+minutes in a mission with a gamepad (`artifacts/runs/play-test/20261128-124303` in
+the work tree): F9 works; the figure turns to where the player looks; mouse and
+gamepad as expected; walking fits; the recenter by the two sticks works; cover,
+gadgets and marking work; the picture is smooth. Three things said then, all rebuilt
+and measured in the harness since (below) and **not yet seen in a headset**:
+
+- the shot still went ahead, not where the laser and the reticle pointed;
+- the menus stick to the headset - they are to stand before the player like a cinema
+  screen;
+- up and down on mouse or stick is to let the camera float up or down, as in Luke
+  Ross's mods.
 
 The work runs on the Windows installation now (docs/harness.md, "On Windows"); the runs
 of the morning were made on Linux.
@@ -81,12 +90,36 @@ of the morning were made on Linux.
 - **The player walks by the camera** (`win-gaze-walk-camera` of 22:01): one press of a
   key moves the figure 31 units along the camera's heading, with the head straight
   and with it turned 30 degrees. Before, the step went 31 degrees off with the head.
-- **The mouse turns the camera and cannot look up or down** (`win-gaze-aimrot-hub`,
-  `win-pitch-held`, `win-pitch-free`): 150 units of horizontal look input turn the
-  camera from -207 to 3216 and move it round the player; 150 units of vertical look
-  input leave the pitch at 0 (-4313 with `[Debug] PitchInput=1`). The up-and-down part
-  is taken out where the camera takes its look input, so it holds for any device
-  that looks through the camera - derived for a stick, which no run has played.
+- **A shot goes where the head looks also with something before the camera**
+  (2026-11-28, 13:26 to 14:11). The game sends a shot to what the camera's aim trace
+  struck in the tick, and that trace ran along the camera's own aim (docs/engine.md);
+  it now runs along the gaze. Where the place struck lies as seen from the camera:
+
+  | | The gaze | Before (`[Debug] GazeSkipsTrace=1`) | Now |
+  | --- | --- | --- | --- |
+  | The Paladin, the head 30 degrees left (`win-trace-hub-skip1`, `-skip0`) | -5668 / 0 | -204 / 1348 | -5660 / 0 |
+  | the head 20 degrees up | -207 / 3641 | -228 / 1324 | -208 / 3640 |
+  | A mission, aiming with the left trigger, the head 25 degrees right and 20 down, one shot by the right trigger (`win-shot-near-skip1`, `-skip0`) | 22114 / -3641 | 17560 / 248 - a building 77 m ahead; nothing strikes where the head looks | 22112 / -3644 - the ground where the head looks; the shot's dust in the picture's middle |
+- **The reticle is where the shot goes** (`win-reticle` against `win-sights-right`,
+  the same mission, aiming, the left eye's picture at 1000 pixels): the game drew its
+  reticle 34 pixels above the picture's middle, where its own aim lies above its
+  view; told the viewport's middle instead, it stands in the picture's middle with
+  the laser's dot - 4 pixels off - where the aim's trace strikes (22112 / -3644 for
+  a gaze of 22114 / -3641).
+- **Mouse and stick up and down carry the camera up and down, the picture stays
+  level** (`win-updown-1`, the stand-in pad's right stick in the Paladin): the
+  camera's pitch goes to 12742 and its place from (-319 199 195) to (-165 234 174),
+  then to -15471 and (-147 280 391) - two metres higher - and the eye's pictures keep
+  their horizon. With `[VR] CameraUpDown=0` (`win-updown-0`) pitch and place stay as
+  they are; sideways the camera turns in both. For the mouse the same hold was
+  measured before (`win-pitch-held`, `win-pitch-free`).
+- **A menu stands in the room** (`win-menu-screen-1`, the Paladin's map open, the
+  head 12 degrees left, 12 right, 10 up): the map's plane moves the other way in the
+  eye's picture, with the room behind it, and is as large as before; with
+  `[VR] MenuScreen=0` (`win-menu-screen-0`) it keeps its place in the picture
+  whatever the head does. When a scene covers the game the interface's manager says
+  (docs/engine.md); in the Paladin without the map nothing covers it and the HUD
+  goes with the head.
 - **The recenter key** (`win-recenter`, `win-gaze-final`): F9, posted to the game's
   window while the scripted head is turned 40 degrees right, makes that "straight
   ahead" (reference heading -40.0 degrees). It is taken from the key events the game
@@ -103,6 +136,13 @@ of the morning were made on Linux.
   the briefing, the loadout, the film and the loading screen into "Standort F", with
   keys alone; docs/harness.md, "Into a mission"). On the game's thread a tick's two
   renders take 6.0 to 6.7 and 3.3 ms there (the stand-ins, 2026-11-28).
+- **90 pictures a second in a mission against SteamVR** (the play test of 12:43, the
+  Dream Air, 4326x3368, a street mission of the player's own save): 51 of 59
+  five-second stretches at 90 ticks a second; a tick's two renders 3.3 and 2.9 ms on
+  the game's thread (the middle of the stretches; 5.5 and 4.8 at most) and 3.5 ms
+  left waiting for the compositor. Eight stretches fell short (56 to 89 a second,
+  the lowest at 228 s and at the game's end); what took the time there the log does
+  not say. In the Paladin the same session's first render took 2.2 ms.
 - A game window that DXGI reports as occluded no longer stops the eyes' frames
   (`render/PresentPolicy.h`; every run on the hidden desktop).
 
@@ -127,22 +167,20 @@ of the morning were made on Linux.
 
 ## Open, in the order planned
 
-1. **A second look in the headset**, now that each eye has its own view and the game
-   runs at the display's rate: whether the player's figure is one again, the world's
-   scale (the figure's disparity fits 2 m at 100 units to the metre - derived), the
-   interface's distance and size, aiming by head. Needs the player.
-2. Head-gaze aiming beyond a shot: cover, gadgets, marking. The scripted cameras:
-   the briefing's and the film's run with the gaze aiming, and nothing was seen to go
-   wrong.
-3. **A gamepad**, measured with the harness's stand-in pad on 2026-11-28
-   (docs/engine.md, docs/harness.md): the right stick turns the camera and cannot
-   pitch it (0, where it goes to 12741 and -15471 without the hold), the left stick
-   walks, all 16 buttons arrive, the left trigger aims and the figure turns to the
-   gaze (13009 to 13011 for 13012 with the head 25 degrees to the left), and the two
-   sticks pressed in together recenter (`[VR] RecenterPad`; the reference heading
-   went from 0 to 30 degrees, the second stick's press kept from the game). Open: a
-   shot by the right trigger (the stand-in pad brings up the game's "connect your
-   controller again" in the mission), and a real pad in the player's hands.
+1. **A fourth look in the headset**: a shot at something near with the head turned
+   away from the camera; the reticle's place against where the shot strikes; the
+   camera's rise and fall with stick and mouse; a menu as a screen in the room (the
+   map, the pause menu, a loading screen). Needs the player.
+2. The menu screen's limits: it stays upright when the head tilts, is not a trapezium
+   from the side, and comes along once the head has turned some 20 degrees to a side
+   (docs/architecture.md). Whether that is enough is the player's to say; a screen the
+   runtime draws itself would lift them and needs the interface in a texture of its
+   own.
+3. **A gamepad** - the sticks, the buttons, the left trigger's aiming, the recenter:
+   measured with the harness's stand-in pad and played by the player with a real one
+   (docs/engine.md, docs/harness.md). The mark and execute and the cover moves pick
+   what is nearest to the reticle on the game's own picture (`0x00DA9279`, read, not
+   followed further): the player reports them working.
 4. What the game draws over the whole stage on purpose (a fade, the damage overlay)
    now covers the plane only. The game's markers on the world are placed with the
    game's camera and field of view, not the eye's.
@@ -151,11 +189,10 @@ of the morning were made on Linux.
    Fusion Mod of 2024 cuts the viewport; the plane's shape follows what stands at the
    site (`vr/HudPlacement.h`, `ShapeFor`) - read in its source, not run.
 7. Comfort settings.
-8. A mission's times against SteamVR, at the Dream Air's size; decide on single pass
-   from them. What the harness gave on 2026-11-28: 9.3 to 10 ms on the game's thread
-   for both eyes in the mission, the second render 3.3 ms of it - what single pass or
-   AER could save at most. But those numbers carry something not understood (below),
-   so they are a bound, not the figure to decide by.
+8. Single pass: no case for it now. Against SteamVR a mission's two renders take 6.2
+   ms of the tick's 11.1 on the game's thread and the tick waits 3.5 ms for the
+   compositor (above). What the stretches below 90 a second were short of is not
+   known; `[Debug] CardTimes=1` in a play test would say whether it is the card.
 
 ## Not known
 
@@ -167,8 +204,10 @@ of the morning were made on Linux.
   1.4 to 1.9 ms. Not the plugin: the evening's build gives the same 6 ms today
   (`win-times-old-7keys`). Not the game's video options, not the picture for the
   monitor (`win-times-sentinel`, `win-times-spans-0`). What differed: SteamVR ran the
-  evening before and the headset was connected. Guessed: the graphics card idles at a
-  lower clock without them, and the first render waits for it.
+  evening before and the headset was connected - and in the play test of 12:43, with
+  SteamVR running again, the first render in the Paladin took 2.2 ms. Guessed: the
+  graphics card idles at a lower clock without them, and the first render waits for
+  it.
 - Why head-gaze aiming stood still for one whole mission run (2026-11-28, 07:48: no
   camera of the player's own was found after the level change). The check that looks
   at the camera object now walks memory regions (`core/Readable.h`) and the log says

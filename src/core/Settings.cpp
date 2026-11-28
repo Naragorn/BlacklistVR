@@ -95,6 +95,7 @@ void LoadSettings(Settings& out) {
 	out.vrEnabled = ReadBool(path, "VR", "Enabled", out.vrEnabled);
 	ReadText(path, "VR", "StereoMode", out.stereoMode, sizeof(out.stereoMode));
 	out.headAim = ReadBool(path, "VR", "HeadAim", out.headAim);
+	out.cameraUpDown = ReadBool(path, "VR", "CameraUpDown", out.cameraUpDown);
 	ReadText(path, "VR", "RecenterKey", out.recenterKey, sizeof(out.recenterKey));
 	ReadText(path, "VR", "RecenterPad", out.recenterPad, sizeof(out.recenterPad));
 	out.eyeSizedFrame = ReadBool(path, "VR", "EyeSizedFrame", out.eyeSizedFrame);
@@ -106,6 +107,7 @@ void LoadSettings(Settings& out) {
 	out.hudDistance = ReadPositive(path, "VR", "HudDistance", out.hudDistance);
 	out.hudWidth = ReadPositive(path, "VR", "HudWidth", out.hudWidth);
 	out.hudLower = ReadFloat(path, "VR", "HudLower", out.hudLower);
+	out.menuScreen = ReadBool(path, "VR", "MenuScreen", out.menuScreen);
 
 	ReadText(path, "Debug", "OpenVRLibrary", out.openVRLibrary, sizeof(out.openVRLibrary));
 	out.eyeCamera = ReadBool(path, "Debug", "EyeCamera", out.eyeCamera);
@@ -129,9 +131,10 @@ void LoadSettings(Settings& out) {
 	out.holdKeyAtSecond = ReadNumber(path, "Debug", "HoldKeyAtSecond", out.holdKeyAtSecond);
 	out.holdKeySeconds = ReadNumber(path, "Debug", "HoldKeySeconds", out.holdKeySeconds);
 	out.gazeWalks = ReadBool(path, "Debug", "GazeWalks", out.gazeWalks);
-	out.pitchInput = ReadBool(path, "Debug", "PitchInput", out.pitchInput);
 	out.gazeSkipsActor = ReadBool(path, "Debug", "GazeSkipsActor", out.gazeSkipsActor);
 	out.gazeSkipsAim = ReadBool(path, "Debug", "GazeSkipsAim", out.gazeSkipsAim);
+	out.gazeSkipsTrace = ReadBool(path, "Debug", "GazeSkipsTrace", out.gazeSkipsTrace);
+	out.gazeSkipsReticle = ReadBool(path, "Debug", "GazeSkipsReticle", out.gazeSkipsReticle);
 	out.cameraProbeAtSecond = ReadNumber(path, "Debug", "CameraProbeAtSecond", out.cameraProbeAtSecond);
 	out.watchAtSecond = ReadNumber(path, "Debug", "WatchAtSecond", out.watchAtSecond);
 	ReadText(path, "Debug", "Watch", out.watch, sizeof(out.watch));

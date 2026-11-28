@@ -165,7 +165,7 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   for pad 0 what the game's device search would have said (`src/probe/PadGate.h`).
   That changes the game's own state and is for tests only. What it brought:
   - `tools/pads/sticks.txt`: the sticks, with and without the hold on the camera's
-    pitch (`--ini Debug.PitchInput=1`); `tools/pads/buttons.txt`: each button in turn,
+    height (`--ini VR.CameraUpDown=0`); `tools/pads/buttons.txt`: each button in turn,
     for its key number (`--ini Debug.KeyLog=120`); `tools/pads/recenter.txt`: the two
     sticks pressed in together, with `tools/poses/aim.txt`.
   - **With a pad there the way into a mission changes:** the Paladin's map takes the
@@ -184,6 +184,13 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
     stand-in; `PadGate` logs when the game changes what it was told, which the next
     mission run with a pad will show. A shot by the right trigger has not been shown
     for this reason; `tools/pads/aim-and-fire.txt` presses A for the dialog, untried.
+- **A real gamepad connected to the PC changes the way into a mission too**: the game
+  is in its gamepad mode, the Paladin's map does not take Space (`win-sights-right`
+  of 13:01 stayed in the Paladin; the log showed a real pad's stick noise on the axes
+  E0h to E2h). Run with `--pad`: the stand-in takes XInput's place for the game, and
+  its script presses A (`tools/pads/map.txt`, `aim-shot.txt`,
+  `aim-shot-camera-down.txt`, `aim-shots-sweep.txt`). With a real device behind pad 0
+  the game did not ask for the controller to be connected again in the mission.
 - **A run ended from outside** (its process killed) cannot put the player's files
   back: the game writes `videoSettings.ini` in the player's Documents as it starts.
   The files as they were are on disk for the length of a run

@@ -17,6 +17,11 @@ struct Settings {
 	// stick's, which turn it round the player and cannot look up or down
 	// (vr/GazeAim.h). 0: the head only looks around, the aim is the camera's.
 	bool headAim = true;
+	// With head-gaze aiming: 1 - looking up and down with mouse or stick
+	// carries the camera up and down round the player (the picture stays
+	// level: its horizon is the room's). 0 - it does nothing, the camera
+	// keeps its height.
+	bool cameraUpDown = true;
 	// The key that takes where the head looks now as "straight ahead" (a
 	// letter, F1 to F24, a name like Home, a code like 0x78; None: no key).
 	char recenterKey[16] = "F9";
@@ -50,6 +55,10 @@ struct Settings {
 	float hudDistance = 2.0f;
 	float hudWidth = 70.0f;
 	float hudLower = 0.0f;
+	// 1: a menu, a dialog or a loading screen stands in the room like a
+	// screen one sits before - the head looks over it. 0: it goes with the
+	// head as the HUD does.
+	bool menuScreen = true;
 
 	// [Debug]
 	// A file beside BlacklistVR.asi loaded in place of openvr_api.dll: the
@@ -98,10 +107,6 @@ struct Settings {
 	// which way the player walks - the keys then move the player where the
 	// head looks. For measuring; the player walks by the camera.
 	bool gazeWalks = false;
-	// 1: with head-gaze aiming the up-and-down part of the player's look
-	// input is left in - mouse and stick then tilt the camera. For measuring
-	// what the hook that takes it out does.
-	bool pitchInput = false;
 	// 1: with head-gaze aiming the rotations of the camera's actor and of the
 	// player's controller are left the camera's. For measuring what that part
 	// does.
@@ -109,6 +114,13 @@ struct Settings {
 	// 1: the camera's aim rotation is left the camera's - a shot then goes
 	// where the camera looks. For measuring what that part does.
 	bool gazeSkipsAim = false;
+	// 1: the camera's aim trace of a tick is left to the camera's own aim -
+	// what stands before the camera is then what a shot strikes. For
+	// measuring what that part does.
+	bool gazeSkipsTrace = false;
+	// 1: the reticle stays where the game draws it. For measuring what
+	// moving it to the stage's middle does.
+	bool gazeSkipsReticle = false;
 	// How many of the game's key events (its viewport's CauseInputEvent, the
 	// axes left out) are written to the log: which keys reach the game, and
 	// as what. 0: none.

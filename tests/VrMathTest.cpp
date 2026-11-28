@@ -69,6 +69,18 @@ void TestCompose() {
 	Check(YawOf(up) == 0.0f, "looking straight up has no heading");
 }
 
+void TestInPose() {
+	std::printf("A point of the room in a pose's own axes\n");
+	Pose head = YawPose(90.0f * kDegrees);  // turned left: its right is -z, its back +x
+	head.position = {1.0f, 2.0f, 3.0f};
+	Check(Near(InPose(head, {1.0f, 2.0f, 3.0f}), {0.0f, 0.0f, 0.0f}), "the pose's own place is its origin");
+	Check(Near(InPose(head, {0.0f, 2.0f, 3.0f}), {0.0f, 0.0f, -1.0f}), "a metre along -x is a metre ahead of a head turned left");
+	Check(Near(InPose(head, {1.0f, 2.5f, 2.0f}), {1.0f, 0.5f, 0.0f}), "along -z is to its right, up stays up");
+	Pose eye;
+	eye.position = {0.03f, -0.1f, 0.2f};
+	Check(Near(InPose(head, Compose(head, eye).position), eye.position), "it undoes Compose for a point");
+}
+
 void TestAnglePoses() {
 	std::printf("Angle poses\n");
 	// Looking 90 degrees up: forward (-back) points up, the head's up points back.
@@ -156,6 +168,7 @@ void TestRotatorUnits() {
 int main() {
 	TestMatrix();
 	TestCompose();
+	TestInPose();
 	TestAnglePoses();
 	TestRelativeTo();
 	TestEngineCamera();

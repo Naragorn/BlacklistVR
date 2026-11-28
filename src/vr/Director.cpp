@@ -55,6 +55,9 @@ Settings g_settings;
 game::GameImage g_image;
 game::SiteTable g_sites;
 bool g_hudHookedBefore = false;
+// A scene covers the game - a menu, a dialog, a loading screen (game/Sites.h,
+// CoveredScenes).
+bool g_covered = false;
 StereoMode g_mode = StereoMode::Stereo;
 DWORD g_startTick = 0;
 
@@ -95,6 +98,7 @@ struct TickState {
 	UInt32 frameHeight = 0;
 	bool flatOnPlane = false;     // a frame outside the eye render has its interface on the plane
 	HudShape flatShape = HudShape::Stage;
+	Vec3 flatCentre{0.0f, 0.0f, -2.0f};  // where its plane's middle was put, in the head's axes
 	float pixelAspect = 1.0f;     // the last eye camera's (the camera scene, +300h)
 
 	openvr::HmdMatrix34 submittedWith[2] = {};  // the head pose each eye's view was last submitted with
@@ -598,6 +602,13 @@ HudPlane InterfacePlane() {
 	return plane;
 }
 
+// The plane's middle in the head's axes: ahead of the head, or - for what
+// covers the game - where it stands in the room (vr/HudPlacement.h).
+Vec3 InterfaceCentre(const HudPlane& plane, bool covered) {
+	return PlaneStands(g_settings.menuScreen, covered, g.referenceSet) ? PlaneCentreInRoom(plane, g.headRelative)
+	                                                                   : PlaneCentreAhead(plane);
+}
+
 // The interface's viewport in a frame that is not an eye's - a loading
 // screen, drawn once by another thread and shown to both eyes as it is
 // (FlatFrame): the interface goes where the head's middle would see the
@@ -611,8 +622,10 @@ void PlaceFlatInterface(SInt32& x, SInt32& y, SInt32& width, SInt32& height) {
 	}
 	const UInt32 frameWidth = static_cast<UInt32>(width + 2 * x), frameHeight = static_cast<UInt32>(height + 2 * y);
 	const HudShape shape = ShapeFor(g_hudHookedBefore, x == 0 && y == 0);
+	// Such a picture is no view of the world: it stands in the room.
+	const Vec3 centre = InterfaceCentre(InterfacePlane(), true);
 	const HudRect rect = PlaceInterface(shape, InterfacePlane(), RenderedFrustum(frameWidth, frameHeight), frameWidth,
-	                                    frameHeight, HeadMiddle());
+	                                    frameHeight, HeadMiddle(), centre);
 	if (rect.width <= 0 || rect.height <= 0) {
 		return;
 	}
@@ -628,6 +641,7 @@ void PlaceFlatInterface(SInt32& x, SInt32& y, SInt32& width, SInt32& height) {
 	width = rect.width;
 	height = rect.height;
 	g.flatShape = shape;
+	g.flatCentre = centre;
 	g.flatOnPlane = true;
 }
 
@@ -666,7 +680,7 @@ void __cdecl HudViewportTap(mem::TapContext* context) {
 	const HudShape shape = ShapeFor(g_hudHookedBefore, wholeFrame);
 	const HudPlane plane = InterfacePlane();
 	const HudRect rect = PlaceInterface(shape, plane, RenderedFrustum(g.frameWidth, g.frameHeight), g.frameWidth,
-	                                    g.frameHeight, Headset().eyeToHead[g.shown]);
+	                                    g.frameHeight, Headset().eyeToHead[g.shown], InterfaceCentre(plane, g_covered));
 	if (rect.width <= 0 || rect.height <= 0) {
 		return;
 	}
@@ -720,7 +734,7 @@ void FlatFrame(void* swapChain) {
 		g.bounds[eye] = BoundsOfEye(rendered, Headset().projection[eye]);
 		if (onPlane) {
 			g.bounds[eye] = ShiftBounds(g.bounds[eye], PlaneShift(g.flatShape, InterfacePlane(), rendered, width, height,
-			                                                    Headset().eyeToHead[eye]));
+			                                                    Headset().eyeToHead[eye], g.flatCentre));
 		}
 	}
 	g.hasPicture[0] = g.hasPicture[1] = true;
@@ -732,6 +746,11 @@ void FlatFrame(void* swapChain) {
 	if (WaitPoses(head)) {
 		g.headMatrix = head;
 		g.renderedWith[0] = g.renderedWith[1] = head;
+		if (g.referenceSet) {
+			// Where the head is against the reference, for the next such
+			// picture's plane (PlaceFlatInterface).
+			g.headRelative = RelativeTo(FromMatrix(head), g.referenceYaw, g.referencePosition);
+		}
 	}
 	if (++g.flatFrames == 1) {
 		BLVR_LOG("VR: a frame from outside the eye render (thread %lu) - shown flat to both eyes", GetCurrentThreadId());
@@ -774,6 +793,18 @@ render::PresentDecision OnPresent(void* swapChain) {
 	return decision;
 }
 
+// Whether a scene covers the game, as the interface's manager has just
+// worked it out (game/Sites.h, CoveredScenes).
+void __cdecl CoveredScenesTap(mem::TapContext* context) {
+	const bool covered = (context->ebx & 0xFF) != 0;
+	if (covered == g_covered) {
+		return;
+	}
+	g_covered = covered;
+	BLVR_LOG(covered ? "VR: a scene covers the game (a menu, a dialog, a loading screen) - the interface stands in the room"
+	                 : "VR: nothing covers the game - the interface goes with the head");
+}
+
 // The tap that gives the interface its place (HudViewportTap). Planted only
 // once a runtime runs: its bytes are part of the pattern the Fusion Mod and
 // the Fusion Fix find the site before it by, so a tap planted before they
@@ -793,6 +824,13 @@ void PlantHudTap() {
 	                     sizeof(game::kHudViewportSite), &HudViewportTap)) {
 		BLVR_LOG("VR: the interface's viewport is not tapped - the interface stays where the game draws it");
 		return;
+	}
+	// What covers the game stands still ([VR] MenuScreen). Without the tap
+	// everything goes with the head, as the HUD does.
+	if (g_settings.menuScreen &&
+	    !mem::InstallTap("CoveredScenes", g_sites.Get(game::Site::CoveredScenes), game::kCoveredScenesSite,
+	                     sizeof(game::kCoveredScenesSite), &CoveredScenesTap)) {
+		BLVR_LOG("VR: what covers the game is not known - menus go with the head as the HUD does");
 	}
 	BLVR_LOG("VR: the interface gets a place in the room - %s", g_hudHookedBefore
 	             ? "another plugin's hook stands before the site and runs first"

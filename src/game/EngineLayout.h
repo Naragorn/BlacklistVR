@@ -99,6 +99,17 @@ constexpr UInt32 kActorRotation = 0xA8;          // FRotator
 // Second source: the run win-head-aim - written at a tick's start they stay
 // what was written and the controller's rotation follows (docs/engine.md).
 constexpr UInt32 kControllerViewPitch = 0x5D8;
+// What the camera's aim trace of a tick struck (game/Sites.h, AimTrace): one
+// of five records of 48h bytes each in the camera's ACTOR (the camera
+// object's owner, its +1Ch), this one the thing a shot would strike. +4: the
+// actor struck, null for nothing; +8: where (FVector). The game's aim point
+// is that place when the actor is set (0x00D685A0, a function of the
+// camera's actor, reads +670h and +674h). Read in the decompiles of
+// 0x00D81180 (which fills the records from the line check's result) and
+// 0x00D8EF50.
+constexpr UInt32 kCameraActorAimHit = 0x66C;
+constexpr UInt32 kAimHitActor = 0x4;
+constexpr UInt32 kAimHitLocation = 0x8;
 constexpr UInt32 kControllerViewYaw = 0x5DC;
 // They are the game's OUTPUT, not where it keeps the direction: written at a
 // tick's start they are back at the game's own values a tick later and the
@@ -148,6 +159,17 @@ constexpr UInt32 kCameraObjectSize = 0x153C;     // as far as BlacklistVR reads 
 //           strikes in the picture's middle, without it the figure turns to
 //           the camera's own 17661 (runs win-shot-aimrot, win-shot-controller).
 constexpr UInt32 kCameraAimRotation = 0xBD8;
+// +BC0h..:  the reticle's place as a fraction of the viewport (FVector; from
+//           the camera mode's virtual +58h), and at +BCCh the same in the
+//           viewport's pixels (x and y; 0x00D4D3B0 writes both). The aim
+//           rotation is the working rotation turned to where that point of
+//           the picture lies (0x00D4D540 -> 0x00D4CE90). Read in the
+//           decompiles. MEASURED: the camera's own aim lies 870 units above
+//           its view while the player aims (run win-shot-near-skip1), and
+//           the reticle is drawn that far above the stage's middle (run
+//           win-sights-right).
+constexpr UInt32 kCameraReticleFraction = 0xBC0;
+constexpr UInt32 kCameraReticlePixels = 0xBCC;
 constexpr UInt32 kCameraRotation = 0x1530;
 constexpr UInt32 kCameraWorkingRotation = 0x6C;
 constexpr UInt32 kCameraLocation = 0xE0;
@@ -159,11 +181,12 @@ constexpr UInt32 kCameraLocation = 0xE0;
 //           decompiles. MEASURED for the mouse (runs win-pitch-held,
 //           win-pitch-free of 23:20): with +474h set to zero where CameraLook
 //           begins, 150 units of the mouse's vertical axis leave the camera's
-//           pitch at 0; without, they take it to -4313. NOT measured for a
-//           stick: the probe's stick (JoyAxis, key E9h, a second) moved the
-//           pitch in neither run - why it does nothing there is not known -
-//           so that the stick's look input comes through +474h too is derived
-//           from the one reader the camera has for look input.
+//           pitch at 0; without, they take it to -4313. MEASURED for a
+//           stick with the harness's stand-in pad (runs win-pad-sticks-pitch1
+//           and -pitch0 of 2026-11-28): the right stick takes the pitch to
+//           12741 and -15471, and leaves it at 0 with +474h zeroed. (The
+//           probe's stick - JoyAxis, key E9h, a second - moved the pitch in
+//           neither of the earlier runs; why is not known.)
 constexpr UInt32 kCameraLookInput = 0x470;
 
 // The controller's camera flags: bit 2 is set while the game directs the

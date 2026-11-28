@@ -21,6 +21,8 @@ void Check(bool condition, const char* what) {
 	}
 }
 
+bool Near(float a, float b) { return std::fabs(a - b) < 1e-4f; }
+
 Pose EyeAt(float x) {
 	Pose eye;
 	eye.position = {x, 0.0f, 0.0f};
@@ -173,9 +175,74 @@ void TestOnePictureForBothEyes() {
 	Check(atOtherEdge.uMax == 1.0f && std::fabs(atOtherEdge.uMin - 0.108f) < 1e-6f, "at the other edge too");
 }
 
+void TestInRoom() {
+	std::printf("A plane that stands in the room\n");
+	HudPlane plane;
+	plane.distance = 2.0f;
+	plane.widthDegrees = 53.130102f;  // 1000 pixels wide, 500 high, at (500, 750) for a head that looks at it
+	plane.aspect = 2.0f;
+	const float degrees = 3.14159265f / 180.0f;
+	const auto place = [&plane](const Pose& head) {
+		return PlaceHud(plane, kFrustum, kSide, kSide, EyeAt(0.0f), PlaneCentreInRoom(plane, head));
+	};
+	HudRect rect = place(Pose{});
+	const HudRect ahead = PlaceHud(plane, kFrustum, kSide, kSide, EyeAt(0.0f));
+	Check(rect.x == ahead.x && rect.y == ahead.y && rect.width == ahead.width && rect.height == ahead.height,
+	      "the head at the reference, looking straight: where the plane that follows the head is");
+	Check(Near(PlaneCentreAhead(plane).z, -2.0f) && PlaneCentreAhead(plane).x == 0.0f, "which is two metres ahead");
+
+	rect = place(YawPose(10.0f * degrees));  // the head turns left
+	Check(rect.x == 676 && rect.y == 750, "the head 10 degrees to the left: the plane 176 pixels to the right, the tangent of 10 degrees");
+	Check(rect.width == 1000 && rect.height == 500, "as large as before");
+	rect = place(YawPose(-10.0f * degrees));
+	Check(rect.x == 324, "to the right: the plane to the left");
+	rect = place(PitchPose(10.0f * degrees));
+	Check(rect.y == 926 && rect.x == 500, "the head looks up: the plane lower in the picture");
+	rect = place(RollPose(20.0f * degrees));
+	Check(rect.x == 500 && rect.y == 750 && rect.width == 1000, "a tilted head: the plane's middle stays, the rectangle stays upright");
+
+	rect = place(YawPose(60.0f * degrees));
+	Check(rect.x == 1000 && rect.width == 1000, "turned further than the picture reaches: the plane stops at the picture's edge");
+	rect = place(YawPose(-60.0f * degrees));
+	Check(rect.x == 0, "and at the other edge the other way");
+	rect = place(YawPose(120.0f * degrees));
+	Check(rect.x == 1000 && rect.width == 1000 && rect.height == 500, "the plane behind the head: at the edge it left by, not gone");
+	rect = place(YawPose(-120.0f * degrees));
+	Check(rect.x == 0, "behind, the other way round");
+	rect = place(PitchPose(80.0f * degrees));
+	Check(rect.y == 1500, "looking far up: at the lower edge");
+
+	Pose leaning;
+	leaning.position = {0.1f, 0.0f, 0.0f};
+	rect = place(leaning);
+	Check(rect.x == 450, "the head a hand's width to the right: the plane 50 pixels to the left");
+
+	// Each eye still sees it a little to its own side: that is its distance.
+	const Pose turned = YawPose(10.0f * degrees);
+	const HudRect left = PlaceHud(plane, kFrustum, kSide, kSide, EyeAt(-0.032f), PlaneCentreInRoom(plane, turned));
+	const HudRect right = PlaceHud(plane, kFrustum, kSide, kSide, EyeAt(0.032f), PlaneCentreInRoom(plane, turned));
+	Check(left.x > right.x && left.x - right.x >= 30 && left.x - right.x <= 34, "the eyes' offsets stay");
+
+	plane.lowerDegrees = 26.565051f;  // half a tangent below straight ahead
+	Check(place(Pose{}).y == 1250, "a plane set lower stands lower in the room too");
+	const HudRect shaped = PlaceInterface(HudShape::Frame, plane, kFrustum, kSide, kSide, EyeAt(0.0f),
+	                                      PlaneCentreInRoom(plane, YawPose(10.0f * degrees)));
+	const HudRect shapedAhead = PlaceInterface(HudShape::Frame, plane, kFrustum, kSide, kSide, EyeAt(0.0f));
+	Check(shaped.x == shapedAhead.x + 176 && shaped.width == shapedAhead.width, "the frame's shape moves as the stage's does");
+	Check(PlaneShift(HudShape::Stage, plane, kFrustum, kSide, kSide, EyeAt(-0.032f), PlaneCentreInRoom(plane, turned)) > 0.0f,
+	      "and one picture for both eyes is shifted by the eye's own view of it");
+
+	std::printf("When the plane stands in the room\n");
+	Check(PlaneStands(true, true, true), "a scene covers the game, the setting is on, straight ahead is known: in the room");
+	Check(!PlaneStands(false, true, true), "the setting off: with the head");
+	Check(!PlaneStands(true, false, true), "the game's own interface over the world: with the head - the reticle is the gaze");
+	Check(!PlaneStands(true, true, false), "no reference yet: with the head");
+}
+
 }  // namespace
 
 int main() {
+	TestInRoom();
 	TestOnePictureForBothEyes();
 	TestShape();
 	TestCentred();

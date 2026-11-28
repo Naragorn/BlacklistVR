@@ -94,11 +94,13 @@ void OnTick(void*) {
 		s_said = true;
 		BLVR_LOG("PadGate: the game's pad 0 - device %p, XInput pad %d, the pad played with %d; set for the stand-in",
 		         devices[0], g_table[0], chosen);
-	} else if ((devices[0] != &g_device || g_table[0] != 1 || chosen != 0) && s_takenBack < 16) {
+	} else if ((devices[0] == nullptr || g_table[0] != 1 || chosen == -1) && s_takenBack < 16) {
+		// A device of the game's own (a real pad is connected) is left as it
+		// is and is no change.
 		++s_takenBack;
-		BLVR_LOG("PadGate: the game changed its pad 0 since the last tick - device %p (the stand-in's is %p), XInput pad "
-		         "%d, the pad played with %d; set again",
-		         devices[0], static_cast<void*>(&g_device), g_table[0], chosen);
+		BLVR_LOG("PadGate: the game took its pad 0 back since the last tick - device %p, XInput pad %d, the pad played "
+		         "with %d; set again",
+		         devices[0], g_table[0], chosen);
 	}
 	if (devices[0] == nullptr) {
 		devices[0] = &g_device;

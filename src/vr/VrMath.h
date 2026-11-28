@@ -68,6 +68,15 @@ inline Pose Compose(const Pose& parent, const Pose& child) {
 	return out;
 }
 
+// A point of the space the pose lives in, in the pose's own axes: what
+// Compose does to a point, undone. The plane in the room becomes the plane
+// as the head sees it.
+inline Vec3 InPose(const Pose& pose, Vec3 point) {
+	const Vec3 from = point - pose.position;
+	const auto dot = [](Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; };
+	return {dot(from, pose.right), dot(from, pose.up), dot(from, pose.back)};
+}
+
 // A turn about the vertical, radians, positive to the left.
 inline Pose YawPose(float yaw) {
 	const float c = std::cos(yaw);

@@ -1,0 +1,20 @@
+# The stand-in gamepad for shots with a moving head (tools/mock-xinput/PadScript.h),
+# to go with tools/poses/aim-mission-sweep.txt (the pose's seconds are 4.5
+# behind these) and the keys into the mission without Space.
+#   39    A: the map
+#   398   the right trigger alone: a shot from the hip, the head still (right, down)
+#   400   the left trigger held: aiming
+#   402.5 a shot, the head sweeping to the left (about its middle)
+#   405.5 a shot, the head sweeping back to the right
+# <seconds> <left x> <left y> <right x> <right y> [buttons] [left trigger] [right trigger]
+0      0 0  0 0
+39     0 0  0 0  0x1000
+39.3   0 0  0 0
+398    0 0  0 0  0  0 1
+398.3  0 0  0 0
+400    0 0  0 0  0  1 0
+402.5  0 0  0 0  0  1 1
+402.8  0 0  0 0  0  1 0
+405.5  0 0  0 0  0  1 1
+405.8  0 0  0 0  0  1 0
+409    0 0  0 0

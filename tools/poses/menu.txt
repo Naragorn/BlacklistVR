@@ -1,0 +1,18 @@
+# A head that looks over a menu (tools/mock-openvr/MockRuntime.h): straight
+# ahead, then 12 degrees to the left, 12 to the right, 10 up, and back - each
+# held for five seconds, small enough for the menu's plane to stay inside the
+# picture. With [VR] MenuScreen the plane stays where it is in the room: in
+# the picture it moves the other way. The stand-in's clock starts with the
+# runtime, four to five seconds after the game's; with
+#   --ini Debug.EyeDumpAtSecond=47 --ini Debug.EyeDumpCount=5 --ini Debug.EyeDumpEverySeconds=6
+# the dumps fall in the middle of each hold.
+# <seconds> <yaw> <pitch> <roll> <x> <y> <z>
+0      0   0  0   0   1.2  0
+45.4   0   0  0   0   1.2  0
+45.5  12   0  0   0   1.2  0
+51.4  12   0  0   0   1.2  0
+51.5 -12   0  0   0   1.2  0
+57.4 -12   0  0   0   1.2  0
+57.5   0  10  0   0   1.2  0
+63.4   0  10  0   0   1.2  0
+63.5   0   0  0   0   1.2  0

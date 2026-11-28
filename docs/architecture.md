@@ -106,14 +106,21 @@ mods and OBVR's VR View.
 
 The game's logic learns where the camera looks in several places, all filled from the
 camera's own state (docs/engine.md, "The player's camera"): the camera's aim rotation,
-which a shot goes by; the rotations of the camera's actor and of the player's
-controller; and a function it asks, from which the controller's view rotation comes.
-While the gaze aims, all of them say the camera's heading plus the head's direction -
-the direction the middle of the picture shows. What the camera's tick fills is given
-the gaze after the tick; the aim rotation, which the tick reads, gets the camera's own
-back before the next one. The camera's state itself is never written, so the camera
-neither follows the head nor circles the player with it, and there is nothing to
-steer and no lag.
+which a shot in the open goes by; the camera's aim trace, once a tick along that
+rotation, whose strike is where a shot goes when something stands in the way; the
+rotations of the camera's actor and of the player's controller; and a function it
+asks, from which the controller's view rotation comes. While the gaze aims, all of
+them say the camera's heading plus the head's direction - the direction the middle of
+the picture shows. What the camera's tick fills is given the gaze after the tick; the
+aim rotation, which the tick reads, gets the camera's own back before the next one,
+and is the gaze inside the tick only for the length of the trace. The camera's state
+itself is never written, so the camera neither follows the head nor circles the
+player with it, and there is nothing to steer and no lag.
+
+The reticle goes with it: the game draws it where its own aim meets the picture, a
+little above the middle; while the gaze aims the interface is told the viewport's
+middle instead, which is the middle of the interface's plane - where the head looks
+(with `[VR] HudLower` at 0).
 
 The renderer is handed the actor's rotation as the picture's direction. The picture
 is therefore built on the camera's own heading, kept aside - but only when what was
@@ -124,11 +131,14 @@ One asker gets the camera's own direction: the game's reckoning of which way the
 player walks. The controller's view rotation, which that reckoning also reads, holds
 the camera's own for the length of the call.
 
-Looking up and down is the head's alone, the comfort rule of this kind of mod: the
-up-and-down part of the player's look input is taken out where the camera takes its
-look input, whichever device it came from. During a film, without a head pose, or
-where the player has no camera of their own, the game is told nothing and nothing is
-taken out; the log says which.
+Looking up and down with mouse or stick does not tilt the view - the picture is built
+on the camera's place and heading alone, its horizon is the room's. It carries the
+camera up and down round the player, as the game's camera goes when it looks down or
+up at them (`[VR] CameraUpDown`, on; as in Luke Ross's mods). With the setting off the
+up-and-down part of the look input is taken out where the camera takes it, whichever
+device it came from, and the camera keeps its height. During a film, without a head
+pose, or where the player has no camera of their own, the game is told nothing and
+nothing is taken out; the log says which.
 
 The plugin's recenter key is taken from the same key events the game gets, not from
 the keyboard's state: it works when the game has the keyboard, and a test presses it
@@ -137,12 +147,13 @@ the pad's recenter is two of them pressed together (`[VR] RecenterPad`, by defau
 the two sticks pressed in; `core/KeyNames.h`, KeyChord). The press that completes the
 pair is kept from the game, the first one is not.
 
-**Measured** (a mission, a scripted head): a shot from the hip - the figure turns to
-where the head looks and the bullet strikes in the picture's middle (`win-shot-aim`);
-aiming down the sights - the figure turns to the gaze and the camera stays at its
-aiming place (`win-shot-sights`). With the harness's stand-in gamepad: the sticks, the
-left trigger's aiming and the recenter (docs/status.md). **Not measured:** a shot by
-a pad's trigger, a real pad, and all of it in a headset.
+**Measured** (a mission, a scripted head; docs/status.md has the numbers): a shot from
+the hip and one while aiming strike where the head looks, with nothing and with
+something before the camera; the figure turns to the gaze; the camera stays where
+mouse and stick put it. **In a headset** (2026-11-28): the figure turns to the gaze,
+the recenter by key and by pad, walking, mouse and pad. **Not yet seen in a headset:**
+the shot with something before the camera, the reticle's new place, the camera's
+rise and fall.
 
 ## The interface, and pictures that are not the world
 
@@ -155,10 +166,21 @@ interface viewport becomes the plane's rectangle in that eye's picture
 tap is planted only once a runtime runs, so that without a headset the Fusion Mod
 finds the site as the game left it.
 
+The game's own interface over the world goes with the head: its reticle is the aim.
+A scene that covers the game - a menu, a dialog, a loading screen; the interface's
+manager says when (game/Sites.h, CoveredScenes) - stands in the room instead, ahead of
+the recenter reference, like a cinema screen (`[VR] MenuScreen`, on): the head looks
+over it. Only the rectangle's place in the picture follows the head; it stays upright
+and as large as from straight on, because a viewport can be neither tilted nor a
+trapezium, and where the head has turned further than the picture reaches (some 20
+degrees to a side with the default width) it stops at the picture's edge and comes
+along. A screen that the runtime draws itself (an overlay) would not have those
+limits; it needs the interface in a texture of its own, which the game does not give.
+
 A frame presented outside the eye render - a loading screen drawn by the loading
 thread, a film - is shown to both eyes as it is, flat, and paced by the compositor
-(`FlatFrame` in Director.cpp). It is larger than an eye sees; putting it on the
-interface's plane is open.
+(`FlatFrame` in Director.cpp). Its interface is drawn where the plane stands in the
+room, as a menu's.
 
 ## Module map
 

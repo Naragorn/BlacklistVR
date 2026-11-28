@@ -1,0 +1,26 @@
+# The stand-in gamepad for a shot with something before the camera
+# (tools/mock-xinput/PadScript.h), to go with tools/poses/aim-mission-right.txt
+# (the head turns right and down at the game's second 395) and the keys into
+# the mission without Space.
+#
+# While aiming, the right stick tips the camera down, so that the camera's own
+# aim strikes the ground a few metres ahead. The head looks 25 degrees to the
+# right of that. A shot goes where the aim's trace struck (game/Sites.h,
+# AimTrace): by the camera's own aim that is the ground ahead, by the gaze the
+# ground to the right - the picture's middle. (Tipped before aiming, the
+# camera is level again once the player aims: run win-shot-near-skip1 of
+# 13:36.)
+#   39    A: the map
+#   392   the left trigger held: aiming
+#   394   the right stick down for a third of a second: the camera looks down
+#   400   the right trigger for a third of a second: one shot
+# <seconds> <left x> <left y> <right x> <right y> [buttons] [left trigger] [right trigger]
+0      0 0  0 0
+39     0 0  0 0  0x1000
+39.3   0 0  0 0
+392    0 0  0 0  0  1 0
+394    0 0  0 -1 0  1 0
+394.3  0 0  0 0  0  1 0
+400    0 0  0 0  0  1 1
+400.3  0 0  0 0  0  1 0
+408    0 0  0 0

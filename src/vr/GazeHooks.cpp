@@ -30,6 +30,9 @@ using CameraRotationFn = Rotator*(__thiscall*)(void*, Rotator*);
 using MoveDirectionFn = void(__thiscall*)(void*);
 using CameraLookFn = void(__thiscall*)(void*);
 using CameraTickFn = void(__thiscall*)(void*);
+using AimTraceFn = void(__thiscall*)(void*);
+// thiscall on the camera's actor, ret 4.
+using ReticlePlaceFn = Vector*(__thiscall*)(void*, Vector*);
 // thiscall on the viewport, ret 10h.
 using JoyAxisFn = void(__thiscall*)(void*, void*, int, float, float);
 
@@ -39,6 +42,8 @@ CameraRotationFn g_cameraRotation = nullptr;
 MoveDirectionFn g_moveDirection = nullptr;
 CameraLookFn g_cameraLook = nullptr;
 CameraTickFn g_cameraTick = nullptr;
+AimTraceFn g_aimTrace = nullptr;
+ReticlePlaceFn g_reticlePlace = nullptr;
 JoyAxisFn g_joyAxis = nullptr;
 // Whether the gaze was put into the camera actor's rotation (CameraTickHook),
 // what was put there, and the camera's own heading it stands on. Kept until
@@ -51,6 +56,7 @@ SInt32 g_ownHeading = 0;
 // the next one: in which camera object, and what it held.
 void* g_aimHeldIn = nullptr;
 Rotator g_ownAim{};
+Rotator g_aimPut{};  // the gaze as it was put there
 
 Settings g_settings;
 GazeHost g_host;
@@ -214,7 +220,8 @@ void __fastcall CameraTickHook(void* actor, void*) {
 	g_gazePut = GazeRotation(own, g.head);
 	if (!g_settings.gazeSkipsAim) {
 		g_ownAim = Field<Rotator>(camera, game::kCameraAimRotation);
-		Field<Rotator>(camera, game::kCameraAimRotation) = GazeRotation(g_ownAim, g.head);
+		g_aimPut = GazeRotation(g_ownAim, g.head);
+		Field<Rotator>(camera, game::kCameraAimRotation) = g_aimPut;
 		g_aimHeldIn = camera;
 	}
 	if (g_gazeInActor) {
@@ -225,12 +232,52 @@ void __fastcall CameraTickHook(void* actor, void*) {
 	}
 }
 
+// The camera's aim trace (game/Sites.h, AimTrace): inside the camera's tick,
+// along the aim rotation the tick has just worked out from the camera's own
+// state. What it strikes is what a shot strikes, what is marked, what the
+// reticle is on. While the gaze aims it runs along the gaze: the aim rotation
+// is the gaze for the length of the call and the camera's own again after
+// it, for the rest of the tick.
+void __fastcall AimTraceHook(void* camera, void*) {
+	const bool byGaze = TraceGetsGaze(g.aims && !g_settings.gazeSkipsAim && !g_settings.gazeSkipsTrace, camera, g.camera,
+	                                  GetCurrentThreadId(), g.thread);
+	if (!byGaze) {
+		g_aimTrace(camera);
+		return;
+	}
+	Rotator& aim = Field<Rotator>(camera, game::kCameraAimRotation);
+	const Rotator found = aim;
+	const bool swap = !AimHoldsGaze(camera == g_aimHeldIn, found, g_aimPut);
+	if (swap) {
+		aim = GazeRotation(found, g.head);
+	}
+	g_aimTrace(camera);
+	if (swap) {
+		aim = found;
+	}
+}
+
+// Where the reticle is drawn (game/Sites.h, ReticlePlace). While the gaze
+// aims a shot goes where the head looks, and the reticle with it: the
+// viewport's middle, which the interface draws in the middle of its plane
+// (vr/GazeAim.h).
+Vector* __fastcall ReticlePlaceHook(void* actor, void*, Vector* out) {
+	Vector* answer = g_reticlePlace(actor, out);
+	if (out != nullptr && g.camera != nullptr && !g_settings.gazeSkipsReticle &&
+	    GazeAnswers(g.aims, 0, actor, g.actor, GetCurrentThreadId(), g.thread)) {
+		ReticleToMiddle(*out, Field<Vector>(g.camera, game::kCameraReticleFraction),
+		                Field<Vector>(g.camera, game::kCameraReticlePixels));
+	}
+	return answer;
+}
+
 // The camera about to turn by the player's look input (game/Sites.h,
-// CameraLook). While the gaze aims, the up-and-down part of that input is
-// taken out here, for the player's own camera: the mouse's, the stick's,
-// whatever they are bound to. Sideways stays the game's.
+// CameraLook). With [VR] CameraUpDown=0 the up-and-down part of that input
+// is taken out here while the gaze aims, for the player's own camera: the
+// mouse's, the stick's, whatever they are bound to. Sideways stays the
+// game's.
 void __fastcall CameraLookHook(void* camera, void*) {
-	if (GetCurrentThreadId() == g.thread && HeadOwnsPitch(g.aims && !g_settings.pitchInput, camera, g.camera)) {
+	if (GetCurrentThreadId() == g.thread && HeadOwnsPitch(g.aims, g_settings.cameraUpDown, camera, g.camera)) {
 		LookInput& look = Field<LookInput>(camera, game::kCameraLookInput);
 		look = WithoutPitch(look);
 	}
@@ -283,14 +330,26 @@ void LogGaze(void* controller, void* camera) {
 	void* figure = g_host.viewActor != nullptr ? g_host.viewActor() : nullptr;
 	const bool known = figure != nullptr && Readable(figure, game::kActorRotation + sizeof(Rotator));
 	const Rotator facing = known ? Field<Rotator>(figure, game::kActorRotation) : Rotator{};
+	// What the aim's trace struck in the tick before, and where that lies as
+	// seen from the camera: beside the gaze when the trace runs by it. With
+	// nothing struck the record's place is where the trace ended.
+	char struck[160] = "is not readable";
+	if (Readable(g.actor, game::kCameraActorAimHit + 0x48)) {
+		const Vector at = Field<Vector>(g.actor, game::kCameraActorAimHit + game::kAimHitLocation);
+		const Rotator to = DirectionTo(place, at);
+		std::snprintf(struck, sizeof(struck), "%s at (%.0f %.0f %.0f), yaw %d pitch %d from the camera",
+		              Field<void*>(g.actor, game::kCameraActorAimHit + game::kAimHitActor) != nullptr ? "struck something"
+		                                                                                              : "struck nothing and ended",
+		              at.x, at.y, at.z, to.yaw, to.pitch);
+	}
 	BLVR_LOG("Gaze: the camera at yaw %d pitch %d, place (%.0f %.0f %.0f); the game is told yaw %d pitch %d; the "
-	         "controller's view is yaw %d pitch %d; the camera's actor says yaw %d pitch %d (%s), its aim rotation yaw %d pitch %d; the figure faces yaw %d%s",
+	         "controller's view is yaw %d pitch %d; the camera's actor says yaw %d pitch %d (%s), its aim rotation yaw %d pitch %d; the figure faces yaw %d%s; the aim's trace %s",
 	         own.yaw, own.pitch, place.x, place.y, place.z, told.yaw, told.pitch,
 	         Field<SInt32>(controller, game::kControllerViewYaw), Field<SInt32>(controller, game::kControllerViewPitch),
 	         Field<Rotator>(g.actor, game::kActorRotation).yaw, Field<Rotator>(g.actor, game::kActorRotation).pitch,
 	         g_gazeInActor ? "the gaze was put there" : "the camera's own",
 	         Field<Rotator>(camera, game::kCameraAimRotation).yaw, Field<Rotator>(camera, game::kCameraAimRotation).pitch,
-	         facing.yaw, known ? "" : " (not known)");
+	         facing.yaw, known ? "" : " (not known)", struck);
 	char axes[256];
 	int length = 0;
 	for (UInt32 key = 0; key < 256 && length < static_cast<int>(sizeof(axes)) - 40; ++key) {
@@ -450,6 +509,18 @@ void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, co
 	}
 	// Looking up and down is the head's alone: said where the hook that
 	// keeps it so is missing.
+	// Without this one a shot in the open still follows the gaze; one at
+	// something near goes where the camera looks.
+	if (!mem::InstallEntryDetour("AimTrace", sites.Get(game::Site::AimTrace), game::kAimTraceEntry,
+	                             sizeof(game::kAimTraceEntry), reinterpret_cast<void*>(&AimTraceHook),
+	                             reinterpret_cast<void**>(&g_aimTrace))) {
+		BLVR_LOG("VR: the aim's trace is not reached - a shot at something near goes where the camera looks");
+	}
+	if (!mem::InstallEntryDetour("ReticlePlace", sites.Get(game::Site::ReticlePlace), game::kReticlePlaceEntry,
+	                             sizeof(game::kReticlePlaceEntry), reinterpret_cast<void*>(&ReticlePlaceHook),
+	                             reinterpret_cast<void**>(&g_reticlePlace))) {
+		BLVR_LOG("VR: the reticle's place is not reached - the reticle is drawn above where a shot goes");
+	}
 	if (!mem::InstallEntryDetour("CameraLook", sites.Get(game::Site::CameraLook), game::kCameraLookEntry,
 	                             sizeof(game::kCameraLookEntry), reinterpret_cast<void*>(&CameraLookHook),
 	                             reinterpret_cast<void**>(&g_cameraLook))) {

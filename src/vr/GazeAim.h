@@ -12,9 +12,14 @@ namespace blvr::vr {
 // for "where the player looks" - is where the head looks. The camera itself
 // is not the head's: mouse and stick turn it round the player as in the flat
 // game, the player's figure stays where they put it and walks by the camera,
-// and the head looks about freely from the camera's place. Looking up and
-// down is the head's alone: the up-and-down part of the player's look input
-// is taken out where the camera takes it, mouse or stick.
+// and the head looks about freely from the camera's place. The picture's
+// horizon is the room's, whatever the camera's pitch (vr/Director.cpp builds
+// an eye on the camera's place and heading alone): looking up and down with
+// mouse or stick therefore does not tilt the view - it carries the camera up
+// and down round the player, as the game's camera goes when it looks down or
+// up at them ([VR] CameraUpDown). With that setting off, the up-and-down part
+// of the look input is taken out where the camera takes it, and the camera
+// stays level.
 //
 // How. The game's logic learns where the camera looks in several places,
 // all filled from the camera's own state:
@@ -26,12 +31,16 @@ namespace blvr::vr {
 //   - a function it asks (CameraRotation): the controller's view rotation
 //     comes from there. Seen with this part alone: the prompt for a thing to
 //     use comes up when the head looks at the thing (run win-shot of 23:05).
+//   - the camera's aim TRACE, once a tick, along the aim rotation the tick
+//     has just worked out (game/Sites.h, AimTrace): what stands under the
+//     reticle - a shot strikes there when the trace hit something.
 // While the gaze aims, all of them say the camera's heading plus the head's
 // direction: the direction the middle of the picture shows. The camera's
 // state itself - where it stands, where it looks - is never written. What
 // the tick fills is given the gaze only after the tick, and the aim rotation,
 // which the tick reads, gets the camera's own back before the next one: so
-// the camera neither follows the head nor circles the player with it.
+// the camera neither follows the head nor circles the player with it. The
+// trace inside the tick gets the gaze for its own length only.
 //
 // The renderer takes the picture's direction from the actor too; the picture
 // is therefore built on the camera's own heading, kept aside, not on what
@@ -102,6 +111,49 @@ inline bool GazeAnswers(bool gazeAims, UInt32 walkQuestions, const void* askedCa
 	       askingThread == gameThread;
 }
 
+// Whether the camera's aim trace of a tick runs along the gaze: the player's
+// own camera, the game's thread, while the gaze aims.
+inline bool TraceGetsGaze(bool gazeAims, const void* camera, const void* playersCamera, UInt32 thread, UInt32 gameThread) {
+	return gazeAims && camera != nullptr && camera == playersCamera && thread == gameThread;
+}
+
+// Whether the aim rotation found in the camera is the gaze already - exactly
+// what was last put there - and not the camera's own, which the tick works
+// out anew before the trace. The gaze is not added to a gaze.
+inline bool AimHoldsGaze(bool gazeWasPut, const game::Rotator& aim, const game::Rotator& put) {
+	return gazeWasPut && aim.pitch == put.pitch && aim.yaw == put.yaw && aim.roll == put.roll;
+}
+
+// Where a point lies as seen from another, as the engine's rotation (heading
+// and pitch, no roll) - for the log: where the aim's trace struck, to set
+// beside where the gaze looks. The same point: no direction.
+inline game::Rotator DirectionTo(const game::Vector& from, const game::Vector& to) {
+	const float x = to.x - from.x, y = to.y - from.y, z = to.z - from.z;
+	const float flat = std::sqrt(x * x + y * y);
+	if (flat < 1e-6f && std::fabs(z) < 1e-6f) {
+		return {0, 0, 0};
+	}
+	const SInt32 yaw = flat < 1e-6f ? 0 : RadiansToRotatorUnits(std::atan2(y, x));
+	return {RadiansToRotatorUnits(std::atan2(z, flat)), yaw, 0};
+}
+
+// The reticle. The game draws it where its own aim meets the picture: a
+// place the camera keeps, as a fraction of the viewport and in its pixels
+// (game/EngineLayout.h, kCameraReticleFraction), a little above the middle.
+// While the gaze aims the shot goes where the head looks - the middle of the
+// eye's picture, where the middle of the interface's plane is - so the place
+// the interface is told becomes the viewport's middle. Only the place the
+// camera itself keeps is moved (place == pixels), and only when its fraction
+// says how large the viewport is. True when it was moved.
+inline bool ReticleToMiddle(game::Vector& place, const game::Vector& fraction, const game::Vector& pixels) {
+	if (place.x != pixels.x || place.y != pixels.y || !(fraction.x > 1e-3f) || !(fraction.y > 1e-3f)) {
+		return false;
+	}
+	place.x = pixels.x / fraction.x * 0.5f;
+	place.y = pixels.y / fraction.y * 0.5f;
+	return true;
+}
+
 // Where the gaze looks, as the engine's rotation: the camera's heading plus
 // the head's turn, the head's pitch alone (the picture's horizon is the
 // room's, whatever the camera's pitch), the camera's roll. head: the head
@@ -120,10 +172,11 @@ struct LookInput {
 };
 
 // Whether the up-and-down part is taken out before the camera gets it: while
-// the gaze aims, for the player's own camera. Looking up and down is then
-// the head's alone - the camera keeps its pitch, whichever device asks.
-inline bool HeadOwnsPitch(bool gazeAims, const void* camera, const void* playersCamera) {
-	return gazeAims && camera != nullptr && camera == playersCamera;
+// the gaze aims, for the player's own camera, when the camera is not to rise
+// and sink with it (cameraUpDown: [VR] CameraUpDown). The camera then keeps
+// its pitch, and with it its height, whichever device asks.
+inline bool HeadOwnsPitch(bool gazeAims, bool cameraUpDown, const void* camera, const void* playersCamera) {
+	return gazeAims && !cameraUpDown && camera != nullptr && camera == playersCamera;
 }
 
 inline LookInput WithoutPitch(LookInput look) {

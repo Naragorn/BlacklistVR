@@ -23,6 +23,18 @@ namespace blvr::vr {
 // so a direction's tangent maps to a pixel linearly, and the plane - seen
 // from an eye that looks the head's way - is a rectangle.
 //
+//
+// Where the plane is. The game's own interface over the world - the reticle,
+// the counters - goes with the head: the reticle is where the head looks, and
+// that is where a shot goes (vr/GazeAim.h). A scene that covers the game - a
+// menu, a dialog, a loading screen - stands in the room instead, ahead of
+// the recenter reference, like a screen one sits before: the head looks over
+// it, and it stays. What is moved is the rectangle's place in the picture; it
+// stays upright and as large as it is seen from straight on (the game draws
+// its stage into a viewport, and a viewport is neither tilted nor a
+// trapezium). Where the head has turned further than the picture reaches,
+// the plane stops at the picture's edge and comes along.
+//
 // Pure; tests/HudPlacementTest.cpp.
 
 struct HudPlane {
@@ -39,12 +51,33 @@ struct HudRect {
 	SInt32 x = 0, y = 0, width = 0, height = 0;  // pixels of the frame, y from the top
 };
 
+// The plane's middle for a plane that goes with the head, in the head's axes
+// (x right, y up, z back): straight ahead at its distance, lowered as set.
+inline Vec3 PlaneCentreAhead(const HudPlane& plane) {
+	const float distance = plane.distance > kNearestHud ? plane.distance : kNearestHud;
+	const float toRadians = 3.14159265358979f / 180.0f;
+	return {0.0f, -distance * std::tan(Clamp(plane.lowerDegrees, -89.0f, 89.0f) * toRadians), -distance};
+}
+
+// The same for a plane that stands in the room, ahead of the recenter
+// reference. head: the head against that reference.
+inline Vec3 PlaneCentreInRoom(const HudPlane& plane, const Pose& head) { return InPose(head, PlaneCentreAhead(plane)); }
+
+// Whether the plane stands in the room: a scene covers the game (or the
+// picture is no view of the world at all), the player wants it so
+// ([VR] MenuScreen), and straight ahead is known.
+inline bool PlaneStands(bool menuScreen, bool covered, bool referenceKnown) {
+	return menuScreen && covered && referenceKnown;
+}
+
 // eyeInHead: the eye's pose in the head (IVRSystem::GetEyeToHeadTransform).
-// Without a picture or a frustum: an empty rectangle. A plane larger than the
-// picture is made smaller with its shape kept; one that would leave the
-// picture is moved back into it.
+// centreInHead: the plane's middle in the head's axes (PlaneCentreAhead,
+// PlaneCentreInRoom). Without a picture or a frustum: an empty rectangle. A
+// plane larger than the picture is made smaller with its shape kept; one that
+// would leave the picture is moved back into it - at the edge it left by,
+// also when it is behind the eye.
 inline HudRect PlaceHud(const HudPlane& plane, const CentredFrustum& rendered, UInt32 frameWidth, UInt32 frameHeight,
-                        const Pose& eyeInHead) {
+                        const Pose& eyeInHead, Vec3 centreInHead) {
 	HudRect rect;
 	if (frameWidth == 0 || frameHeight == 0 || !Usable(rendered)) {
 		return rect;
@@ -53,18 +86,22 @@ inline HudRect PlaceHud(const HudPlane& plane, const CentredFrustum& rendered, U
 	const float aspect = plane.aspect > 1e-3f ? plane.aspect : 16.0f / 9.0f;
 	const float toRadians = 3.14159265358979f / 180.0f;
 	const float halfWidthMetres = distance * std::tan(Clamp(plane.widthDegrees, 1.0f, 178.0f) * 0.5f * toRadians);
-	const float downMetres = distance * std::tan(Clamp(plane.lowerDegrees, -89.0f, 89.0f) * toRadians);
 
-	// The plane's middle as the eye sees it: from the head's axes (x right, y
-	// up, z back) into the eye's.
-	const Vec3 fromEye = Vec3{0.0f, -downMetres, -distance} - eyeInHead.position;
 	const auto dot = [](Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; };
-	const float depth = -dot(fromEye, eyeInHead.back);
+	// How large it is: as the eye sees it from straight on.
+	const float depth = -dot(PlaneCentreAhead(plane) - eyeInHead.position, eyeInHead.back);
 	if (!(depth > 1e-3f)) {
 		return rect;
 	}
-	const float centreX = dot(fromEye, eyeInHead.right) / depth;
-	const float centreY = dot(fromEye, eyeInHead.up) / depth;
+	// Where it is: its middle as the eye sees it, from the head's axes into
+	// the eye's. Behind the eye it has no place in a picture; it is taken to
+	// lie far out to the side it went.
+	const Vec3 fromEye = centreInHead - eyeInHead.position;
+	const float ahead = -dot(fromEye, eyeInHead.back);
+	const float side = dot(fromEye, eyeInHead.right);
+	const float outside = 1e6f;
+	const float centreX = ahead > 1e-3f ? side / ahead : (side < 0.0f ? -outside : outside);
+	const float centreY = ahead > 1e-3f ? dot(fromEye, eyeInHead.up) / ahead : 0.0f;
 
 	// Pixels to the unit of tangent, each way.
 	const float perTangentX = static_cast<float>(frameWidth) / (2.0f * rendered.halfWidth);
@@ -89,13 +126,18 @@ inline HudRect PlaceHud(const HudPlane& plane, const CentredFrustum& rendered, U
 	return rect;
 }
 
+inline HudRect PlaceHud(const HudPlane& plane, const CentredFrustum& rendered, UInt32 frameWidth, UInt32 frameHeight,
+                        const Pose& eyeInHead) {
+	return PlaceHud(plane, rendered, frameWidth, frameHeight, eyeInHead, PlaneCentreAhead(plane));
+}
+
 // The viewport of the frame's shape in which a 16:9 stage, laid out in its
 // middle as large as fits, is the plane `stage` describes: across the whole
 // width of a viewport that is narrower than 16:9, over the whole height of a
 // wider one. For the case that something fits the stage into the frame's
 // shape by itself (ShapeFor below).
 inline HudRect PlaceHudViewport(const HudPlane& stage, const CentredFrustum& rendered, UInt32 frameWidth,
-                                UInt32 frameHeight, const Pose& eyeInHead) {
+                                UInt32 frameHeight, const Pose& eyeInHead, Vec3 centreInHead) {
 	if (frameWidth == 0 || frameHeight == 0) {
 		return HudRect{};
 	}
@@ -110,7 +152,12 @@ inline HudRect PlaceHudViewport(const HudPlane& stage, const CentredFrustum& ren
 		const float half = std::tan(Clamp(stage.widthDegrees, 1.0f, 178.0f) * 0.5f * toRadians) * frameAspect / stageAspect;
 		viewport.widthDegrees = 2.0f * std::atan(half) / toRadians;
 	}
-	return PlaceHud(viewport, rendered, frameWidth, frameHeight, eyeInHead);
+	return PlaceHud(viewport, rendered, frameWidth, frameHeight, eyeInHead, centreInHead);
+}
+
+inline HudRect PlaceHudViewport(const HudPlane& stage, const CentredFrustum& rendered, UInt32 frameWidth,
+                                UInt32 frameHeight, const Pose& eyeInHead) {
+	return PlaceHudViewport(stage, rendered, frameWidth, frameHeight, eyeInHead, PlaneCentreAhead(stage));
 }
 
 // Which shape the interface's viewport has to have for the stage to come
@@ -136,9 +183,14 @@ inline HudShape ShapeFor(bool hookedBeforeUs, bool wholeFrame) {
 
 // The rectangle the interface's viewport gets for the eye being rendered.
 inline HudRect PlaceInterface(HudShape shape, const HudPlane& stage, const CentredFrustum& rendered, UInt32 frameWidth,
+                              UInt32 frameHeight, const Pose& eyeInHead, Vec3 centreInHead) {
+	return shape == HudShape::Frame ? PlaceHudViewport(stage, rendered, frameWidth, frameHeight, eyeInHead, centreInHead)
+	                                : PlaceHud(stage, rendered, frameWidth, frameHeight, eyeInHead, centreInHead);
+}
+
+inline HudRect PlaceInterface(HudShape shape, const HudPlane& stage, const CentredFrustum& rendered, UInt32 frameWidth,
                               UInt32 frameHeight, const Pose& eyeInHead) {
-	return shape == HudShape::Frame ? PlaceHudViewport(stage, rendered, frameWidth, frameHeight, eyeInHead)
-	                                : PlaceHud(stage, rendered, frameWidth, frameHeight, eyeInHead);
+	return PlaceInterface(shape, stage, rendered, frameWidth, frameHeight, eyeInHead, PlaneCentreAhead(stage));
 }
 
 // One picture for both eyes - a loading screen, drawn once by another thread
@@ -152,13 +204,18 @@ inline Pose HeadMiddle() { return Pose{}; }
 // How far to the right the plane lies in an eye's picture against its place
 // for the head's middle, as a fraction of the frame's width.
 inline float PlaneShift(HudShape shape, const HudPlane& stage, const CentredFrustum& rendered, UInt32 frameWidth,
-                        UInt32 frameHeight, const Pose& eyeInHead) {
+                        UInt32 frameHeight, const Pose& eyeInHead, Vec3 centreInHead) {
 	if (frameWidth == 0 || frameHeight == 0) {
 		return 0.0f;
 	}
-	const HudRect eye = PlaceInterface(shape, stage, rendered, frameWidth, frameHeight, eyeInHead);
-	const HudRect middle = PlaceInterface(shape, stage, rendered, frameWidth, frameHeight, HeadMiddle());
+	const HudRect eye = PlaceInterface(shape, stage, rendered, frameWidth, frameHeight, eyeInHead, centreInHead);
+	const HudRect middle = PlaceInterface(shape, stage, rendered, frameWidth, frameHeight, HeadMiddle(), centreInHead);
 	return static_cast<float>(eye.x - middle.x) / static_cast<float>(frameWidth);
+}
+
+inline float PlaneShift(HudShape shape, const HudPlane& stage, const CentredFrustum& rendered, UInt32 frameWidth,
+                        UInt32 frameHeight, const Pose& eyeInHead) {
+	return PlaneShift(shape, stage, rendered, frameWidth, frameHeight, eyeInHead, PlaneCentreAhead(stage));
 }
 
 // The eye's rectangle of such a picture, moved so that the picture's content

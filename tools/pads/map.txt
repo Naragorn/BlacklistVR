@@ -1,0 +1,7 @@
+# The stand-in gamepad opens the Paladin's map and leaves it open
+# (tools/mock-xinput/PadScript.h): with a pad there the map takes A, not Space.
+# For a look at a menu, with tools/poses/menu.txt.
+# <seconds> <left x> <left y> <right x> <right y> [buttons] [left trigger] [right trigger]
+0     0 0  0 0
+39    0 0  0 0  0x1000
+39.3  0 0  0 0

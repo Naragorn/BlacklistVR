@@ -230,6 +230,17 @@ and `WidescreenFix.ixx` name the same functions.
 - A plugin that changes the bytes after `0x016DB3B7` before the Fusion Mod has looked
   for its pattern keeps it from its hook (measured: the same run).
 
+## The interface: what covers the game
+
+The interface's manager works out, when its scenes change, whether a scene that covers
+the screen is shown - a menu, a dialog, a loading screen (a shown scene with +211h
+set) - and keeps the answer at its +52Ch (`0x01877780`; the store `mov [esi+52Ch], bl`
+at `0x01877A40`; one reader, `0x018AC60D`, takes the manager from the global
+`0x0344D674`). Read in the decompile; the Fusion Fix reads the same flag in the same
+function for its black bars (`WidescreenFix.ixx`, "CoveringScene"). Measured
+(`win-menu-screen-1`): set 8 s into the game's start, cleared in the Paladin at 19 s,
+set again a second after the map was opened.
+
 ## The player's camera
 
 - `GetActorCamera` (`0x00E5C9A0`: controller +6A4h, or null when the controller's byte
@@ -276,6 +287,40 @@ and `WidescreenFix.ixx` name the same functions.
   camera's own heading still standing at +BDCh when everything else held the gaze, and
   the access watch (`win-shot-watch2`) showed two readers of it that run only while
   the figure turns.
+- **A shot goes to what the camera's aim trace struck, when it struck something.**
+  Once in the camera's tick, after the aim rotation is worked out, `0x00D8EF50`
+  (`AimTrace`, on the camera object) traces a line from the camera's place along the
+  aim rotation as far as the weapon reaches (`0x00D81180`) and keeps what it struck in
+  five records of 48h bytes in the camera's actor (+624h, +66Ch, +6B4h, +6FCh, +744h;
+  a record's +4 is the actor struck, +8 the place, or the line's end with nothing
+  struck). The game's aim point (`0x00D685A0`, asked when the player fires:
+  `0x014FE160` -> `0x00D6F3F0`) is the place in the second record when its actor is
+  set, and only otherwise the camera's place plus the aim rotation's direction times
+  the range. Read in the decompiles. So the gaze in the aim rotation between the
+  ticks moved a shot in the open, and one with a wall or a person before the camera
+  went where the camera looked - what the play test of 2026-11-28 showed. Measured
+  (where the place struck lies as seen from the camera, heading / pitch in units):
+
+  | | The gaze | The trace by the camera's own aim | The trace by the gaze |
+  | --- | --- | --- | --- |
+  | The Paladin, the head straight | -207 / 0 | -200 / 1324 | -232 / 0 |
+  | the head 30 degrees left | -5668 / 0 | -204 / 1348 | -5660 / 0 |
+  | the head 20 degrees up | -207 / 3641 | -228 / 1324 | -208 / 3640 |
+  | A mission, aiming, the head 25 degrees right and 20 down | 22114 / -3641 | 17560 / 248: a building 77 m ahead; no mark where the head looks | 22112 / -3644: the ground there; the shot's dust in the picture's middle |
+
+  (`win-trace-hub-skip1`, `-skip0`; `win-shot-near-skip1`, `-skip0`.) The camera's own
+  aim lies above its level view - 1324 units in the Paladin, 870 while aiming: the
+  reticle's place.
+- **The reticle and the aim rotation.** The camera mode gives the reticle's place as a
+  fraction of the viewport (camera +BC0h, from the mode's virtual +58h), the camera
+  keeps it in pixels at +BCCh (`0x00D4D3B0`), and the aim rotation is the working
+  rotation (+6Ch) turned to where that point of the picture lies (`0x00D4D540` ->
+  `0x00D4CE90`). `0x00D4CB80` (`ReticlePlace`) hands the place to the interface,
+  which draws the reticle there, and to the camera's choice of what is nearest to it
+  (`0x00DA9587`). Read; the Fusion Fix hooks the same function ("the shots go
+  there"). Measured: answered with the viewport's middle, the reticle is drawn in
+  the middle of the interface's plane (`win-reticle`; 34 pixels higher of 1000
+  without, `win-sights-right`).
 - **The camera's tick** (`0x00DC67C0`, on the camera's actor; one caller, the
   controller's view function `0x00E5C460`, which then hands the actor's place and
   rotation to the renderer) runs the update and with it fills, from the camera's own

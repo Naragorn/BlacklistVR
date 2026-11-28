@@ -215,6 +215,46 @@ enum class Site : UInt32 {
 	// (run win-shot-controller: with the gaze in both, the figure still turned
 	// to the camera's own heading).
 	CameraTick,                // 0x00DC67C0 / 0x0105C220
+	// void AimTrace(camera): thiscall on the camera OBJECT. Once in the
+	// camera's tick (called at 0x00DC4CBB, after the step at 0x00DC4CA6 has
+	// worked out the aim rotation), and from 0x00DA3F10. It traces a line
+	// from the camera's place along its aim rotation (0x00D81180: +E0h,
+	// +BD8h, the weapon's range) and keeps what the line struck in five
+	// records of the camera's ACTOR (+624h, +66Ch, +6B4h, +6FCh, +744h;
+	// game/EngineLayout.h, kCameraActorAimHit). A shot goes to the place of
+	// the second one when it struck something (0x00D685A0: the actor's +670h
+	// set -> the point at +674h; else the camera's place plus the aim
+	// rotation's direction times the range). Read in the decompiles. MEASURED: the
+	// access watch (run win-shot-watch2: the aim rotation read at 0x00D8120B
+	// and 0x00D81457 once a tick, called from 0x00D8F02F < 0x00DC4CC0); a
+	// shot in the open follows the aim rotation put there after the tick
+	// (run win-shot-aim), one with a wall or a person before the camera went
+	// where the camera looked (the play test of 2026-11-28, 12:43) - the
+	// trace ran with the camera's own aim. Detoured: the aim rotation is the
+	// gaze for the length of the call (vr/GazeHooks.cpp).
+	AimTrace,                  // 0x00D8EF50 / 0x01024A50
+	// float* ReticlePlace(cameraActor, out): thiscall, ret 4. Where the
+	// reticle is, in the viewport's pixels: the place the camera object keeps
+	// at +BCCh (game/EngineLayout.h), or the viewport's middle in another
+	// mode of the game's. The interface asks it to draw the reticle (seven
+	// callers from 0x01A5EFB0 on), the camera to pick what is nearest to it
+	// (0x00DA9587). Read in the decompile; the Fusion Fix hooks the same
+	// function ("ReticlePosition" in its WidescreenFix.ixx: "the reticle is
+	// at the camera's reticle position ... the shots go there"). MEASURED:
+	// run win-reticle. Detoured: while the gaze aims the answer is the
+	// viewport's middle (vr/GazeAim.h).
+	ReticlePlace,              // 0x00D4CB80 / 0x00FE2750
+	// The last step of the interface manager's update of covered scenes
+	// (0x01877780): mov [esi+52Ch], bl - bl says whether a scene that covers
+	// the screen is shown (a menu, a dialog, a loading screen: a shown scene
+	// with +211h set), esi is the manager. Read in the decompile. Second
+	// source: the Fusion Fix reads the same bl earlier in the function for
+	// its black bars ("CoveringScene" in its WidescreenFix.ixx, the pattern
+	// 84 DB 0F 84 ? ? ? ? 8D 86 20 01 00 00 at 0x018778C4 - 17Ch bytes before
+	// this site, so the two do not meet). MEASURED: run win-menu-screen.
+	// Tapped: while a scene covers the game the interface's plane stands in
+	// the room (vr/HudPlacement.h).
+	CoveredScenes,             // 0x01877A40 / 0x0045AA4C
 	// Inside the viewport's input update (0x01AF2880), where the game decides
 	// whether to ask XInput for a pad: cmp dword ptr [eax*4 + table], 0 - eax
 	// the pad's number, the table the game's marks "this pad is an XInput
@@ -299,6 +339,13 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"CameraTick",
 	 "68 ? ? ? ? 64 A1 00 00 00 00 50 83 EC 08 53 56 57 A1 ? ? ? ? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 8B F1 83 BE 20 06 00 00 00 0F 84 ? ? 00 00 8B 9E 1C 06 00 00 89 5D F0 85 DB 0F 84",
 	 -5, 1, 0, nullptr, 0},
+	{"AimTrace",
+	 "83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC 6A FF 68 ? ? ? ? 64 A1 00 00 00 00 50 53 81 EC ? ? 00 00 A1 ? ? ? ? 33 C5 89 45 EC 56 57 50 8D 45 F4 64 A3 00 00 00 00 8B F1 8B 46 1C 8D 90 B4 06 00 00 8D 88 6C 06 00 00 8D B8 24 06 00 00",
+	 -6, 1, 0, nullptr, 0},
+	{"ReticlePlace",
+	 "83 BE 1C 06 00 00 00 74 ? E8 ? ? ? ? F6 80 EC 00 00 00 10 74 ? 8B 86 1C 06 00 00 8B 48 20 8B 89 54 03 00 00 66 0F 6E 81 A0 04 00 00",
+	 -6, 1, 0, nullptr, 0},
+	{"CoveredScenes", "88 9E 2C 05 00 00 8B 4D F4 64 89 0D 00 00 00 00 59 5F 5E 5B 8B E5 5D", 0, 1, 0, nullptr, 0},
 	{"PadGate", "83 3C 85 ? ? ? ? 00 0F 84 ? ? 00 00 83 3D ? ? ? ? 00 0F 84 ? ? 00 00 8D 8D ? ? ? ? 51 8B D0 66 0F EF C0 52", 0, 1,
 	 0, nullptr, 0},
 };
@@ -338,6 +385,12 @@ inline constexpr UInt8 kJoyAxisEntry[8] = {0x55, 0x8B, 0xEC, 0xF3, 0x0F, 0x10, 0
 inline constexpr UInt8 kCameraLookEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10};
 //   MoveDirection:  push ebp; mov ebp, esp; sub esp, 44h
 inline constexpr UInt8 kMoveDirectionEntry[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x44};
+//   AimTrace:       push ebx; mov ebx, esp; sub esp, 8 (as SubmitView)
+inline constexpr UInt8 kAimTraceEntry[6] = {0x53, 0x8B, 0xDC, 0x83, 0xEC, 0x08};
+//   ReticlePlace:   push ebp; mov ebp, esp; push esi; mov esi, ecx
+inline constexpr UInt8 kReticlePlaceEntry[6] = {0x55, 0x8B, 0xEC, 0x56, 0x8B, 0xF1};
+//   CoveredScenes:  mov [esi+52Ch], bl
+inline constexpr UInt8 kCoveredScenesSite[6] = {0x88, 0x9E, 0x2C, 0x05, 0x00, 0x00};
 //   InputUpdateKeys: cmp dword ptr [esi+84Ch], 0
 inline constexpr UInt8 kInputUpdateKeysSite[7] = {0x83, 0xBE, 0x4C, 0x08, 0x00, 0x00, 0x00};
 //   ThreadingRead:  cmp dword ptr [ebp-4], 0; setne cl
