@@ -147,10 +147,16 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   `tools/pads/sticks.txt` is an example). `xinput_mock.log` in the run's folder says
   what the pad did and whether the game asked. **The game does not ask it**
   (`win-shot` of 22:54): it reads XInput only for a pad that DirectInput has listed
-  as an XInput device (read: `0x01AF24E0`), and no device stands behind the stand-in.
-  Until that is supplied too, a pad's stick can only be played past XInput, through
-  the function the game hands its axes to (`[Debug] StickInjectY`, the camera probe) -
-  and that moved nothing in the hub (`win-pitch-free`).
+  as an XInput device, and no device stands behind the stand-in. Three things of the
+  game's would have to say "there is a pad" (read: `0x01AF24E0`, `0x01AF10C0`,
+  `0x01AF0E60`, `0x01AF28FD`; tried 2026-11-28, run `win-pad-sticks`): the pad it has
+  chosen (-1 for none), its mark "an XInput pad", and its DirectInput device for that
+  pad - an object the game also uses elsewhere, so a made-up value will not do. A
+  stand-in DirectInput device is what is missing. Until then a stick can only be
+  played past XInput, through the function the game hands a pad's axes to (`[Debug]
+  StickInjectY`, the camera probe) - the game takes the axis (`win-joylog`: key E9h)
+  but the camera does not move for it, with or without head-gaze aiming
+  (`win-pitch-free`); why is not known.
 - **Pictures:** a window's picture taken with `PrintWindow` shows Direct3D content as
   black on that desktop; dialogs come out. The eyes' pictures come from the plugin's
   dumps as on Linux.
