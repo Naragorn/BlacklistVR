@@ -174,9 +174,16 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   - **In the mission the game asks for the controller to be connected again** (seen:
     `win-pad-shot` of 2026-11-28, a dialog on the interface's plane; the triggers
     reach the game all the same, and the figure turns to the gaze while aiming).
-    Guessed: the game looks for its devices again at a level change and finds none
-    behind the stand-in. Not looked into; `PadGate` logs when the game changes what
-    it was told. A shot by the right trigger has not been shown for this reason.
+    Read: the dialog (text `LocID_CONF_Controller_Reconnect`) is shown by the
+    interface's tick at `0x01A004B0` when its flag at +344h is set, and the flag is
+    set by `0x01996250`, the handler bound to the event `OnControllerDisconnected`.
+    The stand-in XInput answers "connected" for pad 0 at every call, so the event
+    does not come from XInput's answer. Derived: it comes from the game's own
+    bookkeeping of devices, which `PadGate` only overwrites once a tick. Guessed: the
+    game looks for its devices again at a level change and finds none behind the
+    stand-in; `PadGate` logs when the game changes what it was told, which the next
+    mission run with a pad will show. A shot by the right trigger has not been shown
+    for this reason; `tools/pads/aim-and-fire.txt` presses A for the dialog, untried.
 - **A run ended from outside** (its process killed) cannot put the player's files
   back: the game writes `videoSettings.ini` in the player's Documents as it starts.
   The files as they were are on disk for the length of a run
