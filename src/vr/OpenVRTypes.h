@@ -772,6 +772,13 @@ constexpr int kOverlayErrorNone = 0;
 // UNVERIFIED in a headset.
 constexpr int kOverlayFlagIgnoreTextureAlpha = 1 << 22;
 
+// VROverlayFlags_IsPremultiplied, 1 << 21 (openvr.h of ValveSoftware/openvr
+// master, line 4128, read 2026-11-28: "alpha composition assumes the texture
+// is pre-multiplied"). What the interface leaves in a frame emptied to
+// transparent is its colour times its alpha (vr/HudLayer.h).
+// UNVERIFIED in a headset.
+constexpr int kOverlayFlagIsPremultiplied = 1 << 21;
+
 // Excerpt from VR_IVROverlay_FnTable (openvr_capi.h, struct at line 3146,
 // entries from line 3148), in order from the top:
 //

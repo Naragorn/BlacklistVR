@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(BlacklistVR VERSION 0.0.1 LANGUAGES CXX)
+project(BlacklistVR VERSION 0.0.1 LANGUAGES CXX RC)
 
 # BlacklistVR loads into Blacklist_DX11_game.exe / Blacklist_game.exe. Both are
 # 32 bit, so the plugin is too.
@@ -23,6 +23,7 @@ add_library(BlacklistVR SHARED
 	src/core/Log.cpp
 	src/core/Readable.cpp
 	src/core/Settings.cpp
+	src/core/SettingsApi.cpp
 	src/core/TapStub.cpp
 	src/game/GameImage.cpp
 	src/game/TickTap.cpp
@@ -33,15 +34,25 @@ add_library(BlacklistVR SHARED
 	src/probe/ObjectDump.cpp
 	src/probe/PadGate.cpp
 	src/probe/SceneProbe.cpp
+	src/render/BlendSwap.cpp
 	src/render/DeviceHook.cpp
 	src/render/EyeTargets.cpp
 	src/render/GpuTimer.cpp
 	src/vr/Director.cpp
+	src/vr/EyeDumps.cpp
 	src/vr/FrameHooks.cpp
 	src/vr/GazeHooks.cpp
 	src/vr/Runtime.cpp
 	src/vr/TickTimes.cpp
+	src/vr/ViewNotes.cpp
+	assets/settings/BlacklistVR.rc
 )
+
+# The settings' description and its texts are built into the plugin as
+# resources (assets/settings/BlacklistVR.rc): a change to one of them is a
+# change to the plugin.
+set_source_files_properties(assets/settings/BlacklistVR.rc PROPERTIES OBJECT_DEPENDS
+	"${CMAKE_SOURCE_DIR}/assets/settings/settings.json;${CMAKE_SOURCE_DIR}/assets/settings/text/en.json;${CMAKE_SOURCE_DIR}/assets/settings/text/de.json")
 
 target_include_directories(BlacklistVR PRIVATE src)
 

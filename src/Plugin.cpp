@@ -9,6 +9,7 @@
 
 #include "core/Log.h"
 #include "core/Settings.h"
+#include "core/SettingsApi.h"
 #include "game/GameImage.h"
 #include "platform/Paths.h"
 #include "probe/AccessWatch.h"
@@ -38,6 +39,7 @@ void Start() {
 	         g_image.codeSize, g_image.directX11 ? "DirectX 11" : "DirectX 9");
 
 	LoadSettings(g_settings);
+	settings::Serve(g_settings);
 
 	const UInt32 missing = game::ResolveSites(g_image, g_sites);
 	if (missing != 0) {

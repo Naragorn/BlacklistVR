@@ -7,6 +7,7 @@
 
 #include "core/Log.h"
 #include "platform/Paths.h"
+#include "vr/ReticleDot.h"
 
 namespace blvr::vr {
 namespace {
@@ -15,13 +16,22 @@ HMODULE g_library = nullptr;
 const openvr::IVRSystemFnTable* g_system = nullptr;
 const openvr::IVRCompositorFnTable* g_compositor = nullptr;
 const openvr::IVROverlayFnTable* g_overlay = nullptr;
-openvr::VROverlayHandle g_screen = openvr::kOverlayHandleInvalid;
-bool g_screenShown = false;
-// Pictures the runtime refused in a row. After a few the screen is given up
-// for the session: what would go to it stays in the eyes' pictures, rather
+// What the runtime draws itself, into each eye from the head's pose of the
+// moment: the screen for what covers the game, the interface's layer, the
+// plugin's own reticle. After a few pictures refused in a row one is given
+// up for the session: what would go to it stays in the eyes' pictures, rather
 // than the player sitting before nothing.
-UInt32 g_screenRefusals = 0;
-constexpr UInt32 kScreenRefusalsAllowed = 5;
+struct RoomOverlay {
+	const char* what = "";
+	openvr::VROverlayHandle handle = openvr::kOverlayHandleInvalid;
+	bool shown = false;
+	UInt32 refusals = 0;
+	int lastError = 0;
+};
+RoomOverlay g_screen{"the screen in the room"};
+RoomOverlay g_layer{"the interface's layer in the room"};
+RoomOverlay g_dot{"the plugin's reticle"};
+constexpr UInt32 kRefusalsAllowed = 5;
 HeadsetInfo g_headset;
 bool g_active = false;
 
@@ -94,37 +104,80 @@ void ReadHeadset() {
 	         g_headset.eyeHeight, g_headset.displayHz);
 }
 
-// The screen in the room: one overlay, made at the start. Without the
-// overlay table, or where the runtime refuses, there is none, and what would
-// go to it stays in the eyes' pictures.
-void MakeScreen(openvr::VR_GetGenericInterfaceFn getInterface) {
+bool Ready(const RoomOverlay& overlay) {
+	return g_overlay != nullptr && overlay.handle != openvr::kOverlayHandleInvalid && overlay.refusals < kRefusalsAllowed;
+}
+
+// One overlay. `flag`: how the runtime is to take the picture's alpha, or 0.
+// `sortOrder`: which lies over which where two are shown at one place.
+bool Make(RoomOverlay& overlay, const char* key, const char* name, int flag, UInt32 sortOrder) {
+	if (g_overlay == nullptr) {
+		return false;
+	}
+	const int made = g_overlay->CreateOverlay(key, name, &overlay.handle);
+	if (made != openvr::kOverlayErrorNone || overlay.handle == openvr::kOverlayHandleInvalid) {
+		overlay.handle = openvr::kOverlayHandleInvalid;
+		BLVR_LOG("OpenVR: %s is refused (overlay error %d)", overlay.what, made);
+		return false;
+	}
+	const int flagged = flag != 0 ? g_overlay->SetOverlayFlag(overlay.handle, flag, true) : 0;
+	if (g_overlay->SetOverlaySortOrder != nullptr) {
+		g_overlay->SetOverlaySortOrder(overlay.handle, sortOrder);
+	}
+	BLVR_LOG("OpenVR: %s is there (an overlay; its flag %08X answers %d)", overlay.what, static_cast<UInt32>(flag), flagged);
+	return true;
+}
+
+// The screen and the layer, made at the start. Without the overlay table, or
+// where the runtime refuses, there is none, and what would go to it stays in
+// the eyes' pictures.
+void MakeOverlays(openvr::VR_GetGenericInterfaceFn getInterface) {
 	int error = 0;
 	g_overlay = static_cast<const openvr::IVROverlayFnTable*>(getInterface(openvr::kIVROverlayFnTableVersion, &error));
 	if (g_overlay == nullptr || g_overlay->CreateOverlay == nullptr) {
 		g_overlay = nullptr;
-		BLVR_LOG("OpenVR: the runtime has no %s (error %d) - no screen in the room", openvr::kIVROverlayFnTableVersion, error);
+		BLVR_LOG("OpenVR: the runtime has no %s (error %d) - no screen and no layer in the room",
+		         openvr::kIVROverlayFnTableVersion, error);
 		return;
 	}
-	const int made = g_overlay->CreateOverlay("blacklistvr.screen", "BlacklistVR Screen", &g_screen);
-	if (made != openvr::kOverlayErrorNone || g_screen == openvr::kOverlayHandleInvalid) {
-		g_screen = openvr::kOverlayHandleInvalid;
-		BLVR_LOG("OpenVR: the screen in the room is refused (overlay error %d)", made);
-		return;
+	// The screen's picture is a copy of the game's frame: its alpha is
+	// whatever the game left there. The layer's is the interface on a frame
+	// emptied to transparent: its colours are multiplied by its alpha already.
+	Make(g_screen, "blacklistvr.screen", "BlacklistVR Screen", openvr::kOverlayFlagIgnoreTextureAlpha, 0);
+	Make(g_layer, "blacklistvr.hud", "BlacklistVR HUD", openvr::kOverlayFlagIsPremultiplied, 1);
+}
+
+void Hide(RoomOverlay& overlay) {
+	if (Ready(overlay) && overlay.shown) {
+		g_overlay->HideOverlay(overlay.handle);
 	}
-	// The picture is a copy of the game's frame: its alpha is whatever the
-	// game left there.
-	const int flagged = g_overlay->SetOverlayFlag(g_screen, openvr::kOverlayFlagIgnoreTextureAlpha, true);
-	BLVR_LOG("OpenVR: a screen in the room (an overlay; the flag for its alpha answers %d)", flagged);
+	overlay.shown = false;
 }
 
-}  // namespace
-
-bool ScreenReady() {
-	return g_overlay != nullptr && g_screen != openvr::kOverlayHandleInvalid && g_screenRefusals < kScreenRefusalsAllowed;
+// After the runtime was handed the overlay's picture: shown if it took it,
+// the answer logged when it changes, refusals counted.
+int Settle(RoomOverlay& overlay, int error) {
+	if (error == openvr::kOverlayErrorNone && !overlay.shown) {
+		error = g_overlay->ShowOverlay(overlay.handle);
+		overlay.shown = error == openvr::kOverlayErrorNone;
+	}
+	if (error != overlay.lastError) {
+		overlay.lastError = error;
+		BLVR_LOG("OpenVR: %s answers %d", overlay.what, error);
+	}
+	overlay.refusals = error == openvr::kOverlayErrorNone ? 0 : overlay.refusals + 1;
+	if (overlay.refusals == kRefusalsAllowed) {
+		BLVR_LOG("OpenVR: the runtime refused the picture of %s %u times in a row - given up for this session; what would "
+		         "go to it stays in the eyes' pictures",
+		         overlay.what, kRefusalsAllowed);
+		g_overlay->HideOverlay(overlay.handle);
+		overlay.shown = false;
+	}
+	return error;
 }
 
-int ShowScreen(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres) {
-	if (!ScreenReady() || sharedHandle == nullptr) {
+int Show(RoomOverlay& overlay, void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres) {
+	if (!Ready(overlay) || sharedHandle == nullptr) {
 		return -1;
 	}
 	const openvr::HmdMatrix34 place = ToMatrix(inRoom);
@@ -133,35 +186,68 @@ int ShowScreen(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, fl
 	texture.handle = sharedHandle;
 	texture.type = openvr::kTextureTypeDxgiSharedHandle;
 	texture.colorSpace = openvr::kColorSpaceGamma;
-	g_overlay->SetOverlayWidthInMeters(g_screen, widthMetres);
-	g_overlay->SetOverlayTextureBounds(g_screen, &bounds);
-	g_overlay->SetOverlayTransformAbsolute(g_screen, openvr::kTrackingUniverseSeated, &place);
-	int error = g_overlay->SetOverlayTexture(g_screen, &texture);
-	if (error == openvr::kOverlayErrorNone && !g_screenShown) {
-		error = g_overlay->ShowOverlay(g_screen);
-		g_screenShown = error == openvr::kOverlayErrorNone;
-	}
-	static int s_lastError = 0;
-	if (error != s_lastError) {
-		s_lastError = error;
-		BLVR_LOG("OpenVR: the screen in the room answers %d", error);
-	}
-	g_screenRefusals = error == openvr::kOverlayErrorNone ? 0 : g_screenRefusals + 1;
-	if (g_screenRefusals == kScreenRefusalsAllowed) {
-		BLVR_LOG("OpenVR: the runtime refused the screen's picture %u times in a row - no screen in the room this session; "
-		         "menus stay in the eyes' pictures",
-		         kScreenRefusalsAllowed);
-		g_overlay->HideOverlay(g_screen);
-		g_screenShown = false;
-	}
-	return error;
+	g_overlay->SetOverlayWidthInMeters(overlay.handle, widthMetres);
+	g_overlay->SetOverlayTextureBounds(overlay.handle, &bounds);
+	g_overlay->SetOverlayTransformAbsolute(overlay.handle, openvr::kTrackingUniverseSeated, &place);
+	return Settle(overlay, g_overlay->SetOverlayTexture(overlay.handle, &texture));
 }
 
-void HideScreen() {
-	if (ScreenReady() && g_screenShown) {
-		g_overlay->HideOverlay(g_screen);
+}  // namespace
+
+bool ScreenReady() { return Ready(g_screen); }
+
+int ShowScreen(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres) {
+	return Show(g_screen, sharedHandle, part, inRoom, widthMetres);
+}
+
+void HideScreen() { Hide(g_screen); }
+
+bool LayerReady() { return Ready(g_layer); }
+
+int ShowLayer(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres) {
+	return Show(g_layer, sharedHandle, part, inRoom, widthMetres);
+}
+
+void HideLayer() { Hide(g_layer); }
+
+void ShowDot(bool show, float distance) {
+	if (!show) {
+		Hide(g_dot);
+		return;
 	}
-	g_screenShown = false;
+	if (g_overlay == nullptr || g_overlay->SetOverlayRaw == nullptr ||
+	    g_overlay->SetOverlayTransformTrackedDeviceRelative == nullptr) {
+		return;
+	}
+	static bool s_tried = false;
+	if (!s_tried) {
+		s_tried = true;
+		// Its picture is drawn here, once, and handed over from memory.
+		static UInt8 s_pixels[kReticleDotSide * kReticleDotSide * 4];
+		FillReticleDot(s_pixels, kReticleDotSide);
+		if (Make(g_dot, "blacklistvr.reticle", "BlacklistVR Reticle", 0, 2)) {
+			const int raw = g_overlay->SetOverlayRaw(g_dot.handle, s_pixels, kReticleDotSide, kReticleDotSide, 4);
+			if (raw != openvr::kOverlayErrorNone) {
+				BLVR_LOG("OpenVR: %s takes no picture (overlay error %d) - none this session", g_dot.what, raw);
+				g_dot.handle = openvr::kOverlayHandleInvalid;
+			}
+		}
+	}
+	if (!Ready(g_dot)) {
+		return;
+	}
+	static float s_distance = 0.0f;
+	if (distance != s_distance) {
+		s_distance = distance;
+		Pose ahead;
+		ahead.position = {0.0f, 0.0f, -distance};
+		const openvr::HmdMatrix34 place = ToMatrix(ahead);
+		g_overlay->SetOverlayWidthInMeters(g_dot.handle, ReticleDotWidth(distance));
+		g_overlay->SetOverlayTransformTrackedDeviceRelative(g_dot.handle, openvr::kTrackedDeviceIndexHmd, &place);
+	}
+	if (!g_dot.shown) {
+		Settle(g_dot, openvr::kOverlayErrorNone);
+	}
 }
 
 bool StartRuntime(const char* library) {
@@ -204,7 +290,7 @@ bool StartRuntime(const char* library) {
 		BLVR_LOG("OpenVR: the runtime recommends no eye size - the game runs flat");
 		return false;
 	}
-	MakeScreen(getInterface);
+	MakeOverlays(getInterface);
 	g_active = true;
 	return true;
 }

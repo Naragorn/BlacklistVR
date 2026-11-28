@@ -1,0 +1,7 @@
+// The plugin's settings as other programs read them out of the file (ASI
+// Settings 1.0, github.com/ThirteenAG/FusionFixUtils, asi_settings/SPEC.md):
+// the description - written by tests/SettingsTableTest.cpp from
+// core/SettingsTable.h - and its texts, one resource a language.
+SETTINGS ASISETTINGS "settings.json"
+en ASISETTINGS_TEXT "text/en.json"
+de ASISETTINGS_TEXT "text/de.json"

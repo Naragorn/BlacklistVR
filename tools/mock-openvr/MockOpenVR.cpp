@@ -289,117 +289,192 @@ int __stdcall SetStageOverride_Async(const char*, const openvr::HmdMatrix34*, co
 void __stdcall ClearStageOverride() {}
 
 // ---------------------------------------------------------------- overlay
-// One overlay, the plugin's screen in the room. The log says what it was
-// told: every show and hide, every new place, size and part of its texture,
-// and how many textures it was given between.
+// The plugin's overlays: its screen in the room, the interface's layer, its
+// own reticle. The log says what each was told, by its key: every show and
+// hide, every new place, size and part of its texture, and how many textures
+// it was given between.
 
 struct OverlayState {
 	bool made = false;
+	char key[48] = "";
 	bool shown = false;
 	UInt32 textures = 0;       // textures given since the last line about them
 	UInt32 texturesInAll = 0;
 	openvr::HmdMatrix34 place{};
-	bool placed = false;
+	int placed = 0;            // 0 not yet, 1 in a tracking space, 2 against a device
 	float width = 0.0f;
 	openvr::VRTextureBounds bounds{};
 };
-OverlayState g_overlayState;
-constexpr openvr::VROverlayHandle kTheOverlay = 0x4242;
+constexpr UInt32 kOverlays = 4;
+OverlayState g_overlays[kOverlays];
+constexpr openvr::VROverlayHandle kFirstOverlay = 0x4242;
 constexpr int kOverlayErrorUnknownOverlay = 10;  // VROverlayError_UnknownOverlay
+constexpr int kOverlayErrorNoRoom = 999;         // the stand-in's own: more overlays than it keeps
 
-int KnownOverlay(openvr::VROverlayHandle handle) {
-	return g_overlayState.made && handle == kTheOverlay ? openvr::kOverlayErrorNone : kOverlayErrorUnknownOverlay;
+OverlayState* OverlayOf(openvr::VROverlayHandle handle) {
+	const UInt64 index = handle - kFirstOverlay;
+	return handle >= kFirstOverlay && index < kOverlays && g_overlays[index].made ? &g_overlays[index] : nullptr;
 }
 
 int __stdcall CreateOverlay(const char* key, const char* name, openvr::VROverlayHandle* handle) {
-	g_overlayState = OverlayState{};
-	g_overlayState.made = true;
-	if (handle != nullptr) {
-		*handle = kTheOverlay;
+	for (UInt32 i = 0; i < kOverlays; ++i) {
+		if (g_overlays[i].made) {
+			continue;
+		}
+		g_overlays[i] = OverlayState{};
+		g_overlays[i].made = true;
+		strncpy_s(g_overlays[i].key, key != nullptr ? key : "(null)", _TRUNCATE);
+		if (handle != nullptr) {
+			*handle = kFirstOverlay + i;
+		}
+		Log("CreateOverlay(%s, %s)", g_overlays[i].key, name != nullptr ? name : "(null)");
+		return openvr::kOverlayErrorNone;
 	}
-	Log("CreateOverlay(%s, %s)", key != nullptr ? key : "(null)", name != nullptr ? name : "(null)");
-	return openvr::kOverlayErrorNone;
+	Log("CreateOverlay(%s) refused: the stand-in keeps %u overlays", key != nullptr ? key : "(null)", kOverlays);
+	return kOverlayErrorNoRoom;
 }
 
 int __stdcall DestroyOverlay(openvr::VROverlayHandle handle) {
-	const int known = KnownOverlay(handle);
-	g_overlayState.made = false;
-	return known;
+	OverlayState* overlay = OverlayOf(handle);
+	if (overlay == nullptr) {
+		return kOverlayErrorUnknownOverlay;
+	}
+	overlay->made = false;
+	return openvr::kOverlayErrorNone;
 }
 
 int __stdcall SetOverlayFlag(openvr::VROverlayHandle handle, int flag, bool enabled) {
-	Log("SetOverlayFlag(%08X, %d)", static_cast<UInt32>(flag), enabled ? 1 : 0);
-	return KnownOverlay(handle);
+	OverlayState* overlay = OverlayOf(handle);
+	if (overlay == nullptr) {
+		return kOverlayErrorUnknownOverlay;
+	}
+	Log("SetOverlayFlag(%s, %08X, %d)", overlay->key, static_cast<UInt32>(flag), enabled ? 1 : 0);
+	return openvr::kOverlayErrorNone;
 }
 
-int __stdcall SetOverlaySortOrder(openvr::VROverlayHandle handle, UInt32) { return KnownOverlay(handle); }
+int __stdcall SetOverlaySortOrder(openvr::VROverlayHandle handle, UInt32) {
+	return OverlayOf(handle) != nullptr ? openvr::kOverlayErrorNone : kOverlayErrorUnknownOverlay;
+}
 
 int __stdcall SetOverlayWidthInMeters(openvr::VROverlayHandle handle, float metres) {
-	if (metres != g_overlayState.width) {
-		g_overlayState.width = metres;
-		Log("the overlay is %.3f m wide", metres);
+	OverlayState* overlay = OverlayOf(handle);
+	if (overlay == nullptr) {
+		return kOverlayErrorUnknownOverlay;
 	}
-	return KnownOverlay(handle);
+	if (metres != overlay->width) {
+		overlay->width = metres;
+		Log("the overlay %s is %.3f m wide", overlay->key, metres);
+	}
+	return openvr::kOverlayErrorNone;
 }
 
 int __stdcall SetOverlayTextureBounds(openvr::VROverlayHandle handle, const openvr::VRTextureBounds* bounds) {
-	if (bounds != nullptr && std::memcmp(bounds, &g_overlayState.bounds, sizeof(*bounds)) != 0) {
-		g_overlayState.bounds = *bounds;
-		Log("the overlay shows u %.4f..%.4f, v %.4f..%.4f of its texture", bounds->uMin, bounds->uMax, bounds->vMin,
-		    bounds->vMax);
+	OverlayState* overlay = OverlayOf(handle);
+	if (overlay == nullptr) {
+		return kOverlayErrorUnknownOverlay;
 	}
-	return KnownOverlay(handle);
+	if (bounds != nullptr && std::memcmp(bounds, &overlay->bounds, sizeof(*bounds)) != 0) {
+		overlay->bounds = *bounds;
+		Log("the overlay %s shows u %.4f..%.4f, v %.4f..%.4f of its texture", overlay->key, bounds->uMin, bounds->uMax,
+		    bounds->vMin, bounds->vMax);
+	}
+	return openvr::kOverlayErrorNone;
 }
 
 int __stdcall SetOverlayTransformAbsolute(openvr::VROverlayHandle handle, int origin, const openvr::HmdMatrix34* place) {
-	if (place != nullptr && (!g_overlayState.placed || std::memcmp(place, &g_overlayState.place, sizeof(*place)) != 0)) {
-		g_overlayState.place = *place;
-		g_overlayState.placed = true;
-		Log("the overlay stands at (%.3f %.3f %.3f) m of space %d, its right (%.3f %.3f %.3f), its up (%.3f %.3f %.3f)",
-		    place->m[0][3], place->m[1][3], place->m[2][3], origin, place->m[0][0], place->m[1][0], place->m[2][0],
-		    place->m[0][1], place->m[1][1], place->m[2][1]);
+	OverlayState* overlay = OverlayOf(handle);
+	if (overlay == nullptr) {
+		return kOverlayErrorUnknownOverlay;
 	}
-	return KnownOverlay(handle);
+	if (place != nullptr && (overlay->placed != 1 || std::memcmp(place, &overlay->place, sizeof(*place)) != 0)) {
+		overlay->place = *place;
+		overlay->placed = 1;
+		Log("the overlay %s stands at (%.3f %.3f %.3f) m of space %d, its right (%.3f %.3f %.3f), its up (%.3f %.3f %.3f)",
+		    overlay->key, place->m[0][3], place->m[1][3], place->m[2][3], origin, place->m[0][0], place->m[1][0],
+		    place->m[2][0], place->m[0][1], place->m[1][1], place->m[2][1]);
+	}
+	return openvr::kOverlayErrorNone;
 }
 
-void SayOverlayTextures() {
-	if (g_overlayState.textures != 0) {
-		Log("the overlay was given %u texture(s), %u in all", g_overlayState.textures, g_overlayState.texturesInAll);
-		g_overlayState.textures = 0;
+int __stdcall SetOverlayTransformTrackedDeviceRelative(openvr::VROverlayHandle handle, UInt32 device,
+                                                       const openvr::HmdMatrix34* place) {
+	OverlayState* overlay = OverlayOf(handle);
+	if (overlay == nullptr) {
+		return kOverlayErrorUnknownOverlay;
+	}
+	if (place != nullptr && (overlay->placed != 2 || std::memcmp(place, &overlay->place, sizeof(*place)) != 0)) {
+		overlay->place = *place;
+		overlay->placed = 2;
+		Log("the overlay %s is fixed to device %u, at (%.3f %.3f %.3f) m from it", overlay->key, device, place->m[0][3],
+		    place->m[1][3], place->m[2][3]);
+	}
+	return openvr::kOverlayErrorNone;
+}
+
+void SayOverlayTextures(OverlayState& overlay) {
+	if (overlay.textures != 0) {
+		Log("the overlay %s was given %u texture(s), %u in all", overlay.key, overlay.textures, overlay.texturesInAll);
+		overlay.textures = 0;
 	}
 }
 
 int __stdcall ShowOverlay(openvr::VROverlayHandle handle) {
-	if (!g_overlayState.shown) {
-		g_overlayState.shown = true;
-		Log("ShowOverlay: the overlay is shown");
+	OverlayState* overlay = OverlayOf(handle);
+	if (overlay == nullptr) {
+		return kOverlayErrorUnknownOverlay;
 	}
-	return KnownOverlay(handle);
+	if (!overlay->shown) {
+		overlay->shown = true;
+		Log("ShowOverlay: the overlay %s is shown", overlay->key);
+	}
+	return openvr::kOverlayErrorNone;
 }
 
 int __stdcall HideOverlay(openvr::VROverlayHandle handle) {
-	if (g_overlayState.shown) {
-		g_overlayState.shown = false;
-		SayOverlayTextures();
-		Log("HideOverlay: the overlay is hidden");
+	OverlayState* overlay = OverlayOf(handle);
+	if (overlay == nullptr) {
+		return kOverlayErrorUnknownOverlay;
 	}
-	return KnownOverlay(handle);
+	if (overlay->shown) {
+		overlay->shown = false;
+		SayOverlayTextures(*overlay);
+		Log("HideOverlay: the overlay %s is hidden", overlay->key);
+	}
+	return openvr::kOverlayErrorNone;
 }
 
 int __stdcall SetOverlayTexture(openvr::VROverlayHandle handle, const openvr::Texture* texture) {
+	OverlayState* overlay = OverlayOf(handle);
+	if (overlay == nullptr) {
+		return kOverlayErrorUnknownOverlay;
+	}
 	if (texture == nullptr || texture->handle == nullptr) {
-		Log("SetOverlayTexture refused: no texture");
+		Log("SetOverlayTexture(%s) refused: no texture", overlay->key);
 		return 24;  // VROverlayError_InvalidTexture
 	}
-	if (g_overlayState.texturesInAll == 0) {
-		Log("SetOverlayTexture: the first texture - type %d, colour space %d", texture->type, texture->colorSpace);
+	if (overlay->texturesInAll == 0) {
+		Log("SetOverlayTexture(%s): the first texture - type %d, colour space %d", overlay->key, texture->type,
+		    texture->colorSpace);
 	}
-	++g_overlayState.textures;
-	++g_overlayState.texturesInAll;
-	if (g_overlayState.textures >= 450) {
-		SayOverlayTextures();
+	++overlay->textures;
+	++overlay->texturesInAll;
+	if (overlay->textures >= 450) {
+		SayOverlayTextures(*overlay);
 	}
-	return KnownOverlay(handle);
+	return openvr::kOverlayErrorNone;
+}
+
+int __stdcall SetOverlayRaw(openvr::VROverlayHandle handle, void* buffer, UInt32 width, UInt32 height, UInt32 bytesPerPixel) {
+	OverlayState* overlay = OverlayOf(handle);
+	if (overlay == nullptr) {
+		return kOverlayErrorUnknownOverlay;
+	}
+	if (buffer == nullptr || width == 0 || height == 0) {
+		Log("SetOverlayRaw(%s) refused: no picture", overlay->key);
+		return 24;  // VROverlayError_InvalidTexture
+	}
+	Log("SetOverlayRaw(%s): a picture from memory, %ux%u, %u bytes a pixel", overlay->key, width, height, bytesPerPixel);
+	return openvr::kOverlayErrorNone;
 }
 
 openvr::IVRSystemFnTable g_system;
@@ -448,6 +523,8 @@ void FillTables() {
 	g_overlay.ShowOverlay = &ShowOverlay;
 	g_overlay.HideOverlay = &HideOverlay;
 	g_overlay.SetOverlayTexture = &SetOverlayTexture;
+	g_overlay.SetOverlayRaw = &SetOverlayRaw;
+	g_overlay.SetOverlayTransformTrackedDeviceRelative = &SetOverlayTransformTrackedDeviceRelative;
 }
 
 }  // namespace

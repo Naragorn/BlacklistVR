@@ -55,6 +55,13 @@ void TestRows() {
 	const UInt8 four[16] = {1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0, 10, 11, 12, 0};
 	FillBmpRow(four, 4, false, full);
 	Check(full[9] == 12 && full[10] == 11 && full[11] == 10, "a row that needs no padding is filled to its end");
+
+	const UInt8 clear[] = {10, 20, 30, 0, 40, 50, 60, 128, 70, 80, 90, 255};
+	for (UInt8& b : row) b = 0xEE;
+	FillBmpAlphaRow(clear, 3, row);
+	Check(row[0] == 0 && row[1] == 0 && row[2] == 0, "the alpha as a grey picture: clear is black");
+	Check(row[3] == 128 && row[4] == 128 && row[5] == 128 && row[6] == 255 && row[8] == 255, "half is grey, opaque is white");
+	Check(row[9] == 0 && row[11] == 0, "its padding is zeroed too");
 }
 
 }  // namespace

@@ -54,6 +54,17 @@ bool ScreenReady();
 int ShowScreen(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres);
 void HideScreen();
 
+// The interface's layer in the room (vr/HudLayer.h): a second overlay, at the
+// same place, with the picture's own alpha - clear where the interface drew
+// nothing. As ShowScreen.
+bool LayerReady();
+int ShowLayer(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres);
+void HideLayer();
+
+// The plugin's own reticle (vr/ReticleDot.h): a third overlay, fixed to the
+// head, `distance` metres ahead of it. Made at its first showing.
+void ShowDot(bool show, float distance);
+
 // What the compositor measured about the last frame it has figures for: the
 // GPU time of the game's render as it saw it, and how often the frame was
 // shown. False when the runtime has none (the stand-in).

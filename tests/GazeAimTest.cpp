@@ -190,6 +190,19 @@ void TestReticle() {
 	      "no fraction across: the viewport's size is not known, left alone");
 	place = pixels;
 	Check(!ReticleToMiddle(place, {0.5f, 0.0f, 0.0f}, pixels) && place.y == pixels.y, "nor without a fraction down");
+
+	// The stage stands in the room: the reticle goes where the head looks on it.
+	place = pixels;
+	Check(ReticleTo(place, fraction, pixels, 0.25f, 0.75f) && Near(static_cast<SInt32>(place.x), 1081) &&
+	          Near(static_cast<SInt32>(place.y), 2526),
+	      "a quarter across and three quarters down the stage: that place of the viewport");
+	place = pixels;
+	Check(ReticleTo(place, fraction, pixels, -0.5f, 1.5f) && place.x < 0.0f && place.y > 3368.0f,
+	      "past the stage's edge: told as it is - outside what the interface draws");
+	place = {1000.0f, 500.0f, 0.0f};
+	Check(!ReticleTo(place, fraction, pixels, 0.25f, 0.75f) && place.x == 1000.0f, "another place than the camera keeps: left alone");
+	place = pixels;
+	Check(!ReticleTo(place, {0.0f, 0.4f, 0.0f}, pixels, 0.25f, 0.75f) && place.x == pixels.x, "no fraction: left alone");
 }
 
 void TestLookInput() {

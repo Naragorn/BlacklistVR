@@ -9,6 +9,7 @@
 #include <dxgi.h>
 
 #include "core/Log.h"
+#include "render/BlendSwap.h"
 #include "render/Bmp.h"
 
 namespace blvr::render {
@@ -22,6 +23,13 @@ ID3D11Texture2D* g_screen = nullptr;
 D3D11_TEXTURE2D_DESC g_screenDescription = {};
 HANDLE g_screenHandle = nullptr;
 ID3D11Texture2D* g_black = nullptr;
+// The interface's layer: its picture and its share handle.
+ID3D11Texture2D* g_layer = nullptr;
+D3D11_TEXTURE2D_DESC g_layerDescription = {};
+HANDLE g_layerHandle = nullptr;
+// The texture the renderer draws the interface into, from KeepWorld to
+// CaptureLayer.
+ID3D11Texture2D* g_drawnInto = nullptr;
 
 bool SameFrame(const D3D11_TEXTURE2D_DESC& a, const D3D11_TEXTURE2D_DESC& b) {
 	return a.Width == b.Width && a.Height == b.Height && a.Format == b.Format;
@@ -66,49 +74,51 @@ bool EnsureTextures(ID3D11Device* device, const D3D11_TEXTURE2D_DESC& backBuffer
 	return true;
 }
 
-// The screen's texture: the back buffer's size and format, shareable.
-bool EnsureScreen(ID3D11Device* device, const D3D11_TEXTURE2D_DESC& backBuffer) {
-	if (g_screen != nullptr && SameFrame(g_screenDescription, backBuffer)) {
+// A texture another process - the runtime's compositor - can open: this size
+// and format, with the legacy share handle the runtime takes
+// (vr/OpenVRTypes.h, kTextureTypeDxgiSharedHandle). Made anew when the size
+// or the format changes.
+bool EnsureShared(ID3D11Device* device, UInt32 width, UInt32 height, DXGI_FORMAT format, const char* what,
+                  ID3D11Texture2D*& texture, D3D11_TEXTURE2D_DESC& kept, HANDLE& handle) {
+	if (texture != nullptr && kept.Width == width && kept.Height == height && kept.Format == format) {
 		return true;
 	}
-	if (g_screen != nullptr) {
-		g_screen->Release();
-		g_screen = nullptr;
+	if (texture != nullptr) {
+		texture->Release();
+		texture = nullptr;
 	}
-	g_screenHandle = nullptr;
+	handle = nullptr;
 	D3D11_TEXTURE2D_DESC description = {};
-	description.Width = backBuffer.Width;
-	description.Height = backBuffer.Height;
+	description.Width = width;
+	description.Height = height;
 	description.MipLevels = 1;
 	description.ArraySize = 1;
-	description.Format = backBuffer.Format;
+	description.Format = format;
 	description.SampleDesc.Count = 1;
 	description.Usage = D3D11_USAGE_DEFAULT;
 	description.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
-	// The legacy share handle: the kind the runtime opens (vr/OpenVRTypes.h,
-	// kTextureTypeDxgiSharedHandle).
 	description.MiscFlags = D3D11_RESOURCE_MISC_SHARED;
-	HRESULT result = device->CreateTexture2D(&description, nullptr, &g_screen);
+	HRESULT result = device->CreateTexture2D(&description, nullptr, &texture);
 	IDXGIResource* resource = nullptr;
 	if (SUCCEEDED(result)) {
-		result = g_screen->QueryInterface(__uuidof(IDXGIResource), reinterpret_cast<void**>(&resource));
+		result = texture->QueryInterface(__uuidof(IDXGIResource), reinterpret_cast<void**>(&resource));
 	}
 	if (SUCCEEDED(result)) {
-		result = resource->GetSharedHandle(&g_screenHandle);
+		result = resource->GetSharedHandle(&handle);
 		resource->Release();
 	}
-	if (FAILED(result) || g_screenHandle == nullptr) {
-		BLVR_LOG("Screen: no shareable %ux%u texture of format %u (%08X)", description.Width, description.Height,
+	if (FAILED(result) || handle == nullptr) {
+		BLVR_LOG("%s: no shareable %ux%u texture of format %u (%08X)", what, description.Width, description.Height,
 		         static_cast<UInt32>(description.Format), static_cast<UInt32>(result));
-		if (g_screen != nullptr) {
-			g_screen->Release();
-			g_screen = nullptr;
+		if (texture != nullptr) {
+			texture->Release();
+			texture = nullptr;
 		}
-		g_screenHandle = nullptr;
+		handle = nullptr;
 		return false;
 	}
-	g_screenDescription = description;
-	BLVR_LOG("Screen: a shareable %ux%u texture of format %u", description.Width, description.Height,
+	kept = description;
+	BLVR_LOG("%s: a shareable %ux%u texture of format %u", what, description.Width, description.Height,
 	         static_cast<UInt32>(description.Format));
 	return true;
 }
@@ -136,9 +146,149 @@ bool BackBufferOf(void* swapChainPointer, ID3D11Texture2D*& backBuffer, ID3D11De
 }
 
 bool DumpTexture(ID3D11Texture2D* texture, const D3D11_TEXTURE2D_DESC& source, const char* path, UInt32 x, UInt32 y,
-                 UInt32 width, UInt32 height);
+                 UInt32 width, UInt32 height, bool alpha = false);
 
 }  // namespace
+
+bool KeepWorld(int eye, void* swapChainPointer) {
+	ID3D11Texture2D* backBuffer = nullptr;
+	ID3D11Device* device = nullptr;
+	if (eye < 0 || eye > 1 || !BackBufferOf(swapChainPointer, backBuffer, device)) {
+		return false;
+	}
+	D3D11_TEXTURE2D_DESC description;
+	backBuffer->GetDesc(&description);
+	ID3D11DeviceContext* context = nullptr;
+	device->GetImmediateContext(&context);
+	ID3D11RenderTargetView* bound = nullptr;
+	context->OMGetRenderTargets(1, &bound, nullptr);
+	ID3D11Resource* target = nullptr;
+	if (bound != nullptr) {
+		bound->GetResource(&target);
+	}
+	// What the renderer draws the interface into: the swap chain's frame, or
+	// - as measured (run win-hud-room-hub of 19:03) - a texture of its own of
+	// the frame's size and format, which it copies to the frame afterwards.
+	ID3D11Texture2D* drawn = nullptr;
+	D3D11_TEXTURE2D_DESC into = {};
+	if (target != nullptr && SUCCEEDED(target->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&drawn)))) {
+		drawn->GetDesc(&into);
+	}
+	// 0: ours to take; 1: no texture bound; 2: another size or format than
+	// the frame's, or multisampled - no eye's picture.
+	const int state = drawn == nullptr ? 1 : (!SameFrame(into, description) || into.SampleDesc.Count != 1 ||
+	                                          description.SampleDesc.Count != 1) ? 2 : 0;
+	static int s_said = -1;
+	static bool s_own = false;
+	const bool own = drawn != nullptr && drawn != backBuffer;
+	if (state != s_said || own != s_own) {
+		s_said = state;
+		s_own = own;
+		if (state == 1) {
+			BLVR_LOG("Layer: where the interface begins the renderer has %s bound - not taken",
+			         bound == nullptr ? "no render target" : "a target that is no texture");
+		} else {
+			BLVR_LOG("Layer: where the interface begins the renderer draws into %s - %ux%u of format %u, %u sample(s), bound "
+			         "as %X; the swap chain's frame is %ux%u of format %u, %u sample(s) - %s",
+			         own ? "a texture of its own" : "the swap chain's frame", into.Width, into.Height,
+			         static_cast<UInt32>(into.Format), into.SampleDesc.Count, into.BindFlags, description.Width,
+			         description.Height, static_cast<UInt32>(description.Format), description.SampleDesc.Count,
+			         state == 0 ? "taken" : "not taken");
+		}
+	}
+	bool kept = false;
+	if (state == 0 && EnsureTextures(device, description)) {
+		context->CopyResource(g_eyes[eye], drawn);
+		const float clear[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+		context->ClearRenderTargetView(bound, clear);
+		// Kept until the render presents: the interface's picture is read
+		// from where it was drawn (CaptureLayer).
+		if (g_drawnInto != nullptr) {
+			g_drawnInto->Release();
+		}
+		g_drawnInto = drawn;
+		drawn = nullptr;
+		BeginLayerBlend(context);
+		kept = true;
+	}
+	if (drawn != nullptr) {
+		drawn->Release();
+	}
+	if (target != nullptr) {
+		target->Release();
+	}
+	if (bound != nullptr) {
+		bound->Release();
+	}
+	context->Release();
+	device->Release();
+	backBuffer->Release();
+	return kept;
+}
+
+void* CaptureLayer(void* swapChainPointer, UInt32 x, UInt32 y, UInt32 width, UInt32 height) {
+	ID3D11Texture2D* backBuffer = nullptr;
+	ID3D11Device* device = nullptr;
+	if (!BackBufferOf(swapChainPointer, backBuffer, device)) {
+		return nullptr;
+	}
+	void* handle = nullptr;
+	ID3D11Texture2D* drawn = g_drawnInto;
+	g_drawnInto = nullptr;
+	D3D11_TEXTURE2D_DESC description = {};
+	if (drawn != nullptr) {
+		drawn->GetDesc(&description);
+	}
+	const bool inside = drawn != nullptr && width != 0 && height != 0 && x < description.Width && y < description.Height &&
+	                    width <= description.Width - x && height <= description.Height - y;
+	if (inside && EnsureShared(device, width, height, description.Format, "Layer", g_layer, g_layerDescription, g_layerHandle)) {
+		ID3D11DeviceContext* context = nullptr;
+		device->GetImmediateContext(&context);
+		const D3D11_BOX box = {x, y, 0, x + width, y + height, 1};
+		context->CopySubresourceRegion(g_layer, 0, 0, 0, 0, drawn, 0, &box);
+		context->Flush();
+		context->Release();
+		handle = g_layerHandle;
+	}
+	if (drawn != nullptr) {
+		drawn->Release();
+	}
+	device->Release();
+	backBuffer->Release();
+	return handle;
+}
+
+void RestoreFrame(int eye, void* swapChainPointer) {
+	ID3D11Texture2D* backBuffer = nullptr;
+	ID3D11Device* device = nullptr;
+	if (eye < 0 || eye > 1 || g_eyes[eye] == nullptr || !BackBufferOf(swapChainPointer, backBuffer, device)) {
+		return;
+	}
+	D3D11_TEXTURE2D_DESC description;
+	backBuffer->GetDesc(&description);
+	if (SameFrame(g_description, description) && description.SampleDesc.Count == 1) {
+		ID3D11DeviceContext* context = nullptr;
+		device->GetImmediateContext(&context);
+		context->CopyResource(backBuffer, g_eyes[eye]);
+		context->Release();
+	}
+	device->Release();
+	backBuffer->Release();
+}
+
+bool LayerTextureSize(UInt32& width, UInt32& height) {
+	if (g_layer == nullptr) {
+		return false;
+	}
+	width = g_layerDescription.Width;
+	height = g_layerDescription.Height;
+	return true;
+}
+
+bool DumpLayer(const char* path, bool alpha) {
+	return g_layer != nullptr && DumpTexture(g_layer, g_layerDescription, path, 0, 0, g_layerDescription.Width,
+	                                         g_layerDescription.Height, alpha);
+}
 
 void* CaptureScreen(void* swapChainPointer) {
 	ID3D11Texture2D* backBuffer = nullptr;
@@ -149,7 +299,8 @@ void* CaptureScreen(void* swapChainPointer) {
 	D3D11_TEXTURE2D_DESC description;
 	backBuffer->GetDesc(&description);
 	void* handle = nullptr;
-	if (EnsureScreen(device, description)) {
+	if (EnsureShared(device, description.Width, description.Height, description.Format, "Screen", g_screen,
+	                 g_screenDescription, g_screenHandle)) {
 		ID3D11DeviceContext* context = nullptr;
 		device->GetImmediateContext(&context);
 		if (context != nullptr) {
@@ -265,7 +416,7 @@ bool DumpEye(int eye, const char* path, UInt32 x, UInt32 y, UInt32 width, UInt32
 namespace {
 
 bool DumpTexture(ID3D11Texture2D* texture, const D3D11_TEXTURE2D_DESC& source, const char* path, UInt32 x, UInt32 y,
-                 UInt32 width, UInt32 height) {
+                 UInt32 width, UInt32 height, bool alpha) {
 	if (x >= source.Width || y >= source.Height) {
 		return false;
 	}
@@ -304,9 +455,13 @@ bool DumpTexture(ID3D11Texture2D* texture, const D3D11_TEXTURE2D_DESC& source, c
 				written = WriteFile(file, header, sizeof(header), &done, nullptr) != 0;
 				std::vector<UInt8> row(BmpRowSize(width));
 				for (UInt32 line = 0; line < height && written; ++line) {
-					FillBmpRow(static_cast<const UInt8*>(mapped.pData) + static_cast<size_t>(y + line) * mapped.RowPitch +
-					               static_cast<size_t>(x) * 4,
-					           width, bgra, row.data());
+					const UInt8* pixels = static_cast<const UInt8*>(mapped.pData) + static_cast<size_t>(y + line) * mapped.RowPitch +
+					                      static_cast<size_t>(x) * 4;
+					if (alpha) {
+						FillBmpAlphaRow(pixels, width, row.data());
+					} else {
+						FillBmpRow(pixels, width, bgra, row.data());
+					}
 					written = WriteFile(file, row.data(), static_cast<DWORD>(row.size()), &done, nullptr) != 0;
 				}
 				CloseHandle(file);

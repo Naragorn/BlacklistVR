@@ -32,6 +32,9 @@ struct GazeHost {
 	// Whether a menu covers the game and is shown on the screen in the room
 	// (vr/FlatScreen.h): the game's own view is then what the screen shows.
 	bool (*onScreen)() = nullptr;
+	// Whether the interface's stage stands in the room (vr/HudLayer.h): its
+	// marks and its reticle are then told as places on that standing stage.
+	bool (*stageStands)() = nullptr;
 };
 
 void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, const GazeHost& host);
@@ -43,11 +46,20 @@ void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, co
 // handed in is the camera's own word.
 bool CameraOwnHeading(const game::Rotator& handedIn, SInt32& yaw);
 
+// The settings changed while the game runs (core/SettingsApi.h): the hooks
+// go by these from now on.
+void UpdateGazeSettings(const Settings& settings);
+
 // Whether the recenter key was pressed since this was last asked. The key is
 // taken from the key events the game itself gets (core/KeyNames.h, KeyLatch).
 bool TakeRecenter();
 
 // The same for the key of [Debug] EyeDumpOnKey.
 bool TakeDumpKey();
+
+// Whether, in this tick, the interface asked for the reticle's place while
+// the head looked past the edge of its standing stage: the game's reticle is
+// then not drawn, and the plugin's own is due (vr/ReticleDot.h).
+bool ReticleOffStage();
 
 }  // namespace blvr::vr

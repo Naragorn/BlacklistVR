@@ -55,4 +55,14 @@ inline void FillBmpRow(const UInt8* source, UInt32 width, bool bgraSource, UInt8
 	}
 }
 
+// The same row's alpha as a grey picture: white where the texture is opaque.
+inline void FillBmpAlphaRow(const UInt8* source, UInt32 width, UInt8* out) {
+	for (UInt32 x = 0; x < width; ++x) {
+		out[x * 3 + 0] = out[x * 3 + 1] = out[x * 3 + 2] = source[x * 4 + 3];
+	}
+	for (UInt32 i = width * 3; i < BmpRowSize(width); ++i) {
+		out[i] = 0;
+	}
+}
+
 }  // namespace blvr::render

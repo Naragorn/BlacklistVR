@@ -100,6 +100,34 @@ inline StagePoint PointOnStage(const HudPlane& plane, float right, float up, flo
 	return point;
 }
 
+// The same for a stage that stands in the room, ahead of the recenter
+// reference, where the runtime draws it (vr/HudLayer.h): where the line from
+// the head through the point meets the stage. head: the head against that
+// reference, metres. right, up, ahead: where the point is from the head,
+// along the head's own axes, in any one unit - straight ahead of the head
+// (0, 0, 1) is where the head looks. A line that does not go towards the
+// stage's plane - the head looks away from it, or is past it - meets nothing:
+// far off the side it leans to, and not ahead.
+inline StagePoint PointOnStandingStage(const HudPlane& plane, const Pose& head, float right, float up, float ahead) {
+	const float distance = plane.distance > kNearestHud ? plane.distance : kNearestHud;
+	// The line's direction in the reference's axes (x right, y up, z back);
+	// the stage's plane is z = -distance.
+	const Vec3 along = head.right * right + head.up * up + head.back * -ahead;
+	const float toPlane = -distance - head.position.z;
+	if (!(along.z < -1e-6f) || !(toPlane < -1e-4f)) {
+		StagePoint none;
+		none.u = along.x < 0.0f ? -9.0f : 10.0f;
+		return none;
+	}
+	const float steps = toPlane / along.z;
+	return PointOnStage(plane, head.position.x + along.x * steps, head.position.y + along.y * steps, distance);
+}
+
+// Whether a point lies on the stage: ahead, and inside its edges.
+inline bool OnStage(const StagePoint& point) {
+	return point.ahead && point.u >= 0.0f && point.u <= 1.0f && point.v >= 0.0f && point.v <= 1.0f;
+}
+
 // The place the interface is told for a point of the world. x, y: where the
 // game's own camera sees the point, in the viewport's pixels - what the game
 // would go by. Only a point that camera has in its picture is moved: whether

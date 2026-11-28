@@ -1,0 +1,241 @@
+{
+  "format": "asi-settings",
+  "version": "1.0",
+  "plugin": {
+    "id": "BlacklistVR",
+    "name": "@plugin.name",
+    "games": [
+      { "name": "Splinter Cell: Blacklist", "exe": [ "Blacklist_DX11_game.exe", "Blacklist_game.exe" ] }
+    ]
+  },
+  "storage": { "file": "BlacklistVR.ini" },
+  "pages": [
+    { "id": "view", "title": "@page.view", "section": "display" },
+    { "id": "aim", "title": "@page.aim", "section": "controls" },
+    { "id": "hud", "title": "@page.hud", "section": "other" }
+  ],
+  "settings": [
+    {
+      "id": "VR.Enabled",
+      "type": "bool",
+      "default": 1,
+      "label": "@VR.Enabled",
+      "description": "@VR.Enabled.description",
+      "page": "view",
+      "apply": "restart",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.Recenter",
+      "type": "action",
+      "label": "@VR.Recenter",
+      "description": "@VR.Recenter.description",
+      "page": "view",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.StereoMode",
+      "type": "choice",
+      "default": "Stereo",
+      "choices": [
+        { "value": "Stereo", "label": "@VR.StereoMode.Stereo" },
+        { "value": "AER", "label": "@VR.StereoMode.AER" }
+      ],
+      "label": "@VR.StereoMode",
+      "description": "@VR.StereoMode.description",
+      "page": "view",
+      "apply": "restart",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.RenderScale",
+      "type": "float",
+      "default": 1.0,
+      "min": 0.5,
+      "max": 1.5,
+      "step": 0.05,
+      "label": "@VR.RenderScale",
+      "description": "@VR.RenderScale.description",
+      "page": "view",
+      "apply": "restart",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.Antialiasing",
+      "type": "choice",
+      "default": 1,
+      "choices": [
+        { "value": -1, "label": "@VR.Antialiasing.-1" },
+        { "value": 0, "label": "@VR.Antialiasing.0" },
+        { "value": 1, "label": "@VR.Antialiasing.1" },
+        { "value": 2, "label": "@VR.Antialiasing.2" },
+        { "value": 3, "label": "@VR.Antialiasing.3" },
+        { "value": 4, "label": "@VR.Antialiasing.4" },
+        { "value": 5, "label": "@VR.Antialiasing.5" }
+      ],
+      "label": "@VR.Antialiasing",
+      "description": "@VR.Antialiasing.description",
+      "page": "view",
+      "apply": "restart",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.AmbientOcclusion",
+      "type": "int",
+      "default": 0,
+      "min": -1,
+      "max": 99,
+      "special": [
+        { "value": -1, "label": "@VR.AmbientOcclusion.-1" },
+        { "value": 0, "label": "@VR.AmbientOcclusion.0" }
+      ],
+      "label": "@VR.AmbientOcclusion",
+      "description": "@VR.AmbientOcclusion.description",
+      "page": "view",
+      "apply": "restart",
+      "visibility": "editor"
+    },
+    {
+      "id": "VR.WorldUnitsPerMetre",
+      "type": "float",
+      "default": 100.0,
+      "min": 50.0,
+      "max": 200.0,
+      "step": 5.0,
+      "label": "@VR.WorldUnitsPerMetre",
+      "description": "@VR.WorldUnitsPerMetre.description",
+      "page": "view",
+      "apply": "live",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.EyeSizedFrame",
+      "type": "bool",
+      "default": 1,
+      "label": "@VR.EyeSizedFrame",
+      "description": "@VR.EyeSizedFrame.description",
+      "page": "view",
+      "apply": "restart",
+      "visibility": "editor"
+    },
+    {
+      "id": "VR.HeadAim",
+      "type": "bool",
+      "default": 1,
+      "label": "@VR.HeadAim",
+      "description": "@VR.HeadAim.description",
+      "page": "aim",
+      "apply": "restart",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.CameraUpDown",
+      "type": "bool",
+      "default": 1,
+      "label": "@VR.CameraUpDown",
+      "description": "@VR.CameraUpDown.description",
+      "page": "aim",
+      "apply": "live",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.RecenterKey",
+      "type": "string",
+      "default": "F9",
+      "maxLength": 15,
+      "label": "@VR.RecenterKey",
+      "description": "@VR.RecenterKey.description",
+      "page": "aim",
+      "apply": "restart",
+      "visibility": "editor"
+    },
+    {
+      "id": "VR.RecenterPad",
+      "type": "string",
+      "default": "PadL3+PadR3",
+      "maxLength": 31,
+      "label": "@VR.RecenterPad",
+      "description": "@VR.RecenterPad.description",
+      "page": "aim",
+      "apply": "restart",
+      "visibility": "editor"
+    },
+    {
+      "id": "VR.Hud",
+      "type": "bool",
+      "default": 1,
+      "label": "@VR.Hud",
+      "description": "@VR.Hud.description",
+      "page": "hud",
+      "apply": "restart",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.HudInRoom",
+      "type": "bool",
+      "default": 1,
+      "label": "@VR.HudInRoom",
+      "description": "@VR.HudInRoom.description",
+      "page": "hud",
+      "apply": "live",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.HudDistance",
+      "type": "float",
+      "default": 2.0,
+      "min": 0.5,
+      "max": 5.0,
+      "step": 0.25,
+      "unit": "m",
+      "label": "@VR.HudDistance",
+      "description": "@VR.HudDistance.description",
+      "page": "hud",
+      "apply": "live",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.HudWidth",
+      "type": "float",
+      "default": 70.0,
+      "min": 30.0,
+      "max": 120.0,
+      "step": 5.0,
+      "unit": "°",
+      "label": "@VR.HudWidth",
+      "description": "@VR.HudWidth.description",
+      "page": "hud",
+      "apply": "live",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.HudLower",
+      "type": "float",
+      "default": 0.0,
+      "min": -30.0,
+      "max": 30.0,
+      "step": 1.0,
+      "unit": "°",
+      "label": "@VR.HudLower",
+      "description": "@VR.HudLower.description",
+      "page": "hud",
+      "apply": "live",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.MenuScreen",
+      "type": "choice",
+      "default": 1,
+      "choices": [
+        { "value": 1, "label": "@VR.MenuScreen.1" },
+        { "value": 2, "label": "@VR.MenuScreen.2" },
+        { "value": 0, "label": "@VR.MenuScreen.0" }
+      ],
+      "label": "@VR.MenuScreen",
+      "description": "@VR.MenuScreen.description",
+      "page": "hud",
+      "apply": "live",
+      "visibility": "menu"
+    }
+  ]
+}

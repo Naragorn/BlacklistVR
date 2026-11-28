@@ -296,9 +296,85 @@ void TestPointOnStage() {
 	Check(Near(point.v, 0.5f), "and its middle is where the head looks that much down");
 }
 
+void TestStandingStage() {
+	std::printf("A point on a stage that stands in the room\n");
+	HudPlane plane;
+	plane.distance = 2.0f;
+	plane.widthDegrees = 53.130102f;  // half a tangent to each side: 2 m wide at 2 m
+	plane.aspect = 2.0f;              // 1 m high
+	Pose head;                        // at the reference, looking its way
+	StagePoint point = PointOnStandingStage(plane, head, 0.0f, 0.0f, 1.0f);
+	Check(OnStage(point) && Near(point.u, 0.5f) && Near(point.v, 0.5f), "the head at the reference, looking ahead: the stage's middle");
+	point = PointOnStandingStage(plane, head, 5.0f, 0.0f, 10.0f);
+	Check(Near(point.u, 1.0f), "half a tangent to the right: its right edge - as for a stage that goes with the head");
+
+	// The head turned 45 degrees to the left looks past the stage's left edge;
+	// what is half a tangent right of ITS straight ahead...
+	head = YawPose(0.78539816f);
+	point = PointOnStandingStage(plane, head, 0.0f, 0.0f, 1.0f);
+	Check(point.ahead && !OnStage(point) && Near(point.u, 0.0f - 0.5f), "the head turned 45 degrees left: it looks a stage's width left of the middle, off the stage");
+	point = PointOnStandingStage(plane, head, 1.0f, 0.0f, 1.0f);
+	Check(OnStage(point) && Near(point.u, 0.5f), "what lies 45 degrees to its right is the stage's middle: the stage has not turned with it");
+
+	// The head leaned half a metre to the right, looking straight on.
+	head = Pose{};
+	head.position = {0.5f, 0.0f, 0.0f};
+	point = PointOnStandingStage(plane, head, 0.0f, 0.0f, 1.0f);
+	Check(Near(point.u, 0.75f) && Near(point.v, 0.5f), "the head half a metre to the right: its straight ahead meets the stage a quarter further right");
+	point = PointOnStandingStage(plane, head, 0.0f, 0.0f, 1000.0f);
+	Check(Near(point.u, 0.75f), "how far the point is does not matter");
+	// A far point straight ahead of the reference, seen from there: the line
+	// to it crosses the stage between the head's place and the middle.
+	point = PointOnStandingStage(plane, head, -0.5f, 0.0f, 4.0f);
+	Check(Near(point.u, 0.625f), "a point 4 m ahead of the reference, seen from half a metre beside it: halfway between");
+	// Up a quarter of a metre: the line of sight meets the stage halfway to
+	// its top edge; up three quarters, above it.
+	head.position = {0.0f, 0.25f, 0.0f};
+	point = PointOnStandingStage(plane, head, 0.0f, 0.0f, 1.0f);
+	Check(Near(point.v, 0.25f) && OnStage(point), "the head a quarter of a metre up: halfway to the stage's top edge");
+	head.position = {0.0f, 0.75f, 0.0f};
+	point = PointOnStandingStage(plane, head, 0.0f, 0.0f, 1.0f);
+	Check(Near(point.v, -0.25f) && point.ahead && !OnStage(point), "three quarters up: over its top edge, off the stage");
+	// Leaned a metre forward: the stage is a metre away, and larger for it.
+	head.position = {0.0f, 0.0f, -1.0f};
+	point = PointOnStandingStage(plane, head, 0.5f, 0.0f, 1.0f);
+	Check(Near(point.u, 0.75f), "a metre nearer the stage: the same direction meets it nearer its middle");
+
+	head = YawPose(3.14159265f);
+	point = PointOnStandingStage(plane, head, 0.0f, 0.0f, 1.0f);
+	Check(!point.ahead && !OnStage(point), "the head turned round: its line of sight never meets the stage");
+	head = YawPose(1.57079633f);
+	point = PointOnStandingStage(plane, head, 0.0f, 0.0f, 1.0f);
+	Check(!point.ahead && point.u < -5.0f, "looking along the stage to the left: off its left");
+	head = YawPose(-1.57079633f);
+	point = PointOnStandingStage(plane, head, 0.0f, 0.0f, 1.0f);
+	Check(!point.ahead && point.u > 5.0f, "to the right: off its right");
+	head = Pose{};
+	head.position = {0.0f, 0.0f, -2.5f};
+	point = PointOnStandingStage(plane, head, 0.0f, 0.0f, 1.0f);
+	Check(!point.ahead, "the head past the stage: nothing ahead of it is on the stage");
+
+	plane.lowerDegrees = 14.036243f;  // the stage's middle half a metre below straight ahead
+	head = Pose{};
+	point = PointOnStandingStage(plane, head, 0.0f, 0.0f, 1.0f);
+	Check(Near(point.v, 0.0f), "a stage set lower: straight ahead is its top edge");
+
+	StagePoint edge;
+	edge.ahead = true;
+	edge.u = 1.0f, edge.v = 0.0f;
+	Check(OnStage(edge), "its very corner is on it");
+	edge.u = 1.01f;
+	Check(!OnStage(edge), "a little past the right edge is not");
+	edge.u = 0.5f, edge.v = -0.01f;
+	Check(!OnStage(edge), "nor above the top");
+	edge.v = 0.5f, edge.ahead = false;
+	Check(!OnStage(edge), "nor a point that is not ahead");
+}
+
 }  // namespace
 
 int main() {
+	TestStandingStage();
 	TestPointOnStage();
 	TestInRoom();
 	TestOnePictureForBothEyes();

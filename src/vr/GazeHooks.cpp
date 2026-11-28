@@ -71,6 +71,7 @@ Rotator g_aimPut{};  // the gaze as it was put there
 
 Settings g_settings;
 GazeHost g_host;
+bool g_reticleOff = false;  // ReticleOffStage
 DWORD g_startTick = 0;
 UInt32 g_recenterKey = 0;
 UInt32 g_keysLogged = 0;
@@ -268,16 +269,40 @@ void __fastcall AimTraceHook(void* camera, void*) {
 	}
 }
 
+// The interface's plane, as set.
+HudPlane StagePlane() {
+	HudPlane plane;
+	plane.distance = g_settings.hudDistance;
+	plane.widthDegrees = g_settings.hudWidth;
+	plane.lowerDegrees = g_settings.hudLower;
+	return plane;
+}
+
+bool StageStands() { return g_host.stageStands != nullptr && g_host.stageStands(); }
+
 // Where the reticle is drawn (game/Sites.h, ReticlePlace). While the gaze
 // aims a shot goes where the head looks, and the reticle with it: the
-// viewport's middle, which the interface draws in the middle of its plane
-// (vr/GazeAim.h).
+// viewport's middle, which the interface draws in the middle of a plane that
+// goes with the head (vr/GazeAim.h) - or, on a stage that stands in the room,
+// where the head's line of sight meets that stage. Past its edge the game's
+// reticle is told a place outside what the interface draws, and the plugin's
+// own dot is due.
 Vector* __fastcall ReticlePlaceHook(void* actor, void*, Vector* out) {
 	Vector* answer = g_reticlePlace(actor, out);
-	if (out != nullptr && g.camera != nullptr && !g_settings.gazeSkipsReticle &&
-	    GazeAnswers(g.aims, 0, actor, g.actor, GetCurrentThreadId(), g.thread)) {
-		ReticleToMiddle(*out, Field<Vector>(g.camera, game::kCameraReticleFraction),
-		                Field<Vector>(g.camera, game::kCameraReticlePixels));
+	if (out == nullptr || g.camera == nullptr || g_settings.gazeSkipsReticle ||
+	    !GazeAnswers(g.aims, 0, actor, g.actor, GetCurrentThreadId(), g.thread)) {
+		return answer;
+	}
+	const Vector fraction = Field<Vector>(g.camera, game::kCameraReticleFraction);
+	const Vector pixels = Field<Vector>(g.camera, game::kCameraReticlePixels);
+	if (!StageStands()) {
+		ReticleToMiddle(*out, fraction, pixels);
+		return answer;
+	}
+	const StagePoint point = PointOnStandingStage(StagePlane(), g.head, 0.0f, 0.0f, 1.0f);
+	const bool on = OnStage(point);
+	if (ReticleTo(*out, fraction, pixels, on ? point.u : -1.0f, on ? point.v : -1.0f)) {
+		g_reticleOff = !on;
 	}
 	return answer;
 }
@@ -305,11 +330,9 @@ Vector* __fastcall WorldToViewportHook(void* actor, void*, Vector* out, const Ve
 	                                     game::RotatorUnitsToRadians(heading), g_settings.worldUnitsPerMetre);
 	const Vector to = {world->x - head.location.x, world->y - head.location.y, world->z - head.location.z};
 	const auto along = [&to](const Vector& axis) { return to.x * axis.x + to.y * axis.y + to.z * axis.z; };
-	HudPlane plane;
-	plane.distance = g_settings.hudDistance;
-	plane.widthDegrees = g_settings.hudWidth;
-	plane.lowerDegrees = g_settings.hudLower;
-	const StagePoint point = PointOnStage(plane, along(head.right), along(head.up), along(head.forward));
+	const StagePoint point =
+		StageStands() ? PointOnStandingStage(StagePlane(), g.head, along(head.right), along(head.up), along(head.forward))
+		              : PointOnStage(StagePlane(), along(head.right), along(head.up), along(head.forward));
 	const Vector games = *out;
 	if (MarkByHead(out->x, out->y, width, height, point)) {
 		g_mark.any = true;
@@ -428,6 +451,7 @@ void GazeAtTickStart(void* viewport) {
 		return;  // another viewport's input update: not the player's tick
 	}
 	g.aims = false;
+	g_reticleOff = false;
 	g.thread = GetCurrentThreadId();
 	g.viewport = viewport;
 	g_recenterPad.OnTick();
@@ -517,6 +541,10 @@ bool TakeRecenter() {
 }
 
 bool TakeDumpKey() { return g_dump.Take(); }
+
+void UpdateGazeSettings(const Settings& settings) { g_settings = settings; }
+
+bool ReticleOffStage() { return g_reticleOff; }
 
 bool CameraOwnHeading(const Rotator& handedIn, SInt32& yaw) {
 	if (!PictureStandsOnOwnHeading(g_gazeInActor, handedIn, g_gazePut)) {

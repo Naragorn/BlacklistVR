@@ -107,6 +107,7 @@ void LoadSettings(Settings& out) {
 	out.hudDistance = ReadPositive(path, "VR", "HudDistance", out.hudDistance);
 	out.hudWidth = ReadPositive(path, "VR", "HudWidth", out.hudWidth);
 	out.hudLower = ReadFloat(path, "VR", "HudLower", out.hudLower);
+	out.hudInRoom = ReadBool(path, "VR", "HudInRoom", out.hudInRoom);
 	out.menuScreen = ReadNumber(path, "VR", "MenuScreen", out.menuScreen);
 
 	ReadText(path, "Debug", "OpenVRLibrary", out.openVRLibrary, sizeof(out.openVRLibrary));

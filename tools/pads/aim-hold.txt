@@ -1,0 +1,12 @@
+# The stand-in gamepad aims in the mission and keeps aiming
+# (tools/mock-xinput/PadScript.h), so that the game draws its reticle: to go
+# with tools/poses/hud-room.txt and the keys into the mission without Space
+# (docs/harness.md, "Into a mission"; with a pad there the map takes A).
+#   39   A: the map
+#   378  the left trigger held: aiming, until 416
+# <seconds> <left x> <left y> <right x> <right y> [buttons] [left trigger] [right trigger]
+0     0 0  0 0
+39    0 0  0 0  0x1000
+39.3  0 0  0 0
+378   0 0  0 0  0  1 0
+416   0 0  0 0

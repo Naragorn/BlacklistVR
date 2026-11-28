@@ -1,0 +1,22 @@
+# A head that looks about in the mission while the interface stands in the
+# room ([VR] HudInRoom=1; tools/mock-openvr/MockRuntime.h): straight ahead, 15
+# degrees to the left, 15 to the right, 10 down, 30 down - each held for six
+# seconds. The reticle and the game's marks are drawn on the standing stage
+# where the head sees them; 30 degrees down is past the stage's lower edge
+# (a stage 70 degrees wide is 43 high), where the plugin's own dot is due.
+# The stand-in's clock starts with the runtime, four to five seconds after
+# the game's; with
+#   --ini Debug.EyeDumpAtSecond=386 --ini Debug.EyeDumpCount=5 --ini Debug.EyeDumpEverySeconds=6
+# the dumps fall in the middle of each hold. To go with tools/pads/aim-hold.txt.
+# <seconds> <yaw> <pitch> <roll> <x> <y> <z>
+0       0    0  0   0   1.2  0
+384.4   0    0  0   0   1.2  0
+384.5  15    0  0   0   1.2  0
+390.4  15    0  0   0   1.2  0
+390.5 -15    0  0   0   1.2  0
+396.4 -15    0  0   0   1.2  0
+396.5   0  -10  0   0   1.2  0
+402.4   0  -10  0   0   1.2  0
+402.5   0  -30  0   0   1.2  0
+408.4   0  -30  0   0   1.2  0
+408.5   0    0  0   0   1.2  0

@@ -55,6 +55,11 @@ struct Settings {
 	float hudDistance = 2.0f;
 	float hudWidth = 70.0f;
 	float hudLower = 0.0f;
+	// 1: the HUD stands in the room, ahead of the recenter reference - a
+	// layer the runtime draws itself, which stays where it is whatever the
+	// head does (vr/HudLayer.h). The reticle and the game's marks are drawn
+	// on it where the head sees them. 0: the HUD's plane goes with the head.
+	bool hudInRoom = true;
 	// What covers the game - a menu, a dialog, a loading screen:
 	// 1: is shown on a screen in the room, as on a cinema's - it stands
 	//    still whatever the head does, and the world's picture is taken away

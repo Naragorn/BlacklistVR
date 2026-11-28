@@ -7,22 +7,27 @@
 
 #include "core/Hook.h"
 #include "core/Log.h"
+#include "core/SettingsApi.h"
 #include "game/EngineLayout.h"
-#include "game/Rtti.h"
 #include "game/TickTap.h"
 #include "platform/Paths.h"
+#include "render/BlendSwap.h"
 #include "render/DeviceHook.h"
 #include "render/EyeTargets.h"
 #include "render/GpuTimer.h"
+#include "vr/EyeDumps.h"
 #include "vr/EyeFrame.h"
 #include "vr/EyeProjection.h"
 #include "vr/FlatScreen.h"
 #include "vr/FrameHooks.h"
 #include "vr/GazeHooks.h"
+#include "vr/HudLayer.h"
 #include "vr/HudPlacement.h"
 #include "vr/Runtime.h"
 #include "vr/StereoPlan.h"
 #include "vr/TickTimes.h"
+#include "vr/ViewNotes.h"
+#include "vr/ViewportProjection.h"
 #include "vr/VrMath.h"
 
 namespace blvr::vr {
@@ -73,9 +78,6 @@ struct TickState {
 	void* swapChain = nullptr;    // the swap chain the tick's renders present to
 	bool lastRender = false;      // inside the tick's last render
 	UInt32 renderIndex = 0;       // which of the tick's renders
-	UInt32 timedDumps = 0;        // eye dumps made by the clock
-	UInt32 burstLeft = 0;         // eye dumps still to make after the dump key
-	UInt32 burstWait = 0;         // ticks until the next of them
 	// A tick is a row of renders, each submitting a view and presenting the
 	// view of the render before it (vr/StereoPlan.h).
 	bool inRender = false;        // inside one of the tick's renders
@@ -85,6 +87,13 @@ struct TickState {
 	UInt32 tick = 0;
 
 	bool screen = false;          // this tick's picture goes to the screen in the room (vr/FlatScreen.h)
+	// The interface's layer in the room (vr/HudLayer.h).
+	bool worldKept = false;       // this render: the world's picture was kept aside where the interface began
+	bool layerGiven = false;      // a render of this tick gave the layer its picture
+	bool layerEver = false;       // any render did
+	UInt32 layerTick = 0;         // the tick of its last picture
+	UInt32 keepRefused = 0;       // renders in a row whose frame could not be taken
+	bool layerGivenUp = false;    // too many of them: the interface goes with the head this session
 	bool headValid = false;
 	openvr::HmdMatrix34 headMatrix{};
 	Pose headRelative;            // the head against the recenter reference
@@ -109,41 +118,12 @@ struct TickState {
 	openvr::HmdMatrix34 renderedWith[2] = {};   // the pose the eye's picture was rendered with
 	EyeBounds bounds[2];          // the eye's rectangle in its picture
 
-	UInt32 dumps = 0;
 	int lastSubmitError[2] = {0, 0};
 	UInt32 flatFrames = 0;
 };
 TickState g;
 
 TickTimes g_times;
-
-// The projection fields of a viewport BlacklistVR writes for an eye.
-struct ViewportProjection {
-	SInt32 scaleX, scaleY, subFrustum;
-	float left, right, top, bottom;
-	SInt32 fullX, fullY, fovByAspect;
-};
-
-ViewportProjection ReadProjection(void* viewport) {
-	return {Field<SInt32>(viewport, game::kViewportScaleX), Field<SInt32>(viewport, game::kViewportScaleY),
-	        Field<SInt32>(viewport, game::kViewportSubFrustum), Field<float>(viewport, game::kViewportSubLeft),
-	        Field<float>(viewport, game::kViewportSubRight), Field<float>(viewport, game::kViewportSubTop),
-	        Field<float>(viewport, game::kViewportSubBottom), Field<SInt32>(viewport, game::kViewportFullX),
-	        Field<SInt32>(viewport, game::kViewportFullY), Field<SInt32>(viewport, game::kViewportFovByAspect)};
-}
-
-void WriteProjection(void* viewport, const ViewportProjection& p) {
-	Field<SInt32>(viewport, game::kViewportScaleX) = p.scaleX;
-	Field<SInt32>(viewport, game::kViewportScaleY) = p.scaleY;
-	Field<SInt32>(viewport, game::kViewportSubFrustum) = p.subFrustum;
-	Field<float>(viewport, game::kViewportSubLeft) = p.left;
-	Field<float>(viewport, game::kViewportSubRight) = p.right;
-	Field<float>(viewport, game::kViewportSubTop) = p.top;
-	Field<float>(viewport, game::kViewportSubBottom) = p.bottom;
-	Field<SInt32>(viewport, game::kViewportFullX) = p.fullX;
-	Field<SInt32>(viewport, game::kViewportFullY) = p.fullY;
-	Field<SInt32>(viewport, game::kViewportFovByAspect) = p.fovByAspect;
-}
 
 // The centred frustum both eyes are rendered with into a frame of this size
 // (vr/EyeProjection.h).
@@ -188,6 +168,21 @@ bool FlatOnScreen() {
 	return WhatToShow(static_cast<SInt32>(g_settings.menuScreen), true, ScreenReady(), g.referenceSet) == Showing::Screen;
 }
 
+// Where the game's interface over the world goes, as things stand
+// (vr/HudLayer.h).
+HudWay InterfaceWay() {
+	HudState state;
+	state.wanted = g_settings.hud;
+	state.inRoom = g_settings.hudInRoom;
+	state.layerReady = LayerReady() && !g.layerGivenUp;
+	state.referenceKnown = g.referenceSet;
+	return WayOf(state);
+}
+
+// Whether the interface's stage stands in the room, for the places the
+// interface is told on it (vr/GazeHooks.h).
+bool StageStands() { return InterfaceWay() == HudWay::InRoom; }
+
 // The swap chain's back buffer on the screen in the room - its stage's part,
 // ahead of the recenter reference - and black for the eyes.
 void ShowOnScreen(void* swapChain) {
@@ -220,8 +215,15 @@ void BeginTick() {
 		                       "camera looks until the headset is tracked",
 		         g.tick);
 	}
-	// The recenter key, as the game itself got it (vr/GazeHooks.h).
-	if (TakeRecenter()) {
+	// A setting changed from a menu or an editor (core/SettingsApi.h).
+	if (settings::TakeChange(g_settings)) {
+		UpdateGazeSettings(g_settings);
+		BLVR_LOG("VR: changed settings taken (tick %u)", g.tick);
+	}
+	// The recenter key, as the game itself got it (vr/GazeHooks.h), or the
+	// menu's recenter.
+	const bool recenterKey = TakeRecenter(), recenterAsked = settings::TakeRecenterAsked();
+	if (recenterKey || recenterAsked) {
 		BLVR_LOG("VR: recenter (tick %u)%s", g.tick,
 		         g.headValid ? "" : " - taken with the next head pose the runtime gives");
 		g.referenceSet = false;
@@ -251,72 +253,36 @@ void BeginTick() {
 	if (!g.screen) {
 		HideScreen();
 	}
+	// The interface's layer: shown by the render that gives it its picture
+	// (GiveLayer), taken away when the game stops drawing an interface.
+	g.layerGiven = false;
+	const HudWay way = g.screen ? HudWay::AsDrawn : InterfaceWay();
+	static HudWay s_way = HudWay::AsDrawn;
+	if (way != s_way && !g.screen) {
+		s_way = way;
+		BLVR_LOG(way == HudWay::InRoom     ? "VR: the interface over the world is drawn on its layer in the room (tick %u)"
+		         : way == HudWay::WithHead ? "VR: the interface over the world goes with the head (tick %u)"
+		                                   : "VR: the interface over the world stays where the game draws it (tick %u)",
+		         g.tick);
+	}
+	if (way != HudWay::InRoom || LayerStale(g.tick, g.layerTick)) {
+		HideLayer();
+	}
+	ShowDot(way == HudWay::InRoom && ReticleOffStage(), PlaneDistance(InterfacePlane()));
 }
 
-void DumpEyes() {
-	char folder[MAX_PATH];
-	if (!platform::PluginFilePath("BlacklistVR-dumps", folder, sizeof(folder))) {
-		return;
-	}
-	CreateDirectoryA(folder, nullptr);
-	UInt32 width = 0, height = 0;
-	if (g.screen && render::ScreenTextureSize(width, height)) {
-		// The eyes get black: what there is to see is the screen's picture,
-		// the part of it the screen shows.
-		const HudRect part = StageRect(width, height, InterfacePlane().aspect);
-		char path[MAX_PATH + 40];
-		_snprintf_s(path, sizeof(path), _TRUNCATE, "%s\\screen-%02u.bmp", folder, g.dumps);
-		const bool written = render::DumpScreen(path, static_cast<UInt32>(part.x), static_cast<UInt32>(part.y),
-		                                        static_cast<UInt32>(part.width), static_cast<UInt32>(part.height));
-		BLVR_LOG("VR: screen dump %u %s (tick %u) - %dx%d at (%d, %d) of the %ux%u picture", g.dumps,
-		         written ? "written" : "NOT written", g.tick, part.width, part.height, part.x, part.y, width, height);
-		++g.dumps;
-		return;
-	}
-	render::EyeTextureSize(width, height);
-	for (int eye = 0; eye < 2; ++eye) {
-		// What the eye sees: its rectangle of the picture.
-		const PixelRect own = ToPixels(g.bounds[eye], width, height);
-		char path[MAX_PATH + 40];
-		_snprintf_s(path, sizeof(path), _TRUNCATE, "%s\\eye-%02u-%s.bmp", folder, g.dumps, eye == 0 ? "L" : "R");
-		const bool written = g.hasPicture[eye] && render::DumpEye(eye, path, own.x, own.y, own.width, own.height);
-		BLVR_LOG("VR: eye dump %u %s %s (tick %u) - %ux%u at (%u, %u) of the %ux%u picture", g.dumps,
-		         eye == 0 ? "left" : "right", written ? "written" : "NOT written", g.tick, own.width, own.height, own.x,
-		         own.y, width, height);
-		if (written && g_settings.eyeDumpWhole) {
-			_snprintf_s(path, sizeof(path), _TRUNCATE, "%s\\eye-%02u-whole-%s.bmp", folder, g.dumps, eye == 0 ? "L" : "R");
-			render::DumpEye(eye, path, 0, 0, width, height);
-		}
-	}
-	++g.dumps;
-}
-
-// The dumps asked for by time ([Debug] EyeDumpAtSecond, EyeDumpEverySeconds,
-// EyeDumpCount), and a short row of them after the key of [Debug]
-// EyeDumpOnKey - a shot's first third of a second.
+// The evidence dumps that are due, of what is shown now (vr/EyeDumps.h).
 void DumpIfDue() {
-	constexpr UInt32 kBurstDumps = 4, kBurstFirst = 2, kBurstEvery = 8;
-	if (TakeDumpKey()) {
-		g.burstLeft = kBurstDumps;
-		g.burstWait = kBurstFirst;
-		BLVR_LOG("VR: the dump key (tick %u) - %u dumps follow", g.tick, kBurstDumps);
+	DumpView view;
+	view.tick = g.tick;
+	view.screen = g.screen;
+	view.stageAspect = InterfacePlane().aspect;
+	for (int eye = 0; eye < 2; ++eye) {
+		view.hasPicture[eye] = g.hasPicture[eye];
+		view.bounds[eye] = g.bounds[eye];
 	}
-	if (g.burstLeft != 0 && --g.burstWait == 0) {
-		--g.burstLeft;
-		g.burstWait = kBurstEvery;
-		DumpEyes();
-		return;
-	}
-	if (g_settings.eyeDumpCount == 0 || g.timedDumps >= g_settings.eyeDumpCount) {
-		return;
-	}
-	const DWORD elapsed = GetTickCount() - g_startTick;
-	const DWORD due = (g_settings.eyeDumpAtSecond + g.timedDumps * g_settings.eyeDumpEverySeconds) * 1000;
-	if (elapsed < due) {
-		return;
-	}
-	++g.timedDumps;
-	DumpEyes();
+	view.layer = g.layerEver && !LayerStale(g.tick, g.layerTick);
+	MakeDueDumps(g_settings, GetTickCount() - g_startTick, TakeDumpKey(), view);
 }
 
 void SubmitEyes() {
@@ -427,9 +393,11 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 		g.shown = ShownEye(g.view, g.previousView, behind);
 		g.lastRender = i + 1 == plan.count;
 		g.renderIndex = i;
+		g.worldKept = false;
 		g.inRender = true;
 		g_renderViewport(info);
 		g.inRender = false;
+		render::EndLayerBlend();  // a render that kept its world aside and never presented
 		g.previousView = g.view;
 		const UInt64 now = TickClock();
 		g_times.render[i].Add(now - mark);
@@ -451,44 +419,6 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 	LeaveCriticalSection(&g_lock);
 }
 
-// Which classes the player's controller and the view's actor are, once for
-// every new pair: the mission's, a film's and the hub's cameras differ, and a
-// report's log should say which was in use.
-void NoteViewClasses(void* controller, void* viewActor) {
-	static const void* s_lastController = nullptr;
-	static const void* s_lastActor = nullptr;
-	const void* controllerClass = controller != nullptr ? *static_cast<void**>(controller) : nullptr;
-	const void* actorClass = viewActor != nullptr ? *static_cast<void**>(viewActor) : nullptr;
-	if (controllerClass == s_lastController && actorClass == s_lastActor) {
-		return;
-	}
-	s_lastController = controllerClass;
-	s_lastActor = actorClass;
-	const char* controllerName = game::ClassNameOf(controller, g_image.base, g_image.end);
-	const char* actorName = game::ClassNameOf(viewActor, g_image.base, g_image.end);
-	BLVR_LOG("VR: the view's controller is %s, its view actor %s (tick %u)",
-	         controllerName != nullptr ? controllerName : "(unknown)", actorName != nullptr ? actorName : "(unknown)",
-	         g.tick);
-}
-
-// What the eyes are rendered with, once for every frame size.
-void NoteFrustum(SInt32 width, SInt32 height, const CentredFrustum& rendered) {
-	static SInt32 s_width = 0, s_height = 0;
-	static float s_halfWidth = 0.0f;
-	if (width == s_width && height == s_height && rendered.halfWidth == s_halfWidth) {
-		return;
-	}
-	s_width = width;
-	s_height = height;
-	s_halfWidth = rendered.halfWidth;
-	const EyeBounds left = BoundsOfEye(rendered, Headset().projection[0]);
-	const EyeBounds right = BoundsOfEye(rendered, Headset().projection[1]);
-	BLVR_LOG("VR: both eyes are rendered %.2f degrees across into %dx%d (half extents %.4f x %.4f); the left eye's part "
-	         "is u %.4f..%.4f, v %.4f..%.4f, the right eye's u %.4f..%.4f, v %.4f..%.4f",
-	         FovDegrees(rendered), width, height, rendered.halfWidth, rendered.halfHeight, left.uMin, left.uMax,
-	         left.vMin, left.vMax, right.uMin, right.uMax, right.vMin, right.vMax);
-}
-
 void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 	// Only the player's own view of the world becomes an eye: not a view
 	// into a render target, not another viewport's, not on another thread.
@@ -499,7 +429,7 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 	}
 	const bool anEye = g.view == openvr::kEyeLeft || g.view == openvr::kEyeRight;
 	void* viewport = info->viewport;
-	NoteViewClasses(Field<void*>(viewport, game::kViewportActor), info->viewActor);
+	NoteViewClasses(Field<void*>(viewport, game::kViewportActor), info->viewActor, g_image, g.tick);
 	g.viewActor = info->viewActor;
 	const Vector location = info->location;
 	const Rotator rotation = info->rotation;
@@ -557,7 +487,7 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 		                           projection.fullX, projection.fullY, 0});
 		g.eyeFov = FovDegrees(rendered);
 		g.eyeFovActive = true;
-		NoteFrustum(width, height, rendered);
+		NoteFrustum(width, height, rendered, headset);
 	}
 
 	g_submitView(info, views, renderTarget);
@@ -658,6 +588,59 @@ void PlaceFlatInterface(SInt32& x, SInt32& y, SInt32& width, SInt32& height) {
 	g.flatOnPlane = true;
 }
 
+// The interface over the world on its layer in the room (vr/HudLayer.h):
+// where the renderer is about to draw it into the frame an eye's render
+// presents, the frame so far is kept as that eye's picture and emptied, and
+// the interface is drawn across the stage's part of it. False when the frame
+// could not be taken: the interface then goes with the head, as without the
+// layer.
+bool DrawForLayer(SInt32& x, SInt32& y, SInt32& width, SInt32& height) {
+	constexpr UInt32 kKeepRefusalsAllowed = 3;
+	if (g.swapChain == nullptr) {
+		return false;  // the session's first frame: nothing was presented yet
+	}
+	if (!g.worldKept) {
+		if (!render::KeepWorld(g.shown, g.swapChain)) {
+			if (++g.keepRefused == kKeepRefusalsAllowed) {
+				g.layerGivenUp = true;
+				BLVR_LOG("VR: the frame could not be taken where the interface begins, %u renders in a row - the interface "
+				         "goes with the head this session",
+				         kKeepRefusalsAllowed);
+			}
+			return false;
+		}
+		g.keepRefused = 0;
+		g.worldKept = true;
+	}
+	const HudRect found{x, y, width, height};
+	const HudRect rect = LayerViewport(found, g_hudHookedBefore, g.frameWidth, g.frameHeight, InterfacePlane().aspect);
+	static HudRect s_found{-1, -1, -1, -1};
+	if (s_found.x != x || s_found.y != y || s_found.width != width || s_found.height != height) {
+		s_found = found;
+		BLVR_LOG("VR: the interface's viewport, found as %dx%d at (%d, %d), becomes %dx%d at (%d, %d) of the %ux%u frame - "
+		         "drawn for its layer in the room, the world's picture kept aside",
+		         width, height, x, y, rect.width, rect.height, rect.x, rect.y, g.frameWidth, g.frameHeight);
+	}
+	x = rect.x, y = rect.y, width = rect.width, height = rect.height;
+	return true;
+}
+
+// The frame of a render whose world was kept aside holds the interface
+// alone: the stage's part of it becomes the layer's picture, which the
+// runtime draws ahead of the recenter reference.
+void GiveLayer(void* swapChain) {
+	const HudPlane plane = InterfacePlane();
+	const HudRect part = StageRect(g.frameWidth, g.frameHeight, plane.aspect);
+	void* picture = render::CaptureLayer(swapChain, static_cast<UInt32>(part.x), static_cast<UInt32>(part.y),
+	                                     static_cast<UInt32>(part.width), static_cast<UInt32>(part.height));
+	if (picture == nullptr) {
+		return;
+	}
+	g.layerGiven = g.layerEver = true;
+	g.layerTick = g.tick;
+	ShowLayer(picture, EyeBounds{}, ScreenInRoom(plane, g.referenceYaw, g.referencePosition), ScreenWidthMetres(plane));
+}
+
 // Where the renderer is about to set the interface's viewport, inside an
 // eye's render (game/Sites.h, HudViewport): the viewport becomes the place of
 // the interface's plane in this eye's picture (vr/HudPlacement.h). The game
@@ -693,6 +676,15 @@ void __cdecl HudViewportTap(mem::TapContext* context) {
 	// it goes where the eye whose picture that is sees the plane. A render
 	// that presents no eye's picture is shown to nobody.
 	if (g.shown == kNoEye || g.frameWidth == 0 || g.frameHeight == 0) {
+		return;
+	}
+	// A render runs the renderer twice (RenderFrameHook): first what was
+	// queued before, which has no view of the world in it and is shown to
+	// nobody, then the eye's view. The interface is drawn in both - MEASURED:
+	// taken in the first, the "world" kept was the render before's whole
+	// picture, and this render's world was drawn over the emptied frame (run
+	// win-hud-room-hub of 19:09).
+	if (InterfaceWay() == HudWay::InRoom && (g.draining || DrawForLayer(x, y, width, height))) {
 		return;
 	}
 	// What stands here is the game's viewport, or what a plugin before us
@@ -817,13 +809,25 @@ render::PresentDecision OnPresent(void* swapChain) {
 		}
 		if (g.view == kViewScreen) {
 			ShowOnScreen(swapChain);
-		} else if (eye != kNoEye && render::CaptureEye(eye, swapChain)) {
+		} else if (eye != kNoEye && (g.worldKept || render::CaptureEye(eye, swapChain))) {
+			// (With the world kept aside the eye has its picture already.)
 			g.hasPicture[eye] = true;
 			g.renderedWith[eye] = g.submittedWith[eye];
 			g.freshPose[eye] = g.submittedTick[eye] == g.tick;
 			g.bounds[eye] = g_settings.eyeProjection
 			                    ? BoundsOfEye(RenderedFrustum(g.frameWidth, g.frameHeight), Headset().projection[eye])
 			                    : EyeBounds{};
+		}
+		if (g.worldKept) {
+			// What the frame holds now is the interface alone (DrawForLayer).
+			render::EndLayerBlend();
+			if (GivesLayer(g.worldKept, g.layerGiven)) {
+				GiveLayer(swapChain);
+			}
+			if (GoesToMonitor(eye)) {
+				render::RestoreFrame(eye, swapChain);  // the monitor gets the world, without the interface
+			}
+			g.worldKept = false;
 		}
 		// The screen's picture is the monitor's too.
 		decision.skip = g.view != kViewScreen && !GoesToMonitor(eye);
@@ -865,10 +869,10 @@ void PlantHudTap() {
 		BLVR_LOG("VR: the interface's viewport is not tapped - the interface stays where the game draws it");
 		return;
 	}
-	// What covers the game stands still ([VR] MenuScreen). Without the tap
-	// everything goes with the head, as the HUD does.
-	if (g_settings.menuScreen != 0 &&
-	    !mem::InstallTap("CoveredScenes", g_sites.Get(game::Site::CoveredScenes), game::kCoveredScenesSite,
+	// What covers the game stands still ([VR] MenuScreen, which may change
+	// while the game runs). Without the tap everything goes with the head, as
+	// the HUD does.
+	if (!mem::InstallTap("CoveredScenes", g_sites.Get(game::Site::CoveredScenes), game::kCoveredScenesSite,
 	                     sizeof(game::kCoveredScenesSite), &CoveredScenesTap)) {
 		BLVR_LOG("VR: what covers the game is not known - menus go with the head as the HUD does");
 	}
@@ -957,7 +961,7 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		BLVR_LOG("VR: the threading tap is missing - the runtime is not started, the game runs flat");
 		return;
 	}
-	InstallGazeHooks(sites, settings, {&MainViewport, &Reference, &ViewActor, &MenuOnScreen});
+	InstallGazeHooks(sites, settings, {&MainViewport, &Reference, &ViewActor, &MenuOnScreen, &StageStands});
 	InstallFrameHooks(image, sites, settings, &EnsureRuntime);
 }
 

@@ -152,13 +152,23 @@ inline game::Rotator DirectionTo(const game::Vector& from, const game::Vector& t
 // the interface is told becomes the viewport's middle. Only the place the
 // camera itself keeps is moved (place == pixels), and only when its fraction
 // says how large the viewport is. True when it was moved.
-inline bool ReticleToMiddle(game::Vector& place, const game::Vector& fraction, const game::Vector& pixels) {
+//
+// With the interface's stage standing in the room (vr/HudLayer.h) the head
+// looks at any point of it, or past it: the place becomes the fractions u, v
+// of the viewport - where the head's line of sight meets the stage. A place
+// off the stage (a fraction below 0 or above 1) is told as it is: the reticle
+// then lies outside what the interface draws.
+inline bool ReticleTo(game::Vector& place, const game::Vector& fraction, const game::Vector& pixels, float u, float v) {
 	if (place.x != pixels.x || place.y != pixels.y || !(fraction.x > 1e-3f) || !(fraction.y > 1e-3f)) {
 		return false;
 	}
-	place.x = pixels.x / fraction.x * 0.5f;
-	place.y = pixels.y / fraction.y * 0.5f;
+	place.x = pixels.x / fraction.x * u;
+	place.y = pixels.y / fraction.y * v;
 	return true;
+}
+
+inline bool ReticleToMiddle(game::Vector& place, const game::Vector& fraction, const game::Vector& pixels) {
+	return ReticleTo(place, fraction, pixels, 0.5f, 0.5f);
 }
 
 // Where the gaze looks, as the engine's rotation: the camera's heading plus
