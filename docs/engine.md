@@ -230,6 +230,26 @@ and `WidescreenFix.ixx` name the same functions.
 - A plugin that changes the bytes after `0x016DB3B7` before the Fusion Mod has looked
   for its pattern keeps it from its hook (measured: the same run).
 
+- **The interface is drawn in both frames of a render.** With the queues flipped by
+  hand a render runs the renderer twice - what was queued before, then the eye's view
+  ("The frame's command queues" above) - and `RenderHUD` runs in each. Measured: the
+  frame taken at the first of the two held the render before's whole picture, and this
+  render's world was drawn after it (`win-hud-room-hub` of 19:09).
+- **The renderer draws the frame into a texture of its own**, not into the swap
+  chain's back buffer: at the interface's viewport the render target bound is a
+  texture of the frame's size and format (2986x3020, R8G8B8A8, render target and shader
+  resource), on the device's immediate context (measured: the same run and that of
+  19:11; `0x01604460`, which `SetViewport` calls, takes the context from the thread's
+  local block at +154h and calls its entry 44, RSSetViewports - read).
+- **The interface's blend rules write no alpha.** Measured (`win-hud-room-hub` of
+  19:15, `win-fusionfix-hub`): no blending with colours only; source alpha over
+  inverse source alpha with colours only; source alpha plus one (added light) with
+  colours only. On a frame emptied to transparent the alpha stays clear under the
+  letters (`win-hud-room-hub` of 19:11).
+- **The pause menu** (Escape in the Paladin): SMI Map, Settings, Extras, Customize
+  Gear, Quit to Desktop, Resume Game; Settings lists Difficulty to Restart Story, and
+  the Fusion Fix adds Plugins at its end (seen: `win-fusionfix-menu`).
+
 ## The interface: marks on the world
 
 What the interface draws on a point of the world - a mark on a person, an objective -
@@ -444,3 +464,39 @@ where BlacklistVR relies on it:
 - Mouse look arrives as `IK_MouseX` / `IK_MouseY` axis events through
   `UWindowsViewport::CauseInputEvent` (vtable +78h): the player's vertical look input
   is dropped there, and the plugin's own key is read there.
+
+## Beside the Fusion Fix built from its source
+
+WidescreenFixesPack master `f10753b` of 2026-11-28 (FusionFixUtils `8e9051c`), built
+here with Visual Studio 2022 (upstream builds with 2026), run in the harness in place
+of the player's Fusion Mod. Read in its source and met in runs:
+
+- It finds functions by patterns that begin at their first bytes and takes the first
+  match without a check: a function whose entry already holds a jump it does not find,
+  and the game ends (measured, `win-fusionfix-hub` of 19:27).
+- Places both plugins are at: the four scene constructors' entries (it reworks the
+  field of view for the frame's shape; with BlacklistVR's in front of it the eye's
+  came out narrower, `win-fusionfix-hub` of 19:39), Letterbox, SetRes, InitialRenderer
+  and ValidateResolution's entries, the reticle's place (`0x00D4CB80`), the viewport's
+  input update at `0x01AF39F9` (its hook stands exactly where BlacklistVR taps the
+  tick's start), `CauseInputEvent`'s vtable slot, and Present.
+- Present: it wraps `D3D11CreateDeviceAndSwapChain` and puts an inline hook into
+  whatever function the swap chain's Present entry holds when that returns; its hook
+  holds every present to its frame limit (`MAIN.FPSLimit`, 60 by default). Measured:
+  15 ticks a second with BlacklistVR's own function hooked that way, 60 with the swap
+  chain's hooked and one present a tick, 75 of the stand-in's 75 with the monitor
+  given every second picture (`win-fusionfix-hub` of 19:34, 19:36, 19:39).
+- `MAIN.PauseOnFocusLoss` (on by default) pauses the world while the game's window is
+  not in front: on the harness's desktop the Paladin's loading screen never ended
+  (`win-fusionfix-hub` of 19:32).
+- The HUD: in the game its viewport stays the whole frame, the stage is the frame's
+  middle and the HUD's panels are moved out towards the frame's edges (the Paladin's
+  prompt at 84 hundredths of a 2986x3020 frame's height); in menus and loading screens
+  it cuts the viewport to the stage as the Fusion Mod does (measured:
+  `win-fusionfix-hub`, `win-fusionfix-plane`).
+- Its settings are in `SplinterCellBlacklist.FusionFix.cfg`, which it writes itself;
+  the Fusion Mod's `.ini` is not read.
+- Its "Plugins" entry finds a plugin by the export `AsiSettings_GetApi` among all
+  loaded modules each time it is opened, and shows what the description in the
+  module's resources offers for a menu: switches, choices, numbers with a step,
+  actions (read; seen: `win-fusionfix-menu`).

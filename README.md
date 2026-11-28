@@ -40,6 +40,7 @@ To remove it, delete the three files. Without a headset the game runs as before.
 | `HeadAim` | 1: you aim where you look; mouse and stick move the camera round Sam. 0: the mouse aims as in the flat game |
 | `CameraUpDown` | 1: mouse or stick up and down carry the camera higher or lower; the picture stays level. 0: up and down do nothing |
 | `Hud` | 1 puts the HUD and the menus on a screen floating in front of you |
+| `HudInRoom` | 1: the HUD stands still where you last recentered, like a screen in the room; the crosshair and the marks on people are drawn on it where you look. Where you look past its edge, a small dot shows where a shot goes. 0: the HUD follows your head |
 | `HudDistance`, `HudWidth`, `HudLower` | that screen: metres away, degrees wide, degrees below straight ahead |
 | `MenuScreen` | 1: menus, films and loading screens are shown on a cinema screen that stands still in front of you, where you last recentered; the world goes dark for as long. 2: they stay inside the 3D picture on a plane that keeps its place for small head turns but tilts with your head. 0: they follow your head like the HUD |
 | `RecenterKey` | makes where you look "straight ahead" (default F9). The game's window has to have the keyboard |
@@ -48,6 +49,23 @@ To remove it, delete the three files. Without a headset the game runs as before.
 | `RenderScale` | sharpness against speed: 1 is full size, 0.7 about half the work |
 | `Antialiasing`, `AmbientOcclusion` | the game's own two settings while VR runs, in the game's numbers. The defaults (1 and 0) are the cheap ones: the game's best (5 and 23) took a Pimax Dream Air from 90 to 30 pictures a second. -1 keeps what you set in the game |
 | `WorldUnitsPerMetre` | how large the world feels |
+
+### In the game's own menu
+
+BlacklistVR describes its settings the way ThirteenAG's ASI Settings asks for. A Fusion
+Fix that has the "Plugins" entry shows them in the game: pause menu, Settings, Plugins,
+BlacklistVR. Most take effect at once; the menu says which need a restart. "Recenter"
+is there too.
+
+That entry is in the Fusion Fix's source, not yet in the version you can download
+(looked at on 2026-11-28). Until it is released the settings are changed in the file.
+
+With that Fusion Fix, two of its own settings matter in VR:
+
+- Its frame limit (60 by default) would hold the headset to 60 pictures a second.
+  BlacklistVR notices and sends fewer pictures to the monitor instead; the headset
+  keeps its rate. Setting the limit to 0 gives the monitor every picture back.
+- "Pause on focus loss" stops the game when its window is not the one in front.
 
 ## For developers
 

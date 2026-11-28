@@ -73,6 +73,38 @@ inline HudRect LayerViewport(const HudRect& found, bool hookedBeforeUs, UInt32 f
 	return StageRect(frameWidth, frameHeight, stageAspect);
 }
 
+// What the layer's picture is, and how wide the layer is against the stage.
+//   - The stage's shape (the game's own way, or a plugin that cuts the
+//     viewport to the stage): the picture is the stage's part of the frame,
+//     the layer as wide as the stage.
+//   - The frame's shape (the Fusion Fix in the game: the viewport stays the
+//     whole frame, the stage is its middle, and the HUD's panels are moved
+//     out towards the frame's edges - MEASURED: the Paladin's prompt lay at
+//     84 hundredths of a 2986x3020 frame's height, below the stage's part of
+//     it, and the stage's part alone was empty, run win-fusionfix-hub of
+//     19:39): the picture is the whole frame. The stage is still as wide as
+//     set: across the whole width of a frame narrower than the stage, and the
+//     middle of a wider one, which is wider than the stage by the ratio of
+//     the two shapes.
+struct LayerPicture {
+	HudRect part;              // of the frame, pixels
+	float widthFactor = 1.0f;  // the layer's width over the stage's
+};
+
+inline LayerPicture PictureFor(HudShape shape, UInt32 frameWidth, UInt32 frameHeight, float stageAspect) {
+	LayerPicture picture;
+	if (shape == HudShape::Stage || frameWidth == 0 || frameHeight == 0) {
+		picture.part = StageRect(frameWidth, frameHeight, stageAspect);
+		return picture;
+	}
+	picture.part.width = static_cast<SInt32>(frameWidth);
+	picture.part.height = static_cast<SInt32>(frameHeight);
+	const float stage = stageAspect > 1e-3f ? stageAspect : 16.0f / 9.0f;
+	const float frame = static_cast<float>(frameWidth) / static_cast<float>(frameHeight);
+	picture.widthFactor = frame > stage ? frame / stage : 1.0f;
+	return picture;
+}
+
 // Whether this render gives the layer its picture: its world was kept aside
 // (so what is in the frame is the interface alone), and no render of the
 // tick has given one yet.

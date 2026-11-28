@@ -25,6 +25,7 @@
 #include "vr/HudLayer.h"
 #include "vr/HudPlacement.h"
 #include "vr/Runtime.h"
+#include "vr/SceneFov.h"
 #include "vr/StereoPlan.h"
 #include "vr/TickTimes.h"
 #include "vr/ViewNotes.h"
@@ -42,15 +43,12 @@ using game::ViewInfo;
 using GetEngineFn = void*(__cdecl*)();
 using RenderViewportFn = void(__cdecl*)(ViewInfo*);
 using SubmitViewFn = void(__cdecl*)(ViewInfo*, void*, void*);
-// thiscall, the node in ecx; the replacement is fastcall with edx unused.
-using SceneNodeFn = void*(__thiscall*)(void*, void*, void*, const Vector*, const Rotator*, float, float, float, float);
 using RenderFrameFn = char(__cdecl*)(void*, void*);
 using VoidFn = void(__cdecl*)();
 
 GetEngineFn g_getEngine = nullptr;
 RenderViewportFn g_renderViewport = nullptr;
 SubmitViewFn g_submitView = nullptr;
-SceneNodeFn g_sceneNode = nullptr;
 RenderFrameFn g_renderFrame = nullptr;
 VoidFn g_flipQueues = nullptr;
 VoidFn g_advanceFrame = nullptr;
@@ -95,6 +93,7 @@ struct TickState {
 	UInt32 layerTick = 0;         // the tick of its last picture
 	UInt32 keepRefused = 0;       // renders in a row whose frame could not be taken
 	bool layerGivenUp = false;    // too many of them: the interface goes with the head this session
+	HudShape layerShape = HudShape::Stage;  // how the interface's viewport was found in this render
 	bool headValid = false;
 	openvr::HmdMatrix34 headMatrix{};
 	Pose headRelative;            // the head against the recenter reference
@@ -103,14 +102,11 @@ struct TickState {
 	Vec3 referencePosition;
 
 	bool draining = false;        // inside the render of what was queued before this eye
-	bool eyeFovActive = false;    // inside SubmitView for an eye
-	float eyeFov = 90.0f;
 	UInt32 frameWidth = 0;        // the frame the eye's view was last submitted for
 	UInt32 frameHeight = 0;
 	bool flatOnPlane = false;     // a frame outside the eye render has its interface on the plane
 	HudShape flatShape = HudShape::Stage;
 	Vec3 flatCentre{0.0f, 0.0f, -2.0f};  // where its plane's middle was put, in the head's axes
-	float pixelAspect = 1.0f;     // the last eye camera's (the camera scene, +300h)
 
 	openvr::HmdMatrix34 submittedWith[2] = {};  // the head pose each eye's view was last submitted with
 	UInt32 submittedTick[2] = {0, 0};           // and the tick that was in
@@ -131,7 +127,7 @@ render::MirrorPace g_mirror;  // how many of the pictures the monitor gets
 // (vr/EyeProjection.h).
 CentredFrustum RenderedFrustum(UInt32 width, UInt32 height) {
 	const HeadsetInfo& headset = Headset();
-	const float shape = height > 0 ? static_cast<float>(width) * g.pixelAspect / static_cast<float>(height) : 1.0f;
+	const float shape = height > 0 ? static_cast<float>(width) * EyeScene().pixelAspect / static_cast<float>(height) : 1.0f;
 	return FitToFrame(CoveringFrustum(headset.projection[0], headset.projection[1]), shape);
 }
 
@@ -365,6 +361,8 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 	g.inTick = true;
 	g.thread = GetCurrentThreadId();
 	g.viewport = info->viewport;
+	EyeScene().thread = g.thread;
+	EyeScene().viewport = g.viewport;
 	const UInt64 started = TickClock();
 	BeginTick();
 	UInt64 mark = TickClock();
@@ -487,45 +485,22 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 		                                                static_cast<UInt32>(height > 0 ? height : 0));
 		WriteProjection(viewport, {0, 0, 0, projection.left, projection.right, projection.top, projection.bottom,
 		                           projection.fullX, projection.fullY, 0});
-		g.eyeFov = FovDegrees(rendered);
-		g.eyeFovActive = true;
+		// The scene built for this view gets that field of view (vr/SceneFov.h).
+		// The flush is a view nobody is shown, submitted only to bring the view
+		// before it out (vr/StereoPlan.h): nothing of the world has to be drawn
+		// for it.
+		EyeScene().degrees = FovDegrees(rendered);
+		EyeScene().nearOnly = g.view == kViewFlush && g_settings.cheapFlush;
+		EyeScene().active = true;
 		NoteFrustum(width, height, rendered, headset);
 	}
 
 	g_submitView(info, views, renderTarget);
 
-	g.eyeFovActive = false;
+	EyeScene().active = false;
 	WriteProjection(viewport, projection);
 	info->location = location;
 	info->rotation = rotation;
-}
-
-void* __fastcall SceneNodeHook(void* node, void*, void* viewport, void* actor, const Vector* origin,
-                               const Rotator* rotation, float fov, float fov2, float nearPlane, float farPlane) {
-	if (!g.eyeFovActive || viewport != g.viewport || !(fov > 0.0f) || GetCurrentThreadId() != g.thread) {
-		return g_sceneNode(node, viewport, actor, origin, rotation, fov, fov2, nearPlane, farPlane);
-	}
-	// The field of view both eyes are rendered with (SubmitViewHook); the
-	// second field of view keeps its ratio to the first.
-	fov2 *= g.eyeFov / fov;
-	if (g.view == kViewFlush && g_settings.cheapFlush) {
-		// The flush is a view nobody is shown, submitted only to bring the
-		// view before it out (vr/StereoPlan.h). It sees as far as its near
-		// plane and a little: nothing of the world has to be drawn for it.
-		farPlane = FlushFarPlane(nearPlane);
-	}
-	void* built = g_sceneNode(node, viewport, actor, origin, rotation, g.eyeFov, fov2, nearPlane, farPlane);
-	// The engine derives the height of the frustum from the frame's shape and
-	// this pixel aspect; the next frame's frustum is fitted with it.
-	const float pixelAspect = Field<float>(node, game::kSceneNodePixelAspect);
-	static bool s_noted = false;
-	if (pixelAspect > 0.01f && (pixelAspect != g.pixelAspect || !s_noted)) {
-		s_noted = true;
-		BLVR_LOG("VR: the eye camera's pixel aspect is %.4f (was taken as %.4f) - its frame is %dx%d", pixelAspect,
-		         g.pixelAspect, Field<SInt32>(node, game::kSceneNodeSizeX), Field<SInt32>(node, game::kSceneNodeSizeY));
-		g.pixelAspect = pixelAspect;
-	}
-	return built;
 }
 
 HudPlane InterfacePlane() {
@@ -616,6 +591,8 @@ bool DrawForLayer(SInt32& x, SInt32& y, SInt32& width, SInt32& height) {
 	}
 	const HudRect found{x, y, width, height};
 	const HudRect rect = LayerViewport(found, g_hudHookedBefore, g.frameWidth, g.frameHeight, InterfacePlane().aspect);
+	g.layerShape = ShapeFor(g_hudHookedBefore, x == 0 && y == 0 && width == static_cast<SInt32>(g.frameWidth) &&
+	                                               height == static_cast<SInt32>(g.frameHeight));
 	static HudRect s_found{-1, -1, -1, -1};
 	if (s_found.x != x || s_found.y != y || s_found.width != width || s_found.height != height) {
 		s_found = found;
@@ -628,19 +605,20 @@ bool DrawForLayer(SInt32& x, SInt32& y, SInt32& width, SInt32& height) {
 }
 
 // The frame of a render whose world was kept aside holds the interface
-// alone: the stage's part of it becomes the layer's picture, which the
-// runtime draws ahead of the recenter reference.
+// alone: its part of the frame (vr/HudLayer.h, PictureFor) becomes the
+// layer's picture, which the runtime draws ahead of the recenter reference.
 void GiveLayer(void* swapChain) {
 	const HudPlane plane = InterfacePlane();
-	const HudRect part = StageRect(g.frameWidth, g.frameHeight, plane.aspect);
-	void* picture = render::CaptureLayer(swapChain, static_cast<UInt32>(part.x), static_cast<UInt32>(part.y),
-	                                     static_cast<UInt32>(part.width), static_cast<UInt32>(part.height));
+	const LayerPicture layer = PictureFor(g.layerShape, g.frameWidth, g.frameHeight, plane.aspect);
+	void* picture = render::CaptureLayer(swapChain, static_cast<UInt32>(layer.part.x), static_cast<UInt32>(layer.part.y),
+	                                     static_cast<UInt32>(layer.part.width), static_cast<UInt32>(layer.part.height));
 	if (picture == nullptr) {
 		return;
 	}
 	g.layerGiven = g.layerEver = true;
 	g.layerTick = g.tick;
-	ShowLayer(picture, EyeBounds{}, ScreenInRoom(plane, g.referenceYaw, g.referencePosition), ScreenWidthMetres(plane));
+	ShowLayer(picture, EyeBounds{}, ScreenInRoom(plane, g.referenceYaw, g.referencePosition),
+	          ScreenWidthMetres(plane) * layer.widthFactor);
 }
 
 // Where the renderer is about to set the interface's viewport, inside an
@@ -954,9 +932,7 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		mem::InstallEntryDetour("SubmitView", sites.Get(game::Site::SubmitView), game::kSubmitViewEntry,
 		                        sizeof(game::kSubmitViewEntry), reinterpret_cast<void*>(&SubmitViewHook),
 		                        reinterpret_cast<void**>(&g_submitView)) &&
-		mem::InstallEntryDetour("SceneNodeFov2NearFar (VR)", sites.Get(game::Site::SceneNodeFov2NearFar),
-		                        game::kSceneNodeEntry, game::kSceneNodeEntryLength,
-		                        reinterpret_cast<void*>(&SceneNodeHook), reinterpret_cast<void**>(&g_sceneNode)) &&
+		InstallSceneFov(sites) &&
 		mem::InstallEntryDetour("RenderFrame", sites.Get(game::Site::RenderFrame), game::kRenderFrameEntry,
 		                        sizeof(game::kRenderFrameEntry), reinterpret_cast<void*>(&RenderFrameHook),
 		                        reinterpret_cast<void**>(&g_renderFrame));

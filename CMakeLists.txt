@@ -44,6 +44,7 @@ add_library(BlacklistVR SHARED
 	src/vr/FrameHooks.cpp
 	src/vr/GazeHooks.cpp
 	src/vr/Runtime.cpp
+	src/vr/SceneFov.cpp
 	src/vr/TickTimes.cpp
 	src/vr/ViewNotes.cpp
 	assets/settings/BlacklistVR.rc

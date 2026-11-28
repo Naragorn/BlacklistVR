@@ -198,6 +198,28 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   are then the screen's picture, the part the screen shows (`screen-NN.png`).
   `tools/pads/map.txt` with `tools/poses/menu.txt` opens the Paladin's map and looks
   over it (`win-screen`).
+- **The interface's layer** (`[VR] HudInRoom`): the plugin's dumps then come with the
+  layer's picture and its alpha as a grey picture (`hud-NN.png`, `hud-NN-alpha.png`;
+  white is opaque) beside the eyes' pictures, which hold the world alone. The stand-in
+  runtime's log names each overlay by its key (`blacklistvr.screen`, `.hud`,
+  `.reticle`). `tools/pads/aim-hold.txt` with `tools/poses/hud-room.txt` aims in the
+  mission while the head looks about (`win-hud-room`). What an eye sees with the layer
+  over the world is not made in the harness: the runtime puts the two together.
+- **Beside another build of a plugin:** `--without NAME` leaves a file of the player's
+  scripts folder out of the mirror (`*` and `?` allowed), `--file` brings a file or a
+  whole folder. Beside the Fusion Fix built from its source:
+  `--without SplinterCellBlacklist.FusionMod.* --file <its .asi> --file <its folder>
+  --plugin-ini SplinterCellBlacklist.FusionFix.cfg:MAIN.PauseOnFocusLoss=0` - without
+  the last the game's world stays paused on a desktop where its window is never in
+  front. Into BlacklistVR's settings in the game's menu, from the Paladin (the keys'
+  seconds are four behind the log's): Escape, Down, Enter (Settings), Up (Plugins, the
+  last entry), Enter, Down, Enter (BlacklistVR) - `win-fusionfix-menu`.
+- **The plugin's settings interface** is tested with the built plugin itself: the
+  tests configured with `-DBLVR_PLUGIN=<path to BlacklistVR.asi>` load it into a test
+  program from a folder of its own and use it as a menu host does
+  (`tests/PluginApiTest.cpp`). The specification's own validator
+  (FusionFixUtils, `asi-settings-validate`) finds nothing in
+  `assets/settings/settings.json` and its texts (run by hand, 2026-11-28).
 - **A run ended from outside** (its process killed) cannot put the player's files
   back: the game writes `videoSettings.ini` in the player's Documents as it starts.
   The files as they were are on disk for the length of a run

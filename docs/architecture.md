@@ -166,12 +166,33 @@ interface viewport becomes the plane's rectangle in that eye's picture
 tap is planted only once a runtime runs, so that without a headset the Fusion Mod
 finds the site as the game left it.
 
-The game's own interface over the world goes with the head: its reticle is the aim.
-What the interface draws on a point of the world - a mark on a person, an objective -
-it places where the game's own camera sees the point; on a plane that goes with the
-head that means nothing, so the place it is told is where the point lies on the plane
-as the head sees it (game/Sites.h, WorldToViewport; `vr/HudPlacement.h`,
-PointOnStage), and the mark stands on the thing it marks.
+The game's own interface over the world - the HUD - stands in the room
+(`[VR] HudInRoom=1`, the default; `vr/HudLayer.h`), ahead of the recenter reference,
+on a layer the runtime draws itself (an overlay, as the screen for menus below). A
+rectangle of an eye's picture cannot do that: it goes with the head or tilts with it.
+So the interface is taken out of the eyes' pictures:
+
+- where the renderer is about to draw the interface (game/Sites.h, HudViewport), in
+  the render's own frame, not the one of what was queued before (docs/engine.md), the
+  frame so far - the world - is copied as the eye's picture and the frame is emptied
+  to transparent (`render/EyeTargets.h`, KeepWorld);
+- the interface is drawn alone, across the stage's part of the frame. Its blend rules
+  write no alpha; each one the renderer sets is swapped for one with the same colours
+  and an alpha that adds up to the cover (`render/LayerBlend.h`, `render/BlendSwap.h`:
+  the device context's OMSetBlendState is replaced while the interface is drawn);
+- where the render presents, that part of the frame is copied to a texture the
+  compositor can open and handed to the layer. One picture a tick; the monitor gets
+  the world without the interface.
+
+What belongs to the head is told to the interface as a place ON that standing stage: a
+mark on a person or an objective goes where the line from the head to its point meets
+the stage (game/Sites.h, WorldToViewport), the reticle where the head's line of sight
+does (ReticlePlace; `vr/HudPlacement.h`, PointOnStandingStage). Past the stage's edge
+the interface cannot draw a reticle, and the plugin shows a dot of its own, fixed to
+the head (`vr/ReticleDot.h`, a third overlay). A layer the runtime refuses, a frame
+that cannot be taken three renders in a row, or `HudInRoom=0`: the interface is on a
+plane inside the eyes' pictures that goes with the head, as before, with the reticle
+in its middle and the marks where the head sees their points (PointOnStage).
 
 A scene that covers the game - a menu, a dialog, a loading screen; the interface's
 manager says when (game/Sites.h, CoveredScenes) - is shown on a screen in the room
@@ -195,14 +216,58 @@ tilts with the head - and where the head has turned further than the picture rea
 (some 20 degrees to a side with the default width) it comes along. A viewport can be
 neither tilted nor a trapezium.
 
+## When the hooks go in
+
+The loader loads every plugin of the scripts folder in one go, before the game's own
+code runs on, and each plugin finds its places in the game's code as it is loaded.
+"BlacklistVR.asi" is loaded before "SplinterCellBlacklist.FusionFix.asi", and the
+Fusion Fix finds functions by their first bytes: with BlacklistVR's jumps already in
+them the game ended six seconds after its start (`win-fusionfix-hub` of 19:27). So
+BlacklistVR changes nothing of the game's code while it is loaded. It resolves its
+sites, points a few slots of the game's import table at thunks (data, not code;
+`platform/GameStart.h`), and installs everything at the first call the game's own code
+makes through one of them. By then every plugin has looked.
+
+What another plugin has put where BlacklistVR wants to be is kept:
+
+- a jump at a function's entry: BlacklistVR's detour goes in front of it
+  (`core/EntryPlan.h`);
+- a jump in the middle of a function, at a tap's site: the tap goes in front of it
+  (`core/TapStub.h`, BuildTapStubBefore) - the Fusion Fix has one exactly where the
+  tick's start is tapped;
+- the eye's field of view is put into the camera scene's constructor behind its first
+  five bytes, so that it comes after a hook at the entry (`vr/SceneFov.h`): the Fusion
+  Fix reworks the field of view there for the frame's shape, and the eye's must be the
+  last word;
+- Present is hooked at the game's next step after the device was made
+  (`render/DeviceHook.cpp`), so that a plugin that wraps the device's making and hooks
+  Present there finds the swap chain's own;
+- a present that holds the game - another plugin's frame limiter, a forced monitor
+  sync - costs the monitor pictures, not the headset (`render/MirrorPace.h`).
+
+## The settings from outside
+
+`core/SettingsTable.h` is one table of the `[VR]` keys with what each may hold. From it
+come the description built into the plugin (resource `ASISETTINGS`/`SETTINGS`;
+`assets/settings/settings.json` is what the table describes, held together by a test),
+its texts (`ASISETTINGS_TEXT`/`en`, `de`) and the two ways through the plugin's export
+`AsiSettings_GetApi` (ASI Settings 1.0, github.com/ThirteenAG/FusionFixUtils;
+`core/SettingsApi.h`): a value as text, and a text checked and taken as a value. A
+value set is written to its own line of BlacklistVR.ini - the rest of the file stays,
+its comments too (the specification's "updating in place", which it allows; a full
+write in its reference form would replace the file's own comments) - and taken by the
+game's thread at its next tick. A setting that needs a new start says so in the
+description and keeps the session's value until then. Not done: the specification's
+other places for the file when the game's folder cannot be written.
+
 ## Module map
 
 | Folder | What |
 | --- | --- |
-| `src/core` | patterns, detours and taps (byte generation tested apart from installing), the frame-pointer stack walk, the log, the settings |
+| `src/core` | patterns, detours and taps (byte generation tested apart from installing), the frame-pointer stack walk, the log, the settings, their table and their interface for menus and editors |
 | `src/game` | the site table, the engine's offsets and value types, the running executable's image |
-| `src/platform` | the import-table hook, paths |
-| `src/render` | the Direct3D 11 device and Present hook, the eye textures, the bitmap dump |
+| `src/platform` | the import-table hook, the wait for the game's first step, paths |
+| `src/render` | the Direct3D 11 device and Present hook, the eye textures, the interface's layer and its blend rules, how many pictures the monitor gets, the bitmap dump |
 | `src/vr` | the OpenVR interface mirror and session, the pose and projection arithmetic, the tick plan, the director, head-gaze aiming and its hooks, the interface's plane, the frame's size and the game's video options |
 | `src/probe` | reconnaissance: who builds scenes, the view steps, a tape of a few frames, the camera probe, the access watch (who writes and reads a field, by the processor's debug registers) |
 | `tools` | the harness and its stand-in runtime, the executable readers |

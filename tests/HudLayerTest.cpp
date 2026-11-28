@@ -59,6 +59,24 @@ void TestViewport() {
 	Check(rect.width == 0 && rect.height == 0, "no frame: nothing");
 }
 
+void TestPictureShape() {
+	std::printf("What the layer's picture is\n");
+	const float stage = 16.0f / 9.0f;
+	LayerPicture picture = PictureFor(HudShape::Stage, 2986, 3020, stage);
+	Check(picture.part.x == 0 && picture.part.y == 670 && picture.part.width == 2986 && picture.part.height == 1680 &&
+	          picture.widthFactor == 1.0f,
+	      "the stage's shape: the stage's part of the frame, as wide as the stage");
+	picture = PictureFor(HudShape::Frame, 2986, 3020, stage);
+	Check(picture.part.x == 0 && picture.part.y == 0 && picture.part.width == 2986 && picture.part.height == 3020,
+	      "the frame's shape: the whole frame - the HUD's panels lie out towards its edges");
+	Check(picture.widthFactor == 1.0f, "a frame narrower than the stage: the stage goes across it, the layer is as wide");
+	picture = PictureFor(HudShape::Frame, 3440, 1440, stage);
+	Check(picture.part.width == 3440 && picture.part.height == 1440 && std::fabs(picture.widthFactor - 1.34375f) < 1e-5f,
+	      "a wider one: the stage is its middle, the layer wider by the ratio of the shapes");
+	picture = PictureFor(HudShape::Frame, 0, 0, stage);
+	Check(picture.part.width == 0 && picture.part.height == 0 && picture.widthFactor == 1.0f, "no frame: nothing");
+}
+
 void TestPicture() {
 	std::printf("Which render gives the layer its picture\n");
 	Check(GivesLayer(true, false), "the world was kept aside, none given this tick: this one");
@@ -92,6 +110,7 @@ void TestDot() {
 int main() {
 	TestWay();
 	TestViewport();
+	TestPictureShape();
 	TestPicture();
 	TestDot();
 	if (g_failures != 0) {
