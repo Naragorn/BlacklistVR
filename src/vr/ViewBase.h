@@ -1,0 +1,148 @@
+#pragma once
+
+#include <cmath>
+
+#include "core/Types.h"
+#include "game/EngineTypes.h"
+
+namespace blvr::vr {
+
+// Where the eyes' views stand: the game's camera place, or nearer to the
+// player's figure than that ([VR] CameraDistance, CameraHeight).
+//
+// The game's camera follows the figure from some metres behind and beside it.
+// In a headset that reads as watching from afar. The view can stand nearer:
+// the camera's place moved FORWARD ALONG THE CAMERA'S OWN HEADING, by a share
+// of how far ahead of it the figure stands, and raised or lowered. It keeps
+// its place beside the figure - the over-the-shoulder view - and comes up
+// level with it rather than onto it.
+//
+// Not towards the figure's own place: that is the place of its actor, and in
+// a move the game animates - the entry over a fence, a takedown - the body is
+// drawn up to metres away from it. MEASURED: moved halfway to the actor's
+// place the view stood in the figure's legs during the mission's entry (run
+// win-closer of 18:21). Along the camera's line of sight nothing stands in the
+// way that the camera was not already looking past.
+//
+// The game's own camera stays where it is - it still collides, swings and
+// aims as the game wants; only where the picture is taken from changes, and
+// with it where a shot's line starts and what the interface's marks are
+// reckoned from (vr/GazeHooks.h, ViewBaseFor).
+//
+// Nearer only: a view further back than the game's camera could stand in a
+// wall, which the game's camera never does. Never nearer than kNearestView
+// behind the figure unless the game's own camera is (aiming over the
+// shoulder, in a tight corner). A camera far from the figure is not the one
+// behind it - a film's, a map's - and is left as it is; so is one the figure
+// stands behind.
+//
+// Only while the game's camera is the one that follows the figure
+// (FollowsFigure). In a shot the game directs - the entry over a fence, a
+// film - the camera stands where the shot was set up, and a step forward from
+// there ends in whatever the shot looks at. MEASURED (run win-closer of
+// 18:38): in the mission's entry the view, 1.6 m ahead of the camera, stood in
+// the fence's wire. When the camera becomes the figure's again the view goes
+// forward over kEaseInSeconds rather than at once; into a directed shot it
+// goes back at once - the game cuts there itself.
+//
+// Pure; tests/ViewBaseTest.cpp.
+
+// What the game's camera is doing, as its object says (game/EngineLayout.h,
+// kCameraState).
+struct CameraDoing {
+	bool known = false;
+	SInt32 kind = -1;
+	SInt32 mode = -1;
+};
+
+// The kinds (game/EngineLayout.h has what was measured of them).
+constexpr SInt32 kCameraOfFigure = 2;  // the camera that follows the figure: standing, walking, aiming
+constexpr SInt32 kCameraBetween = 4;   // between two others, and the one at rest after a directed shot
+// Modes of the figure's kind that are a film's all the same (READ: Fusion Fix
+// CameraFrame.ixx, Cinematic; not met in a run).
+constexpr SInt32 kFirstFilmMode = 248;
+constexpr SInt32 kLastFilmMode = 250;
+
+// How long the kind between two cameras keeps what was said before it. Where
+// one of the figure's cameras gives way to another it lasts 0.1 to 0.3 s
+// (MEASURED: aiming begun and let go, run win-closer-state of 18:56). After a
+// directed shot it STAYS, with the camera at rest behind the figure, until the
+// player moves (measured: 21 s, to the first push of the stick); the camera
+// has come back from the shot's place within a second of it.
+constexpr float kBetweenSettles = 1.0f;
+
+// Whether the camera is the one that follows the figure. `before`: what this
+// said in the tick before. `secondsInKind`: how long the camera has been of
+// this kind. Between two cameras it stays what it was - the view does not go
+// back and forth where aiming begins or ends - and after kBetweenSettles the
+// camera counts as the figure's.
+inline bool FollowsFigure(const CameraDoing& doing, bool before, float secondsInKind) {
+	if (!doing.known) {
+		return false;
+	}
+	if (doing.kind == kCameraBetween) {
+		return before || secondsInKind >= kBetweenSettles;
+	}
+	return doing.kind == kCameraOfFigure && (doing.mode < kFirstFilmMode || doing.mode > kLastFilmMode);
+}
+
+constexpr float kEaseInSeconds = 0.4f;
+
+// How much of the nearer view is in effect, 0 to 1, a tick of `seconds` on:
+// up over kEaseInSeconds while the camera follows the figure, none at once
+// when it does not.
+inline float CloserShare(float share, bool follows, float seconds) {
+	if (!follows) {
+		return 0.0f;
+	}
+	if (!(seconds > 0.0f)) {
+		return share;
+	}
+	const float next = share + seconds / kEaseInSeconds;
+	return next > 1.0f ? 1.0f : next;
+}
+
+struct CloserView {
+	float distance = 1.0f;  // of the camera's distance behind the figure; 1: the game's own
+	float raise = 0.0f;     // metres up (down: negative)
+	float share = 1.0f;     // how much of both is in effect (CloserShare)
+};
+
+constexpr float kNearestView = 0.70f;   // metres behind the figure, along the camera's heading
+constexpr float kFigureReach = 8.0f;    // metres: a camera further from the figure is not the one that follows it
+constexpr float kLeastDistance = 0.30f; // the smallest factor taken
+
+inline bool ViewIsCloser(const CloserView& closer) { return closer.distance < 0.999f || closer.raise != 0.0f; }
+
+// camera, figure: places in the world's units. heading: the camera's own,
+// radians (x ahead, y to the right of heading 0, as the engine has it).
+// figureKnown: the figure's place could be read.
+inline game::Vector ViewBase(const game::Vector& camera, float heading, const game::Vector& figure, bool figureKnown,
+                             const CloserView& closer, float unitsPerMetre) {
+	game::Vector base = camera;
+	if (!figureKnown || !(unitsPerMetre > 0.0f) || !ViewIsCloser(closer) || !(closer.share > 0.0f)) {
+		return base;
+	}
+	const float share = closer.share > 1.0f ? 1.0f : closer.share;
+	const float dx = figure.x - camera.x, dy = figure.y - camera.y;
+	if (std::sqrt(dx * dx + dy * dy) > kFigureReach * unitsPerMetre) {
+		return base;
+	}
+	base.z += closer.raise * unitsPerMetre * share;
+	const float aheadX = std::cos(heading), aheadY = std::sin(heading);
+	const float ahead = dx * aheadX + dy * aheadY;  // how far ahead of the camera the figure stands
+	const float factor = closer.distance < kLeastDistance ? kLeastDistance : (closer.distance > 1.0f ? 1.0f : closer.distance);
+	const float nearest = kNearestView * unitsPerMetre;
+	float kept = ahead * factor;
+	if (kept < nearest) {
+		kept = ahead < nearest ? ahead : nearest;
+	}
+	const float forward = (ahead - kept) * share;
+	if (forward > 0.0f) {
+		base.x += aheadX * forward;
+		base.y += aheadY * forward;
+	}
+	return base;
+}
+
+}  // namespace blvr::vr

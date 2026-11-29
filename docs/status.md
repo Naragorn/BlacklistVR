@@ -1,6 +1,6 @@
 # Status
 
-As of 2026-11-28, 23:00. "Measured" means a harness run named here shows it (the runs
+As of 2026-11-29, 19:30. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
 **Seen in a headset four times** (the player, Pimax Dream Air). 2026-11-27, 20:21: a
@@ -197,6 +197,20 @@ of the morning were made on Linux.
   eye - the layer is told twice its width, after one report of how SteamVR sizes such
   a picture (`vr/OpenVRTypes.h`; `[Debug] StereoLayerWidth` if it comes out twice too
   large or small) - and marks on people, which no harness run has.
+- **The view nearer to the figure** (`[VR] CameraDistance`, `CameraHeight`, option A of
+  docs/spec-first-person.md, the player's choice; `win-closer` with 0.5 and -0.15 m
+  against `win-closer-off`, the same mission, keys and pad script
+  `tools/pads/walk-aim.txt`). The view stands ahead of the camera by half of how far
+  the figure is ahead of it and 15 cm lower: 0.91 m at rest (camera 1.82 m from the
+  figure), 1.07 m walking (2.18 m), 0.95 m standing (1.96 m), 0.57 m aiming (1.34 m,
+  where 70 cm behind the figure is the nearest it goes). In the mission's entry, a
+  shot the game directs, it stays the camera's; a second after it the view goes
+  forward over 0.4 s. The aim's trace starts where the view stands: told yaw 17829,
+  pitch -1820 while aiming, it struck at 17828, -1820 as seen from there. 71 to 75
+  ticks a second in both runs, the same in each stretch. **Not seen in a headset.**
+  Not looked at: tight places, cover, climbing, takedowns - which kinds of camera
+  they are is not known, and a kind not met counts by the Fusion Fix's reading. With
+  the camera high above the figure, nearer also means looking down more steeply.
 - **The settings in the game's own menu** (`win-fusionfix-menu`, beside the Fusion Fix
   built from its source): the pause menu's Settings end with "Plugins", which lists
   the Fusion Fix and BlacklistVR; BlacklistVR has the pages View, Aiming, HUD and
@@ -289,7 +303,8 @@ of the morning were made on Linux.
    people, which is what marks at the layer's depth do; they are at their points'
    depth now (above), **not yet seen in a headset**.
 2. **First person?** A draft for the decision is docs/spec-first-person.md: not as a
-   port; perhaps as a view to switch to; a rough toggle to play with first.
+   port; perhaps as a view to switch to. The player chose its option A, the view
+   nearer to the figure (above); the first-person toggle is not built.
 3. **The settings menu for the player**: it needs the Fusion Fix built from its
    source in the player's game in place of the Fusion Mod of 2024 - the player's
    step to take - or a release of the Fusion Fix with the "Plugins" entry (none yet:

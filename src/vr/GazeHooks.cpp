@@ -15,6 +15,7 @@
 #include "vr/GazeAim.h"
 #include "vr/HudPlacement.h"
 #include "vr/Runtime.h"
+#include "vr/ViewBase.h"
 
 namespace blvr::vr {
 namespace {
@@ -107,6 +108,14 @@ struct GazeTick {
 };
 GazeTick g;
 
+// What the game's camera is doing in this tick (game/EngineLayout.h,
+// kCameraState), read at the tick's start; whether that is following the
+// figure, and how much of the nearer view is in effect (vr/ViewBase.h).
+CameraDoing g_doing;
+float g_kindSeconds = 0.0f;  // how long the camera has been of this kind
+bool g_follows = false;
+float g_closerShare = 0.0f;
+
 using mem::Readable;
 
 HudPlane StagePlaneOf(const Settings& settings) {
@@ -139,6 +148,53 @@ void NoteMark(const StagePoint& told, float right, float up, float ahead) {
 		}
 	}
 	g_marks[g_markCount++] = mark;
+}
+
+// Seconds since this was last asked; none the first time.
+float SecondsSinceLastTick() {
+	static LARGE_INTEGER s_last = {};
+	LARGE_INTEGER now = {}, frequency = {};
+	QueryPerformanceCounter(&now);
+	QueryPerformanceFrequency(&frequency);
+	const bool known = s_last.QuadPart != 0 && frequency.QuadPart > 0;
+	const float seconds =
+	    known ? static_cast<float>(static_cast<double>(now.QuadPart - s_last.QuadPart) / static_cast<double>(frequency.QuadPart)) : 0.0f;
+	s_last = now;
+	return seconds;
+}
+
+// What a camera object says it is doing; nothing known without one.
+CameraDoing DoingOf(void* camera) {
+	CameraDoing doing;
+	if (camera == nullptr) {
+		return doing;
+	}
+	void* state = Field<void*>(camera, game::kCameraState);
+	if (state == nullptr || !Readable(state, game::kCameraStateMode + sizeof(SInt32))) {
+		return doing;
+	}
+	doing.known = true;
+	doing.kind = Field<SInt32>(state, game::kCameraStateKind);
+	doing.mode = Field<SInt32>(state, game::kCameraStateMode);
+	return doing;
+}
+
+// What the camera is doing in this tick, whether it follows the figure and
+// how much of the nearer view is in effect with that (vr/ViewBase.h).
+void NoteCamera(void* camera) {
+	const CameraDoing doing = DoingOf(camera);
+	const float seconds = SecondsSinceLastTick();
+	const bool sameKind = doing.known == g_doing.known && doing.kind == g_doing.kind;
+	const bool same = sameKind && doing.mode == g_doing.mode;
+	g_kindSeconds = sameKind ? g_kindSeconds + seconds : 0.0f;
+	g_doing = doing;
+	const bool followed = g_follows;
+	g_follows = FollowsFigure(doing, followed, g_kindSeconds);
+	g_closerShare = CloserShare(g_closerShare, g_follows, seconds);
+	if (g_settings.aimLog && (!same || followed != g_follows)) {
+		BLVR_LOG("Camera: kind %d, mode %d%s - %s", doing.kind, doing.mode, doing.known ? "" : " (no state to read)",
+		         g_follows ? "it follows the figure" : "it does not follow the figure");
+	}
 }
 
 // The camera object of a player controller: the controller's camera actor
@@ -299,7 +355,15 @@ void __fastcall AimTraceHook(void* camera, void*) {
 	if (swap) {
 		aim = GazeRotation(found, g.head);
 	}
+	// The trace starts at the camera's place. With the view standing nearer to
+	// the figure than the camera (vr/ViewBase.h) it starts where the view
+	// stands, for the length of the call: a line from further back and beside
+	// would strike beside what the reticle is on.
+	Vector& place = Field<Vector>(camera, game::kCameraLocation);
+	const Vector own = place;
+	place = ViewBaseFor(own, Field<Rotator>(camera, game::kCameraWorkingRotation).yaw);
 	g_aimTrace(camera);
+	place = own;
 	if (swap) {
 		aim = found;
 	}
@@ -363,7 +427,7 @@ Vector* __fastcall WorldToViewportHook(void* actor, void*, Vector* out, const Ve
 	// The head as the eyes' pictures are built on it: the camera's place and
 	// heading, the head's turn and lean on top (vr/Director.cpp).
 	const SInt32 heading = Field<Rotator>(g.camera, game::kCameraWorkingRotation).yaw;
-	const EngineAxes head = AxesInEngine(g.head, Field<Vector>(g.camera, game::kCameraLocation),
+	const EngineAxes head = AxesInEngine(g.head, ViewBaseFor(Field<Vector>(g.camera, game::kCameraLocation), heading),
 	                                     game::RotatorUnitsToRadians(heading), g_settings.worldUnitsPerMetre);
 	const Vector to = {world->x - head.location.x, world->y - head.location.y, world->z - head.location.z};
 	const auto along = [&to](const Vector& axis) { return to.x * axis.x + to.y * axis.y + to.z * axis.z; };
@@ -445,6 +509,7 @@ void LogGaze(void* controller, void* camera) {
 	const Rotator own = Field<Rotator>(camera, game::kCameraRotation);
 	const Rotator told = GazeRotation(own, g.head);
 	const Vector place = Field<Vector>(camera, game::kCameraLocation);
+	const Vector view = ViewBaseFor(place, Field<Rotator>(camera, game::kCameraWorkingRotation).yaw);
 	void* figure = g_host.viewActor != nullptr ? g_host.viewActor() : nullptr;
 	const bool known = figure != nullptr && Readable(figure, game::kActorRotation + sizeof(Rotator));
 	const Rotator facing = known ? Field<Rotator>(figure, game::kActorRotation) : Rotator{};
@@ -454,11 +519,16 @@ void LogGaze(void* controller, void* camera) {
 	char struck[160] = "is not readable";
 	if (Readable(g.actor, game::kCameraActorAimHit + 0x48)) {
 		const Vector at = Field<Vector>(g.actor, game::kCameraActorAimHit + game::kAimHitLocation);
-		const Rotator to = DirectionTo(place, at);
-		std::snprintf(struck, sizeof(struck), "%s at (%.0f %.0f %.0f), yaw %d pitch %d from the camera",
+		const Rotator to = DirectionTo(view, at);
+		std::snprintf(struck, sizeof(struck), "%s at (%.0f %.0f %.0f), yaw %d pitch %d from where the view stands",
 		              Field<void*>(g.actor, game::kCameraActorAimHit + game::kAimHitActor) != nullptr ? "struck something"
 		                                                                                              : "struck nothing and ended",
 		              at.x, at.y, at.z, to.yaw, to.pitch);
+	}
+	if (view.x != place.x || view.y != place.y || view.z != place.z) {
+		const Vector at = known ? Field<Vector>(figure, game::kActorLocation) : Vector{};
+		BLVR_LOG("Gaze: the view stands at (%.0f %.0f %.0f), the camera at (%.0f %.0f %.0f), the figure at (%.0f %.0f %.0f)",
+		         view.x, view.y, view.z, place.x, place.y, place.z, at.x, at.y, at.z);
 	}
 	BLVR_LOG("Gaze: the camera at yaw %d pitch %d, place (%.0f %.0f %.0f); the game is told yaw %d pitch %d; the "
 	         "controller's view is yaw %d pitch %d; the camera's actor says yaw %d pitch %d (%s), its aim rotation yaw %d pitch %d; the figure faces yaw %d%s; the aim's trace %s",
@@ -529,6 +599,7 @@ void GazeAtTickStart(void* viewport) {
 	void* controller = Field<void*>(viewport, game::kViewportActor);
 	const char* why = "the viewport has no controller";
 	void* camera = controller != nullptr ? CameraObjectOf(controller, why) : nullptr;
+	NoteCamera(camera);
 	// A key held for a test: pressed and let go here, as the game's own
 	// input would.
 	const KeyHold::Step step = g_hold.OnTick(GetTickCount() - g_startTick);
@@ -603,6 +674,17 @@ bool TakeRecenter() {
 }
 
 bool TakeDumpKey() { return g_dump.Take(); }
+
+Vector ViewBaseFor(const Vector& cameraLocation, SInt32 cameraYaw) {
+	const CloserView closer{g_settings.cameraDistance, g_settings.cameraHeight, g_closerShare};
+	if (!ViewIsCloser(closer)) {
+		return cameraLocation;
+	}
+	void* figure = g_host.viewActor != nullptr ? g_host.viewActor() : nullptr;
+	const bool known = figure != nullptr && Readable(figure, game::kActorLocation + sizeof(Vector));
+	return ViewBase(cameraLocation, game::RotatorUnitsToRadians(cameraYaw),
+	                known ? Field<Vector>(figure, game::kActorLocation) : Vector{}, known, closer, g_settings.worldUnitsPerMetre);
+}
 
 void UpdateGazeSettings(const Settings& settings) { g_settings = settings; }
 

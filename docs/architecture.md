@@ -96,6 +96,30 @@ and its lean, the eye its offset from the head's middle.
 
 The game's own camera pitch is left out of the picture: the horizon stays the room's.
 
+### Nearer to the figure
+
+The game's camera follows the figure from about two metres behind and beside it; in a
+headset that reads as watching from afar. `[VR] CameraDistance` and `CameraHeight` move
+where the picture is taken from (`vr/ViewBase.h`): forward along the camera's own
+heading, by a share of how far ahead of it the figure stands, and up or down. The view
+keeps its place beside the figure - it stays a view over the shoulder. The game's own
+camera is not touched: it collides, swings and aims as before. What goes by the view's
+place instead of the camera's: the eyes' pictures, the line a shot is traced along (the
+camera's place is the view's for the length of the aim's trace) and the interface's
+marks.
+
+Two things it does not do, both after a measurement. It does not move towards the
+figure's own place: that is the place of its actor, and in a move the game animates the
+body is drawn away from it - halfway to it, the view stood in the figure's legs. And it
+holds only while the game's camera is the one that follows the figure (the camera
+object's kind, `EngineLayout.h`, kCameraState): in a shot the game directs, a step
+forward from the shot's camera ends in whatever the shot looks at - in the mission's
+entry, in the fence. When the camera becomes the figure's again the view goes forward
+over 0.4 s; into a directed shot it is back at once, where the game cuts itself.
+
+Nearer only, never nearer than 70 cm behind the figure unless the game's camera is, and
+a camera more than 8 m from the figure is left alone.
+
 ## Aiming where the head looks
 
 `vr/GazeAim.h`, `vr/GazeHooks.cpp`, `[VR] HeadAim` (on). The aim is where the head

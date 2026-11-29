@@ -109,6 +109,33 @@
       "visibility": "menu"
     },
     {
+      "id": "VR.CameraDistance",
+      "type": "float",
+      "default": 1.0,
+      "min": 0.3,
+      "max": 1.0,
+      "step": 0.05,
+      "label": "@VR.CameraDistance",
+      "description": "@VR.CameraDistance.description",
+      "page": "view",
+      "apply": "live",
+      "visibility": "menu"
+    },
+    {
+      "id": "VR.CameraHeight",
+      "type": "float",
+      "default": 0.0,
+      "min": -0.5,
+      "max": 0.5,
+      "step": 0.05,
+      "unit": "m",
+      "label": "@VR.CameraHeight",
+      "description": "@VR.CameraHeight.description",
+      "page": "view",
+      "apply": "live",
+      "visibility": "menu"
+    },
+    {
       "id": "VR.EyeSizedFrame",
       "type": "bool",
       "default": 1,

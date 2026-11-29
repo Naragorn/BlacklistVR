@@ -1,0 +1,20 @@
+# The stand-in gamepad in the mission (tools/mock-xinput/PadScript.h): nothing
+# after the entry, then walking, standing, aiming and walking back - the
+# camera's states one after another, for [VR] CameraDistance and what else
+# goes by what the camera is doing (docs/engine.md, "The camera object says
+# what it is doing"). To go with the keys into the mission without Space
+# (docs/harness.md, "Into a mission"; with a pad there the map takes A).
+#   39   A: the map
+#   392  the left stick forward: walking, until 396
+#   402  the left trigger held: aiming, until 408
+#   412  the left stick back, until 415
+# <seconds> <left x> <left y> <right x> <right y> [buttons] [left trigger] [right trigger]
+0     0 0  0 0
+39    0 0  0 0  0x1000
+39.3  0 0  0 0
+392   0 1  0 0
+396   0 0  0 0
+402   0 0  0 0  0  1 0
+408   0 0  0 0
+412   0 -1  0 0
+415   0 0  0 0

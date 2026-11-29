@@ -329,6 +329,20 @@ set again a second after the map was opened.
   camera's own heading still standing at +BDCh when everything else held the gaze, and
   the access watch (`win-shot-watch2`) showed two readers of it that run only while
   the figure turns.
+- **The camera object says what it is doing**: a state at +2Ch with a kind at +8 and a
+  mode at +Ch (read in the Fusion Fix's Camera.ixx; measured, `win-closer-state`, the
+  log's "Camera:" lines against the pad's script). Kind 8, mode 249: the mission's
+  entry over the fence, a shot the game directs - the controller's camera flag
+  (+3A4h, bit 2) is not set in it. Kind 2, mode 10: standing and walking. Kind 2,
+  mode 11: aiming, from the left trigger's pull to its release. Kind 3, mode 384:
+  behind a menu. Kind 4, mode 0 stands between any two others for 0.02 to 0.3 s,
+  and after the entry it stays - the camera at rest behind the figure - until the
+  stick is pushed (21 s in the run).
+- **The player's figure** (the view's actor) has its place at +9Ch as every actor
+  has. Measured in the same runs, over the ground: the camera stands 1.82 m from it
+  at rest after the entry, 2.2 m walking, 1.96 m standing, 1.34 m aiming. In the
+  entry the figure's place does not move while the body climbs the fence 3 to 4 m
+  from the camera: the actor's place is not where an animated body is drawn.
 - **A shot goes to what the camera's aim trace struck, when it struck something.**
   Once in the camera's tick, after the aim rotation is worked out, `0x00D8EF50`
   (`AimTrace`, on the camera object) traces a line from the camera's place along the

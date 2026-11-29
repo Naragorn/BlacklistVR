@@ -103,6 +103,8 @@ void LoadSettings(Settings& out) {
 	out.antialiasing = ReadSigned(path, "VR", "Antialiasing", out.antialiasing);
 	out.ambientOcclusion = ReadSigned(path, "VR", "AmbientOcclusion", out.ambientOcclusion);
 	out.worldUnitsPerMetre = ReadPositive(path, "VR", "WorldUnitsPerMetre", out.worldUnitsPerMetre);
+	out.cameraDistance = ReadPositive(path, "VR", "CameraDistance", out.cameraDistance);
+	out.cameraHeight = ReadFloat(path, "VR", "CameraHeight", out.cameraHeight);
 	out.hud = ReadBool(path, "VR", "Hud", out.hud);
 	out.hudDistance = ReadPositive(path, "VR", "HudDistance", out.hudDistance);
 	out.hudWidth = ReadPositive(path, "VR", "HudWidth", out.hudWidth);

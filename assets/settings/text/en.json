@@ -29,6 +29,10 @@
   "VR.AmbientOcclusion.0": "Off",
   "VR.WorldUnitsPerMetre": "World scale",
   "VR.WorldUnitsPerMetre.description": "Game units to the metre. A higher number makes the world feel smaller.",
+  "VR.CameraDistance": "Camera distance",
+  "VR.CameraDistance.description": "How far behind Sam the picture is taken from, as a share of the game's own distance. 1.0 is the game's camera, 0.5 halfway to Sam.",
+  "VR.CameraHeight": "Camera height",
+  "VR.CameraHeight.description": "Raises or lowers where the picture is taken from.",
   "VR.EyeSizedFrame": "Headset-sized picture",
   "VR.EyeSizedFrame.description": "The picture is drawn at your headset's own size. Off: at the game's size.",
 

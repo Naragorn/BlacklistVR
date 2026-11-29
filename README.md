@@ -50,6 +50,7 @@ To remove it, delete the three files. Without a headset the game runs as before.
 | `RenderScale` | sharpness against speed: 1 is full size, 0.7 about half the work |
 | `Antialiasing`, `AmbientOcclusion` | the game's own two settings while VR runs, in the game's numbers. The defaults (1 and 0) are the cheap ones: the game's best (5 and 23) took a Pimax Dream Air from 90 to 30 pictures a second. -1 keeps what you set in the game |
 | `WorldUnitsPerMetre` | how large the world feels |
+| `CameraDistance`, `CameraHeight` | where the picture is taken from: the share of the game camera's distance behind Sam that you keep (1.0 the game's own, 0.5 halfway to him, 0.3 the nearest), and metres up or down |
 
 ### In the game's own menu
 

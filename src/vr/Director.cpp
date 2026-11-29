@@ -468,7 +468,7 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 		// (vr/GazeHooks.h): the picture stands on the camera's own heading.
 		SInt32 heading = rotation.yaw;
 		CameraOwnHeading(rotation, heading);
-		const EngineCamera camera = ToEngineCamera(eye, location, game::RotatorUnitsToRadians(heading),
+		const EngineCamera camera = ToEngineCamera(eye, ViewBaseFor(location, heading), game::RotatorUnitsToRadians(heading),
 		                                           g_settings.worldUnitsPerMetre);
 		info->location = camera.location;
 		info->rotation = camera.rotation;

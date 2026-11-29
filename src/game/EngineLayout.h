@@ -189,6 +189,26 @@ constexpr UInt32 kCameraLocation = 0xE0;
 //           neither of the earlier runs; why is not known.)
 constexpr UInt32 kCameraLookInput = 0x470;
 
+// What the game's camera is doing: the camera object holds a state at +2Ch
+// with a kind at +8 and a mode at +Ch (READ: Fusion Fix Camera.ixx, `entity =
+// *(camera + 0x2C)`, `kind = *(entity + 8)`, `mode = *(entity + 12)`, and
+// CameraFrame.ixx, which takes kind 2 with one of a list of modes as the
+// camera of the figure's own movement and kind 8 or the modes 248 to 250 as a
+// film's). MEASURED (runs win-closer-state of 2026-11-29, 18:48 and 18:56,
+// the log's "Camera:" lines against the stand-in pad's script):
+//   kind 8, mode 249  the mission's entry over the fence, a shot the game
+//                     directs (the controller's camera flag is NOT set in it)
+//   kind 4, mode 0    between any two others, 0.02 to 0.3 s - and after the
+//                     entry it stays, the camera at rest behind the figure,
+//                     until the stick is pushed (21 s)
+//   kind 2, mode 10   standing and walking; it begins with the stick's push
+//   kind 2, mode 11   aiming; it begins and ends with the left trigger
+//   kind 3, mode 384  while a menu covers the game
+// The other modes of Fusion Fix's list were not met.
+constexpr UInt32 kCameraState = 0x2C;
+constexpr UInt32 kCameraStateKind = 0x8;
+constexpr UInt32 kCameraStateMode = 0xC;
+
 // The controller's camera flags: bit 2 is set while the game directs the
 // camera itself - a film, a scripted shot (Fusion Fix Camera.ixx: `cinematic
 // = ... || (*(controller + 0x3A4) & 4)`; UNVERIFIED in a run).

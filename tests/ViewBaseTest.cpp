@@ -1,0 +1,150 @@
+// Checks where the eyes' views stand against the game's camera (vr/ViewBase.h).
+
+#include <cmath>
+#include <cstdio>
+
+#include "vr/ViewBase.h"
+
+namespace {
+
+using namespace blvr;
+using namespace blvr::vr;
+
+int g_failures = 0;
+
+void Check(bool condition, const char* what) {
+	if (condition) {
+		std::printf("  ok    %s\n", what);
+	} else {
+		std::printf("  FAIL  %s\n", what);
+		++g_failures;
+	}
+}
+
+bool Near(float a, float b) { return std::fabs(a - b) < 1e-2f; }
+
+}  // namespace
+
+int main() {
+	std::printf("Where the view stands\n");
+	// The camera at (700, 2040, 160) looks along +x. The figure stands 3 m
+	// ahead of it and 0.4 m to its left, at (1000, 2000, 100). A hundred
+	// units to the metre.
+	const game::Vector figure{1000.0f, 2000.0f, 100.0f};
+	const game::Vector camera{700.0f, 2040.0f, 160.0f};
+	CloserView closer;
+	game::Vector base = ViewBase(camera, 0.0f, figure, true, closer, 100.0f);
+	Check(base.x == camera.x && base.y == camera.y && base.z == camera.z && !ViewIsCloser(closer),
+	      "the game's own distance, nothing raised: the camera's place itself");
+
+	closer.distance = 0.5f;
+	base = ViewBase(camera, 0.0f, figure, true, closer, 100.0f);
+	Check(ViewIsCloser(closer) && Near(base.x, 850.0f), "half the distance: forward along the camera's heading, half as far behind the figure");
+	Check(Near(base.y, 2040.0f), "as far beside the figure as the camera was - the view over the shoulder stays one");
+	Check(base.z == camera.z, "as high as the camera was");
+
+	// The same camera looking along +y: the figure is then 0.4 m BEHIND it and 3 m to its side.
+	base = ViewBase(camera, 1.5707963f, figure, true, closer, 100.0f);
+	Check(Near(base.x, camera.x) && Near(base.y, camera.y), "a figure the camera does not stand behind: no step forward");
+	// Looking 45 degrees between: the figure is 1.84 m ahead along that heading.
+	base = ViewBase(camera, 0.7853982f, figure, true, closer, 100.0f);
+	Check(Near(base.x, 765.0f) && Near(base.y, 2105.0f), "another heading: forward along that one, by half of how far ahead the figure is");
+
+	closer.raise = -0.25f;
+	base = ViewBase(camera, 0.0f, figure, true, closer, 100.0f);
+	Check(Near(base.z, 135.0f) && Near(base.x, 850.0f), "lowered a quarter of a metre as well");
+	closer.distance = 1.0f;
+	base = ViewBase(camera, 0.0f, figure, true, closer, 100.0f);
+	Check(ViewIsCloser(closer) && Near(base.z, 135.0f) && Near(base.x, 700.0f) && Near(base.y, 2040.0f),
+	      "lowered alone: the camera's place, lower");
+	closer.raise = 0.0f;
+
+	closer.distance = 0.1f;
+	base = ViewBase(camera, 0.0f, figure, true, closer, 100.0f);
+	Check(Near(base.x, 910.0f), "a factor below the smallest taken: three tenths of the distance");
+	const game::Vector over{850.0f, 2040.0f, 150.0f};  // aiming: the game's camera 1.5 m behind
+	closer.distance = 0.3f;
+	base = ViewBase(over, 0.0f, figure, true, closer, 100.0f);
+	Check(Near(base.x, 930.0f) && Near(base.y, 2040.0f), "a camera that is near already: not nearer than 70 cm behind the figure");
+	const game::Vector tight{950.0f, 2040.0f, 150.0f};  // the game's own camera 50 cm behind
+	base = ViewBase(tight, 0.0f, figure, true, closer, 100.0f);
+	Check(Near(base.x, 950.0f), "the game's camera nearer than that itself: left where it is");
+
+	closer.distance = 1.5f;
+	base = ViewBase(camera, 0.0f, figure, true, closer, 100.0f);
+	Check(Near(base.x, camera.x) && Near(base.y, camera.y), "a factor above one: never further back than the game's camera - it could stand in a wall");
+
+	closer.distance = 0.5f;
+	closer.raise = 0.3f;
+	const game::Vector film{100.0f, 2000.0f, 400.0f};  // 9 m from the figure
+	base = ViewBase(film, 0.0f, figure, true, closer, 100.0f);
+	Check(base.x == film.x && base.y == film.y && base.z == film.z, "a camera far from the figure - a film's: left as it is, not raised either");
+	base = ViewBase(camera, 0.0f, figure, false, closer, 100.0f);
+	Check(base.x == camera.x && base.z == camera.z, "the figure's place not known: the camera's place");
+	base = ViewBase(camera, 0.0f, figure, true, closer, 0.0f);
+	Check(base.x == camera.x && base.z == camera.z, "no scale: the camera's place");
+	base = ViewBase(figure, 0.0f, figure, true, closer, 100.0f);
+	Check(base.x == figure.x && base.y == figure.y && Near(base.z, 130.0f), "the camera on the figure's own place: nowhere to step, raised only");
+	base = ViewBase(camera, 0.0f, figure, true, closer, 50.0f);
+	Check(Near(base.x, 850.0f) && Near(base.z, 175.0f), "another scale: the share is the same, the raise in that scale's units");
+
+	std::printf("How much of it, while the view goes forward\n");
+	closer.distance = 0.5f;
+	closer.raise = -0.2f;
+	closer.share = 0.5f;
+	base = ViewBase(camera, 0.0f, figure, true, closer, 100.0f);
+	Check(Near(base.x, 775.0f) && Near(base.z, 150.0f), "half in effect: half the step forward, half the lowering");
+	closer.share = 0.0f;
+	base = ViewBase(camera, 0.0f, figure, true, closer, 100.0f);
+	Check(base.x == camera.x && base.z == camera.z, "none in effect: the camera's place");
+	closer.share = 3.0f;
+	base = ViewBase(camera, 0.0f, figure, true, closer, 100.0f);
+	Check(Near(base.x, 850.0f) && Near(base.z, 140.0f), "more than all: all");
+
+	std::printf("Whether the camera follows the figure\n");
+	CameraDoing doing;
+	Check(!FollowsFigure(doing, true, 5.0f), "no state to read: it does not, whatever it did before");
+	doing.known = true;
+	doing.kind = 2;
+	doing.mode = 10;
+	Check(FollowsFigure(doing, false, 0.0f), "the figure's camera, standing: it does");
+	doing.mode = 11;
+	Check(FollowsFigure(doing, false, 0.0f), "aiming: it does");
+	doing.mode = 249;
+	Check(!FollowsFigure(doing, true, 5.0f), "the figure's kind in a film's mode: it does not");
+	doing.mode = 248;
+	Check(!FollowsFigure(doing, true, 5.0f), "the first of the film's modes");
+	doing.mode = 250;
+	Check(!FollowsFigure(doing, true, 5.0f), "the last of them");
+	doing.mode = 247;
+	Check(FollowsFigure(doing, false, 0.0f), "the mode before them: it does");
+	doing.mode = 251;
+	Check(FollowsFigure(doing, false, 0.0f), "the mode after them: it does");
+	doing.kind = 8;
+	doing.mode = 249;
+	Check(!FollowsFigure(doing, true, 5.0f), "a shot the game directs (the mission's entry): it does not");
+	doing.kind = 3;
+	doing.mode = 384;
+	Check(!FollowsFigure(doing, true, 5.0f), "the camera behind a menu: it does not");
+	doing.kind = 4;
+	doing.mode = 0;
+	Check(FollowsFigure(doing, true, 0.0f), "between two cameras, after the figure's: it still does");
+	Check(!FollowsFigure(doing, false, 0.3f), "between two cameras, just after a directed shot: it still does not");
+	Check(!FollowsFigure(doing, false, 0.99f), "nearly a second after the shot: not yet");
+	Check(FollowsFigure(doing, false, 1.0f), "a second after it, the camera at rest behind the figure: it does");
+
+	std::printf("The way forward\n");
+	Check(CloserShare(0.0f, true, 0.1f) == 0.25f, "a tenth of a second on: a quarter of the way");
+	Check(CloserShare(0.9f, true, 0.1f) == 1.0f, "never past all of it");
+	Check(CloserShare(1.0f, true, 0.013f) == 1.0f, "there: it stays");
+	Check(CloserShare(0.5f, true, 0.0f) == 0.5f, "no time gone: as it was");
+	Check(CloserShare(0.5f, true, -1.0f) == 0.5f, "a clock that went back: as it was");
+	Check(CloserShare(1.0f, false, 0.013f) == 0.0f, "the camera no longer the figure's: back at once");
+
+	if (g_failures != 0) {
+		std::printf("%d check(s) failed\n", g_failures);
+		return 1;
+	}
+	std::printf("all checks passed\n");
+	return 0;
+}

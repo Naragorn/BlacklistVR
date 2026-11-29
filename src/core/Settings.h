@@ -46,6 +46,12 @@ struct Settings {
 	// plane is 2 units and its far plane 100000 (0x02998550, 0x029A2250),
 	// which reads as centimetres.
 	float worldUnitsPerMetre = 100.0f;
+	// Where the picture is taken from against the game's camera, which follows
+	// the figure from some metres behind (vr/ViewBase.h): CameraDistance is
+	// the share of that distance the view keeps (1: the game's own; 0.5:
+	// halfway to the figure), CameraHeight metres up or down.
+	float cameraDistance = 1.0f;
+	float cameraHeight = 0.0f;
 	// 1: the game's interface - the HUD, the menus - is drawn on a plane in
 	// the room, straight ahead of the head (vr/HudPlacement.h). 0: where the
 	// game draws it, over the whole frame.

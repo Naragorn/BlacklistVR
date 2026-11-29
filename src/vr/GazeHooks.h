@@ -50,6 +50,11 @@ void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, co
 // handed in is the camera's own word.
 bool CameraOwnHeading(const game::Rotator& handedIn, SInt32& yaw);
 
+// Where the eyes' views stand for a camera at `cameraLocation` with the
+// heading `cameraYaw` (its own, the engine's units): that place, or nearer to
+// the player's figure ([VR] CameraDistance, CameraHeight; vr/ViewBase.h).
+game::Vector ViewBaseFor(const game::Vector& cameraLocation, SInt32 cameraYaw);
+
 // The settings changed while the game runs (core/SettingsApi.h): the hooks
 // go by these from now on.
 void UpdateGazeSettings(const Settings& settings);

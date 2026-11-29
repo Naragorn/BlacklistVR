@@ -100,6 +100,8 @@ inline const Entry kEntries[] = {
 	{"VR.Antialiasing", Kind::Whole, BLVR_SETTING(antialiasing), 0, 0, 0, nullptr, false, true, "view", kAntialiasings, 7, false},
 	{"VR.AmbientOcclusion", Kind::Whole, BLVR_SETTING(ambientOcclusion), -1.0f, 99.0f, 0, nullptr, false, false, "view", kOcclusions, 2, true},
 	{"VR.WorldUnitsPerMetre", Kind::Number, BLVR_SETTING(worldUnitsPerMetre), 50.0f, 200.0f, 5.0f, nullptr, true, true, "view", nullptr, 0, false},
+	{"VR.CameraDistance", Kind::Number, BLVR_SETTING(cameraDistance), 0.3f, 1.0f, 0.05f, nullptr, true, true, "view", nullptr, 0, false},
+	{"VR.CameraHeight", Kind::Number, BLVR_SETTING(cameraHeight), -0.5f, 0.5f, 0.05f, "m", true, true, "view", nullptr, 0, false},
 	{"VR.EyeSizedFrame", Kind::Bool, BLVR_SETTING(eyeSizedFrame), 0, 0, 0, nullptr, false, false, "view", nullptr, 0, false},
 	// Aiming.
 	{"VR.HeadAim", Kind::Bool, BLVR_SETTING(headAim), 0, 0, 0, nullptr, false, true, "aim", nullptr, 0, false},
