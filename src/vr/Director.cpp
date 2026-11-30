@@ -112,6 +112,8 @@ struct TickState {
 	UInt32 submittedTick[2] = {0, 0};           // and the tick that was in
 	bool freshPose[2] = {false, false};         // the eye's picture is of this tick's head pose
 	bool hasPicture[2] = {false, false};
+	bool pictureCurrent[2] = {false, false};  // rendered since the world last came back
+	UInt32 worldTicks = 0;                    // world ticks since then
 	openvr::HmdMatrix34 renderedWith[2] = {};   // the pose the eye's picture was rendered with
 	EyeBounds bounds[2];          // the eye's rectangle in its picture
 
@@ -202,6 +204,13 @@ void ShowOnScreen(void* swapChain) {
 	}
 }
 
+// A screen in the room, a film or a loading screen: what the eyes hold is
+// not of the world that comes next (vr/StereoPlan.h, WhatEyeGets).
+void EndStretch() {
+	g.pictureCurrent[0] = g.pictureCurrent[1] = false;
+	g.worldTicks = 0;
+}
+
 void BeginTick() {
 	openvr::HmdMatrix34 head;
 	g.headValid = WaitPoses(head);
@@ -254,6 +263,8 @@ void BeginTick() {
 	}
 	if (!g.screen) {
 		HideScreen();
+	} else {
+		EndStretch();
 	}
 	// The interface's layer: shown by the render that gives it its picture
 	// (GiveLayer), taken away when the game stops drawing an interface.
@@ -304,6 +315,11 @@ void SubmitEyes() {
 
 void EndTick() {
 	if (!g.screen) {
+		if (++g.worldTicks <= 2) {  // the state change made visible: what each eye is handed
+			BLVR_LOG("VR: tick %u, number %u since the world came back: the left eye gets %s, the right %s", g.tick, g.worldTicks,
+			         EyePictureName(WhatEyeGets(g.hasPicture[0], g.freshPose[0], g.pictureCurrent[0])),
+			         EyePictureName(WhatEyeGets(g.hasPicture[1], g.freshPose[1], g.pictureCurrent[1])));
+		}
 		SubmitEyes();  // the screen's tick has shown its picture where it was presented (OnPresent)
 	}
 	DumpIfDue();
@@ -729,6 +745,7 @@ void __cdecl HudViewportTap(mem::TapContext* context) {
 // picture rather than two. The frame's edges fall outside (open:
 // docs/status.md, the interface).
 void FlatFrame(void* swapChain) {
+	EndStretch();
 	if (FlatOnScreen()) {
 		// On the screen in the room, where a menu is shown too: it stands
 		// still, and the compositor's beat paces the picture's maker.
@@ -819,7 +836,7 @@ render::PresentDecision OnPresent(void* swapChain) {
 			ShowOnScreen(swapChain);
 		} else if (eye != kNoEye && (g.worldKept || render::CaptureEye(eye, swapChain))) {
 			// (With the world kept aside the eye has its picture already.)
-			g.hasPicture[eye] = true;
+			g.hasPicture[eye] = g.pictureCurrent[eye] = true;
 			g.renderedWith[eye] = g.submittedWith[eye];
 			g.freshPose[eye] = g.submittedTick[eye] == g.tick;
 			g.bounds[eye] = g_settings.eyeProjection

@@ -118,6 +118,41 @@ inline SubmitKind PlanSubmit(bool ofThisTicksPose, bool hasPicture) {
 	return ofThisTicksPose ? SubmitKind::Fresh : SubmitKind::WithPose;
 }
 
+// What an eye is handed at the end of a world tick. A stretch of the world
+// begins where the eyes get the world again after a screen in the room, a
+// film or a loading screen (or at the session's start).
+enum class EyePicture : UInt8 {
+	None,           // its texture holds no picture yet
+	RenderedNow,    // rendered in this tick
+	OfThisStretch,  // an older one, rendered in this stretch
+	FromBefore,     // one from before it: a film's, a loading screen's, the world's before them
+};
+
+// hasPicture: the eye's texture holds a picture. freshPose: rendered in
+// this tick. ofThisStretch: rendered since the world last came back.
+inline EyePicture WhatEyeGets(bool hasPicture, bool freshPose, bool ofThisStretch) {
+	if (!hasPicture) {
+		return EyePicture::None;
+	}
+	if (!ofThisStretch) {
+		return EyePicture::FromBefore;
+	}
+	return freshPose ? EyePicture::RenderedNow : EyePicture::OfThisStretch;
+}
+
+inline const char* EyePictureName(EyePicture picture) {
+	switch (picture) {
+		case EyePicture::RenderedNow:
+			return "a picture rendered now";
+		case EyePicture::OfThisStretch:
+			return "an older picture of this stretch";
+		case EyePicture::FromBefore:
+			return "a picture from before the world came back";
+		default:
+			return "no picture";
+	}
+}
+
 // "stereo" or "aer", in any case; anything else is the default, and *known
 // says whether the text was one of the two.
 inline StereoMode StereoModeByName(const char* name, bool* known) {

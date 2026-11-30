@@ -1,6 +1,7 @@
 // Checks how a tick becomes eye pictures in the two stereo modes (vr/StereoPlan.h).
 
 #include <cstdio>
+#include <cstring>
 
 #include "vr/StereoPlan.h"
 
@@ -118,6 +119,28 @@ void TestSubmit() {
 	      "no picture yet: nothing to submit");
 }
 
+// What an eye is handed at the end of a world tick: the log of the first
+// world ticks after a screen, a film or a loading screen says it.
+void TestEyePicture() {
+	std::printf("What an eye is handed\n");
+	Check(WhatEyeGets(false, false, false) == EyePicture::None && WhatEyeGets(false, true, true) == EyePicture::None,
+	      "no picture in its texture: none, whatever else");
+	Check(WhatEyeGets(true, true, true) == EyePicture::RenderedNow, "rendered in this tick");
+	Check(WhatEyeGets(true, false, true) == EyePicture::OfThisStretch,
+	      "an older one, rendered since the world came back - the eye AER does not render");
+	Check(WhatEyeGets(true, false, false) == EyePicture::FromBefore && WhatEyeGets(true, true, false) == EyePicture::FromBefore,
+	      "one from before the world came back: a film's, a loading screen's, the world's before them");
+	const EyePicture all[4] = {EyePicture::None, EyePicture::RenderedNow, EyePicture::OfThisStretch, EyePicture::FromBefore};
+	bool named = true;
+	for (int i = 0; i < 4; ++i) {
+		named = named && EyePictureName(all[i]) != nullptr && EyePictureName(all[i])[0] != 0;
+		for (int j = 0; j < i; ++j) {
+			named = named && std::strcmp(EyePictureName(all[i]), EyePictureName(all[j])) != 0;
+		}
+	}
+	Check(named, "each has a name of its own for the log");
+}
+
 void TestNames() {
 	std::printf("Names\n");
 	bool known = false;
@@ -141,6 +164,7 @@ int main() {
 	TestMonitor();
 	TestScreen();
 	TestSubmit();
+	TestEyePicture();
 	TestNames();
 	if (g_failures != 0) {
 		std::printf("%d check(s) failed\n", g_failures);
