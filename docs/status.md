@@ -12,7 +12,7 @@ minutes in a mission with a gamepad (`artifacts/runs/play-test/20261128-124303` 
 the work tree): F9 works; the figure turns to where the player looks; mouse and
 gamepad as expected; walking fits; the recenter by the two sticks works; cover,
 gadgets and marking work; the picture is smooth. Three things said then, all rebuilt
-and measured in the harness since (below) and **not yet seen in a headset**:
+and measured in the harness since (below), and seen in the next session:
 
 - the shot still went ahead, not where the laser and the reticle pointed;
 - the menus stick to the headset - they are to stand before the player like a cinema
@@ -22,8 +22,8 @@ and measured in the harness since (below) and **not yet seen in a headset**:
 
 2026-11-28, 14:32, eleven minutes with those three changes
 (`artifacts/runs/play-test/20261128-143234`): "everything seems to work". Three things
-said then, rebuilt and measured in the harness since and again **not yet seen in a
-headset**:
+said then, rebuilt and measured in the harness since, and seen at 20:41 and 22:13 -
+the screen for menus as expected, the marks on people double (Open, 1):
 
 - the main menu and the screens tilt with the headset - they are to stand before the
   player like a cinema screen, without moving;
@@ -31,8 +31,8 @@ headset**:
 - the marks on people marked stick to the headset and say nothing - they are to
   stand on the people.
 
-Asked for the same afternoon, built and measured in the harness, **not yet seen in a
-headset** either:
+Asked for the same afternoon, built and measured in the harness, and seen as expected
+at 20:41 and 22:13 (Open, 1):
 
 - the HUD itself is to come off the headset and stand in the world where it is
   expected after a recenter, the crosshair apart from it, with the head;
@@ -155,7 +155,8 @@ of the morning were made on Linux.
   screens and the loading thread's frames go to the same screen, and a run through
   the map, the briefing, the loadout and the loading screen into the mission passes
   it four times (`win-marks-camera1`). When a scene covers the game the interface's
-  manager says (docs/engine.md). **Seen in a headset** as expected, the player, 2026-11-28, 20:41 and 22:13 (Open, 1).
+  manager says (docs/engine.md). **Seen in a headset** as expected (the player,
+  2026-11-28, 20:41 and 22:13; Open, 1).
   With `MenuScreen=2` the menu stays in the eyes' pictures on a plane that keeps its
   place for small turns of the head (`win-menu-screen-1` of 13:54); the headset look
   of 14:32 found it tilting with the head.
@@ -187,7 +188,8 @@ of the morning were made on Linux.
   | 10 degrees down | 0.500, 0.724 | 0.500, 0.723 |
   | 30 degrees down | 0.500, 1.233 - past the lower edge | none; the plugin's dot is shown, fixed to the head 2 m ahead, for exactly that hold |
 
-  **Seen in a headset** as expected, the HUD on its layer and the reticle (the player, 2026-11-28, 20:41 and 22:13 (Open, 1)).
+  **Seen in a headset** as expected, the HUD on its layer and the reticle (the player,
+  2026-11-28, 20:41 and 22:13; Open, 1).
   Not measured: marks on people marked, only an objective's.
 - **Marks at the depth of what they mark** (`[VR] HudMarkDepth=1`; `win-mark-depth` of
   22:49, the same mission and poses). The layer's picture is 5972x1680, a 2986 wide
@@ -233,8 +235,8 @@ of the morning were made on Linux.
   `[VR] HudDistance=2.5` and its other lines as they were. The interface itself is
   tested with the built plugin loaded into a test program (`tests/PluginApiTest.cpp`,
   40 checks), and the specification's validator finds nothing in the description.
-  **Seen in a headset** as expected (the player, 2026-11-28, 20:41 and 22:13 (Open, 1)). A released Fusion Fix has no such
-  entry yet.
+  **Seen in a headset** as expected (the player, 2026-11-28, 20:41 and 22:13; Open,
+  1). A released Fusion Fix has no such entry yet.
 - **Beside the Fusion Fix built from its source** (`win-fusionfix-hub`, the Paladin;
   docs/engine.md has what was met): with the hooks put in while the plugin was loaded
   the game ended after six seconds; put in at the game's first step it runs; with the
@@ -378,7 +380,7 @@ of the morning were made on Linux.
    toggle; whether the reticle stays where the head looks with it on; AER once
    ("Augen pro Bild" in the menu), the pause menu opened and closed - no flash in
    one eye; afterwards `python tools/blvr_times.py` on the play test's log, for single
-   pass (8) - the play tests log the card's times now.
+   pass (9) - the play tests log the card's times now.
 2. **First person?** A draft for the decision is docs/spec-first-person.md: not as a
    port; perhaps as a view to switch to. The player chose its option A, the view
    nearer to the figure (above); the first-person toggle is not built.
@@ -387,31 +389,32 @@ of the morning were made on Linux.
    step to take - or a release of the Fusion Fix with the "Plugins" entry (none yet:
    the release's archive, last updated 2026-10-04 and looked into on 2026-11-28, has
    neither the export nor the resources in its `.asi`). Beside it the reticle and
-   the marks on the HUD's layer are **not measured**: the Fusion Fix lays the HUD out
+   the marks on the HUD's layer are **not measured** in the harness (the player saw
+   the reticle as expected): the Fusion Fix lays the HUD out
    over the whole frame and handles the reticle's place itself, the plugin follows
    what its source says, and the harness's runs beside it end in the paused film
    before the mission (docs/engine.md). `tools\win\play-test-fusionfix.cmd` starts a
    headset session beside it from the harness's copy of the game. The player's
    session of 20:41 that way: "everything works as expected", but at a low
    resolution - the Fusion Fix had put the player's saved fullscreen of 2560x1440 in
-   place of the headset's frame. The frame is asked for again since; whether that
-   gives the headset's frame on a real desktop the next session's log says ("the
-   game's frame is ...").
-3. **A gamepad** - the sticks, the buttons, the left trigger's aiming, the recenter:
+   place of the headset's frame. The frame is asked for again since, and on the
+   player's desktop it is the headset's: 2560x1440 first, 4326x3368 a second later
+   (the play tests of 22:13 and of 2026-11-29, "the game's frame is ...").
+4. **A gamepad** - the sticks, the buttons, the left trigger's aiming, the recenter:
    measured with the harness's stand-in pad and played by the player with a real one
    (docs/engine.md, docs/harness.md). The mark and execute and the cover moves pick
    what is nearest to the reticle on the game's own picture (`0x00DA9279`, read, not
    followed further): the player reports them working.
-4. What the game draws over the whole stage on purpose (a fade, the damage overlay)
+5. What the game draws over the whole stage on purpose (a fade, the damage overlay)
    now covers the HUD's layer only, and the monitor's picture has no HUD while the
    layer is used. A mark at the layer's depth of 2 m lies before a far thing it
    marks: the two eyes see it a little beside it.
-5. The mouse in the menus: the frame and the window differ in size.
-6. The settings file's other places (the specification's fallback for a game folder
+6. The mouse in the menus: the frame and the window differ in size.
+7. The settings file's other places (the specification's fallback for a game folder
    that cannot be written) and a full write in its reference form: not done; values
    are written to their own lines of BlacklistVR.ini.
-7. Comfort settings.
-8. Single pass: measured first, built only if the numbers ask for it (the player's
+8. Comfort settings.
+9. Single pass: measured first, built only if the numbers ask for it (the player's
    decision, 2026-11-30). Against SteamVR a mission's two renders take 6.2 ms of the
    tick's 11.1 on the game's thread and the tick waits 3.5 ms for the compositor
    (above). The four play tests' slow stretches, read by `tools/blvr_times.py`:
