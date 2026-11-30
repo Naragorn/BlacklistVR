@@ -41,7 +41,7 @@ To remove it, delete the three files. Without a headset the game runs as before.
 | `CameraUpDown` | 1: mouse or stick up and down carry the camera higher or lower; the picture stays level. 0: up and down do nothing |
 | `Hud` | 1 puts the HUD and the menus on a screen floating in front of you |
 | `HudInRoom` | 1: the HUD stands still where you last recentered, like a screen in the room; the crosshair and the marks on people are drawn on it where you look. Where you look past its edge, a small dot shows where a shot goes. 0: the HUD follows your head |
-| `HudMarkDepth` | with the HUD standing in the room: 1 shows a mark on a person at that person's distance, so you do not see it twice when you look at them. 0: marks lie flat on the HUD |
+| `HudMarkDepth` | with the HUD standing in the room: 1 shows a mark on a person at that person's distance, so you do not see it twice when you look at them. 0, the default: marks lie flat on the HUD. 1 is still being tested: in the headset it made the HUD harder to read |
 | `HudDistance`, `HudWidth`, `HudLower` | that screen: metres away, degrees wide, degrees below straight ahead |
 | `MenuScreen` | 1: menus, films and loading screens are shown on a cinema screen that stands still in front of you, where you last recentered; the world goes dark for as long. 2: they stay inside the 3D picture on a plane that keeps its place for small head turns but tilts with your head. 0: they follow your head like the HUD |
 | `RecenterKey` | makes where you look "straight ahead" (default F9). The game's window has to have the keyboard |

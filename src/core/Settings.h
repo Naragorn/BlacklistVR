@@ -69,8 +69,10 @@ struct Settings {
 	// With the HUD in the room: 1 - a mark on a person or an objective is
 	// shown at that point's own depth, each eye its own place for it
 	// (render/LayerStereo.h), so that it is not seen twice with the eyes on
-	// the point. 0 - marks lie flat on the HUD, at its depth.
-	bool hudMarkDepth = true;
+	// the point. 0 - marks lie flat on the HUD, at its depth. Off by default:
+	// in the headset the HUD and the marks read much worse with it
+	// (docs/status.md, the session of 2026-11-29).
+	bool hudMarkDepth = false;
 	// What covers the game - a menu, a dialog, a loading screen:
 	// 1: is shown on a screen in the room, as on a cinema's - it stands
 	//    still whatever the head does, and the world's picture is taken away

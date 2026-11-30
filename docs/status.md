@@ -1,6 +1,6 @@
 # Status
 
-As of 2026-11-29, 19:30. "Measured" means a harness run named here shows it (the runs
+As of 2026-11-30, 09:30. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
 **Seen in a headset four times** (the player, Pimax Dream Air). 2026-11-27, 20:21: a
@@ -38,6 +38,18 @@ headset** either:
   expected after a recenter, the crosshair apart from it, with the head;
 - the VR settings in the game's own menu, through the Fusion Fix's "Plugins" entry,
   tested beside a Fusion Fix built from its source.
+
+2026-11-29, 21:07, five minutes in a mission
+(`artifacts/runs/play-test/20261129-210751` in the work tree), the first look at the
+marks at their depth: "the last changes were a regression - the HUD is much harder
+to read, and so are the marks in the world; it was better before". Against the
+session of 2026-11-28, 22:13 ("everything as expected") one thing was drawn
+otherwise: the HUD's layer, a picture for each eye side by side - 8652 pixels wide
+where it was 4326 (the logs' `Layer: a shareable` lines). The frame (4326x3368), the
+Fusion Fix built from its source and the settings were the same; nothing was changed
+in the game's menu, and the view nearer to the figure is off at its default
+(`CameraDistance=1`, `vr/ViewBase.h`). `[VR] HudMarkDepth` is off by default since
+2026-11-30; why the layer reads worse is not known (Open, 1).
 
 The work runs on the Windows installation now (docs/harness.md, "On Windows"); the runs
 of the morning were made on Linux.
@@ -193,10 +205,12 @@ of the morning were made on Linux.
 
   A first build moved marks whose rectangles touch as one, by the mean of their moves:
   all nine came out at one depth (`win-mark-depth` of 22:40, 60 pixels for the
-  objective). **Unverified in a headset:** how the runtime shows a picture for each
-  eye - the layer is told twice its width, after one report of how SteamVR sizes such
-  a picture (`vr/OpenVRTypes.h`; `[Debug] StereoLayerWidth` if it comes out twice too
-  large or small) - and marks on people, which no harness run has.
+  objective). **Seen in a headset** on 2026-11-29: the HUD and the marks read much
+  worse with it than without (above) - off by default since. Not known: how the
+  runtime shows a picture for each eye - the layer is told twice its width, after one
+  report of how SteamVR sizes such a picture (`vr/OpenVRTypes.h`; `[Debug]
+  StereoLayerWidth` if it comes out twice too large or small) - and marks on people,
+  which no harness run has.
 - **The view nearer to the figure** (`[VR] CameraDistance`, `CameraHeight`, option A of
   docs/spec-first-person.md, the player's choice; `win-closer` with 0.5 and -0.15 m
   against `win-closer-off`, the same mission, keys and pad script
@@ -300,8 +314,23 @@ of the morning were made on Linux.
    built from its source): the screen for menus, the HUD on its layer, the reticle,
    the settings in the game's menu - "everything as expected", at the headset's own
    resolution in the second session. Left: the marks for takedowns looked double over
-   people, which is what marks at the layer's depth do; they are at their points'
-   depth now (above), **not yet seen in a headset**.
+   people, which is what marks at the layer's depth do. Put at their points' depth
+   (`HudMarkDepth=1`), the HUD and the marks read much worse in the headset
+   (2026-11-29, above); off by default again, so those marks look double again. Why
+   it reads worse is not known. Two candidates, neither checked:
+   - SteamVR on Windows shows the side-by-side layer at another size than the plugin
+     tells it for: the factor 2 (`[Debug] StereoLayerWidth`) rests on one report,
+     from SteamOS and a dashboard window. Twice too wide would stretch the whole HUD
+     and give each mark's two pictures the wrong depth.
+   - A mark's rectangle (16 % of the stage across, 14 % down) carries whatever else
+     lies in it to the mark's depth. In the harness's layer dumps (`win-mark-depth`
+     of 22:49, five of them) the two halves differ only round the marks and the
+     reticle - the radar, the gadget and the ammunition are the same in both - so this
+     would not touch the HUD's corners.
+
+   The cheapest test: in the headset, the menu's "Marks at their depth" on and off
+   while looking at the HUD - whether the HUD changes its size or shape. If it does,
+   `[Debug] StereoLayerWidth=1` next.
 2. **First person?** A draft for the decision is docs/spec-first-person.md: not as a
    port; perhaps as a view to switch to. The player chose its option A, the view
    nearer to the figure (above); the first-person toggle is not built.

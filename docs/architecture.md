@@ -217,8 +217,9 @@ the head (`vr/ReticleDot.h`, a third overlay).
 
 A mark drawn on a flat layer lies at the layer's depth, not at its point's: with the
 eyes on a person twenty metres off, a mark on a layer two metres off is seen twice.
-The game places a mark once a tick, for both eyes. So the layer is handed over as a
-picture for each eye, side by side in one texture (`[VR] HudMarkDepth=1`, the default;
+The game places a mark once a tick, for both eyes. So the layer can be handed over as
+a picture for each eye, side by side in one texture (`[VR] HudMarkDepth=1`; off by
+default since the HUD read worse with it in the headset, docs/status.md;
 `render/LayerStereo.h`): the interface's picture as drawn, with the rectangle round
 every mark copied to where that eye's line to the marked point meets the stage - at
 most the eye's distance from the head's middle, some thirty pixels. The eyes then meet

@@ -210,7 +210,7 @@
     {
       "id": "VR.HudMarkDepth",
       "type": "bool",
-      "default": 1,
+      "default": 0,
       "label": "@VR.HudMarkDepth",
       "description": "@VR.HudMarkDepth.description",
       "page": "hud",
