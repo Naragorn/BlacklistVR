@@ -24,4 +24,4 @@ rem The headset's frame as a window (the plugin's default): the Fusion Fix makes
 rem borderless frame the monitor's size, whatever is asked for.
 set "PY=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
 if not exist "%PY%" set "PY=python"
-"%PY%" "%~dp0..\blvr-run-win.py" --name play-test --steamvr --window --sound --seconds 7200 --ini Debug.FrameTimes=1 --ini Debug.KeyLog=3000 --ini Debug.AimLog=1 --without SplinterCellBlacklist.FusionMod.* --file "%FF%\SplinterCellBlacklist.FusionFix.asi" --file "%FF%\SplinterCellBlacklist.FusionFix" %2 %3 %4 %5 %6 %7 %8 %9
+"%PY%" "%~dp0..\blvr-run-win.py" --name play-test --steamvr --window --sound --seconds 7200 --ini Debug.FrameTimes=1 --ini Debug.CardTimes=1 --ini Debug.KeyLog=3000 --ini Debug.AimLog=1 --without SplinterCellBlacklist.FusionMod.* --file "%FF%\SplinterCellBlacklist.FusionFix.asi" --file "%FF%\SplinterCellBlacklist.FusionFix" %2 %3 %4 %5 %6 %7 %8 %9

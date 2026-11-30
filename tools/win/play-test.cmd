@@ -14,4 +14,4 @@ rem twice a second, where the camera and the gaze look.
 setlocal
 set "PY=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
 if not exist "%PY%" set "PY=python"
-"%PY%" "%~dp0..\blvr-run-win.py" --name play-test --steamvr --window --sound --seconds 7200 --ini Debug.FrameMode=2 --ini Debug.FrameTimes=1 --ini Debug.KeyLog=3000 --ini Debug.AimLog=1 %*
+"%PY%" "%~dp0..\blvr-run-win.py" --name play-test --steamvr --window --sound --seconds 7200 --ini Debug.FrameMode=2 --ini Debug.FrameTimes=1 --ini Debug.CardTimes=1 --ini Debug.KeyLog=3000 --ini Debug.AimLog=1 %*

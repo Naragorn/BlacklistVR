@@ -78,7 +78,9 @@ python tools/blvr-run-win.py --end-connect
 For a look in the headset, on the player's desktop against SteamVR, from the same
 mirror: `tools\win\play-test.cmd` (options of the runner can follow), and
 `tools\win\play-test-fusionfix.cmd <folder>` for the same beside a Fusion Fix built from
-its source in place of the player's Fusion Mod.
+its source in place of the player's Fusion Mod. Both log the tick's times and the
+graphics card's; `python tools/blvr_times.py <the run's folder>/BlacklistVR.log` then
+says what each stretch below the headset's rate points at.
 
 What differs, each measured on 2026-11-27 unless it says otherwise:
 

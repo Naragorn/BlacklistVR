@@ -398,10 +398,26 @@ of the morning were made on Linux.
    that cannot be written) and a full write in its reference form: not done; values
    are written to their own lines of BlacklistVR.ini.
 7. Comfort settings.
-8. Single pass: no case for it now. Against SteamVR a mission's two renders take 6.2
-   ms of the tick's 11.1 on the game's thread and the tick waits 3.5 ms for the
-   compositor (above). What the stretches below 90 a second were short of is not
-   known; `[Debug] CardTimes=1` in a play test would say whether it is the card.
+8. Single pass: measured first, built only if the numbers ask for it (the player's
+   decision, 2026-11-30). Against SteamVR a mission's two renders take 6.2 ms of the
+   tick's 11.1 on the game's thread and the tick waits 3.5 ms for the compositor
+   (above). The four play tests' slow stretches, read by `tools/blvr_times.py`:
+
+   | Play test (the whole log) | Stretches at 90 (2 % spared) | Below: the eye renders / the game's own work / the compositor |
+   | --- | --- | --- |
+   | 2026-11-28, 12:43 | 69 of 82 | 9 / 2 / 2 |
+   | 2026-11-28, 14:32 | 123 of 128 | 1 / 2 / 2 |
+   | 2026-11-28, 22:13 | 60 of 71 | 8 / 2 / 1 |
+   | 2026-11-29, 21:07 | 44 of 59 | 11 / 3 / 1 |
+
+   In the mission the slow stretches are mostly the eye renders: 6 to 10 ms of a
+   tick of 11.4 to 18 ms on the game's thread, the game's own work 1 to 4 ms, and
+   SteamVR's one frame on the card 5 to 10 ms. The game's own work is the loading at
+   the start and the level changes. Whether the renders' time is the processor's
+   own or a wait for the card, the numbers do not say: the play tests log the card's
+   time per tick (`[Debug] CardTimes=1`) since 2026-11-30, and the tool sorts it.
+   The card busy for nearly a tick: single pass or a smaller frame; the processor:
+   single pass, which submits each draw once.
 
 ## Not known
 
