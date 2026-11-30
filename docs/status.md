@@ -299,9 +299,12 @@ of the morning were made on Linux.
   1920x1080 frame, second 100 in the same alley): neither the eyes' pictures nor the
   HUD's layer have it. What took it away is not known - between the runs came the
   centred frustum, the pictures given to the right eyes and the HUD on a layer of
-  its own (guessed: the spots were partly the HUD's - the game has a lens-flare dirt
-  in its interface, the class `HudLenseFlareDirt`). 75 ticks a second, one render a
-  tick of 2.9 ms.
+  its own. Not the HUD in the eyes' pictures: with `[VR] HudInRoom=0`
+  (`aer-hud-in-eyes`, second 60) there is no glare either - the guess that the
+  spots were the interface's lens-flare dirt (`HudLenseFlareDirt`) does not hold.
+  75 ticks a second, one render a tick of 2.9 ms. The cheapest next step, if it
+  matters: AER with the build of 2026-11-27 (`e820176`, the centred frustum in it)
+  and, if that one glares, with the commits after it.
 - AER renders both eyes in the first world tick after a screen in the room, a film
   or a loading screen, and at the session's start (2026-11-30, `vr/StereoPlan.h`,
   PlanTick): before, the eye it did not render was handed a picture from before -
@@ -315,9 +318,16 @@ of the morning were made on Linux.
   | before (`aer-cover-before`) | left rendered, right no picture | tick 180: left rendered, right no picture |
   | after (`aer-cover-after`) | both rendered | tick 178: both rendered; tick 179 left an older picture of this stretch, right rendered - the turns go on |
 
-  A picture from before the world came back (a film's, the world's before a
-  loading screen) was not met in either run: their only cover was the start. Not
-  seen in a headset.
+  With the pause menu opened and closed in the mission by the plugin's own key taps
+  (`[Debug] TapKeys=40:0x1B,46:0x1B`, `aer-menu-before` against `aer-menu-after`):
+
+  | | After the start screens | After the pause menu |
+  | --- | --- | --- |
+  | before | tick 175: left a picture from before the world came back, right rendered | tick 2569: left a picture from before the world came back, right rendered |
+  | after | tick 180: both rendered | tick 2476: both rendered |
+
+  Before the fix the left eye was handed, for a tick, the world from before the menu
+  while the right eye had the world after it. Not seen in a headset.
 - The window mode of the headset's frame: a window (the default) and borderless both
   reach the world on Windows (`win-frame-window`, `win-vr-mission`); the headset
   sessions ran borderless.
