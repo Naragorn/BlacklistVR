@@ -163,6 +163,48 @@ void TestHold() {
 	Check(late.OnTick(4000) == KeyHold::Step::None, "a hold whose whole time has passed unseen is not begun");
 }
 
+void TestTapsParsed() {
+	std::printf("Keys tapped for a test: the setting\n");
+	blvr::KeyTap taps[blvr::kKeyTaps];
+	UInt32 skipped = 99;
+	UInt32 count = blvr::ParseKeyTaps("60:0x1B,63:0x1B", taps, blvr::kKeyTaps, &skipped);
+	Check(count == 2 && skipped == 0 && taps[0].atMs == 60000 && taps[0].key == 0x1B && taps[1].atMs == 63000,
+	      "seconds and a key, separated by commas");
+	count = blvr::ParseKeyTaps(" 63 : R , 1.25:F9 ", taps, blvr::kKeyTaps, &skipped);
+	Check(count == 2 && skipped == 0 && taps[0].atMs == 1250 && taps[0].key == 0x78 && taps[1].atMs == 63000 &&
+	          taps[1].key == 'R',
+	      "spaces around the parts, fractions of a second, put in time order");
+	count = blvr::ParseKeyTaps("x:R,60,60:Bogus,,5:,:R,7:A", taps, blvr::kKeyTaps, &skipped);
+	Check(count == 1 && skipped == 6 && taps[0].atMs == 7000 && taps[0].key == 'A',
+	      "an entry that is not seconds and a known key is left out, and counted");
+	count = blvr::ParseKeyTaps("1:A,2:A,3:A", taps, 2, &skipped);
+	Check(count == 2 && skipped == 1 && taps[1].atMs == 2000, "no more than there is room for");
+	Check(blvr::ParseKeyTaps("", taps, blvr::kKeyTaps, &skipped) == 0 && skipped == 0 &&
+	          blvr::ParseKeyTaps(nullptr, taps, blvr::kKeyTaps, &skipped) == 0 && skipped == 0,
+	      "no setting: no taps");
+}
+
+void TestTapsSent() {
+	std::printf("Keys tapped for a test: what the game is sent\n");
+	blvr::KeyTaps taps;
+	UInt32 skipped = 0;
+	taps.count = blvr::ParseKeyTaps("60:0x1B,60:R", taps.taps, blvr::kKeyTaps, &skipped);
+	UInt32 key = 0;
+	Check(taps.OnTick(59999, key) == KeyHold::Step::None, "before its time: nothing");
+	Check(taps.OnTick(60000, key) == KeyHold::Step::Press && key == 0x1B, "at its time: pressed");
+	Check(taps.OnTick(60010, key) == KeyHold::Step::Release && key == 0x1B, "the next tick: let go");
+	Check(taps.OnTick(60020, key) == KeyHold::Step::Press && key == 'R',
+	      "a second tap of the same time: a tick later, one key event a tick");
+	Check(taps.OnTick(60030, key) == KeyHold::Step::Release && key == 'R', "and let go");
+	Check(taps.OnTick(60040, key) == KeyHold::Step::None && taps.OnTick(999999, key) == KeyHold::Step::None,
+	      "all tapped: nothing more");
+	blvr::KeyTaps late;
+	late.count = blvr::ParseKeyTaps("5:A", late.taps, blvr::kKeyTaps, &skipped);
+	Check(late.OnTick(9000, key) == KeyHold::Step::Press && key == 'A', "a tap first seen late is still made");
+	blvr::KeyTaps none;
+	Check(none.OnTick(5000, key) == KeyHold::Step::None, "no taps: nothing");
+}
+
 }  // namespace
 
 int main() {
@@ -170,6 +212,8 @@ int main() {
 	TestLatch();
 	TestChord();
 	TestHold();
+	TestTapsParsed();
+	TestTapsSent();
 	if (g_failures != 0) {
 		std::printf("%d check(s) failed\n", g_failures);
 		return 1;

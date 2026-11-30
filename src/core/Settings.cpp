@@ -135,6 +135,7 @@ void LoadSettings(Settings& out) {
 	ReadText(path, "Debug", "HoldKey", out.holdKey, sizeof(out.holdKey));
 	out.holdKeyAtSecond = ReadNumber(path, "Debug", "HoldKeyAtSecond", out.holdKeyAtSecond);
 	out.holdKeySeconds = ReadNumber(path, "Debug", "HoldKeySeconds", out.holdKeySeconds);
+	ReadText(path, "Debug", "TapKeys", out.tapKeys, sizeof(out.tapKeys));
 	out.gazeWalks = ReadBool(path, "Debug", "GazeWalks", out.gazeWalks);
 	out.gazeSkipsActor = ReadBool(path, "Debug", "GazeSkipsActor", out.gazeSkipsActor);
 	out.gazeSkipsAim = ReadBool(path, "Debug", "GazeSkipsAim", out.gazeSkipsAim);

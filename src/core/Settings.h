@@ -175,6 +175,9 @@ struct Settings {
 	char holdKey[16] = "";
 	UInt32 holdKeyAtSecond = 0;
 	UInt32 holdKeySeconds = 0;
+	// Keys tapped for a test, "60:0x1B,63:0x1B" - seconds since the start and
+	// a key, each pressed and let go (core/KeyNames.h, KeyTaps). Empty: none.
+	char tapKeys[96] = "";
 	// The camera probe (probe/CameraProbe.h): 0 seconds is off.
 	UInt32 cameraProbeAtSecond = 0;
 	// The access watch (probe/AccessWatch.h): who writes and reads four bytes

@@ -265,4 +265,112 @@ struct KeyHold {
 	}
 };
 
+// Keys tapped for a test ([Debug] TapKeys): "60:0x1B,63:0x1B" - each key
+// pressed at its second since the start and let go at the next tick, in
+// time order. For a harness that cannot press keys itself (the Linux one):
+// a menu opened and closed by the game's own input, as KeyHold gives it.
+constexpr UInt32 kKeyTaps = 8;
+
+struct KeyTap {
+	UInt32 atMs = 0;
+	UInt32 key = 0;
+};
+
+// One entry, "<seconds>:<key>" between begin and end, spaces around the
+// parts allowed; seconds may have a fraction (milliseconds kept).
+inline bool ParseKeyTap(const char* begin, const char* end, KeyTap& tap) {
+	const auto skipSpaces = [](const char*& from, const char* to) {
+		while (from < to && *from == ' ') {
+			++from;
+		}
+	};
+	skipSpaces(begin, end);
+	UInt32 seconds = 0, digits = 0, fraction = 0, scale = 100;
+	for (; begin < end && *begin >= '0' && *begin <= '9' && digits < 7; ++begin, ++digits) {
+		seconds = seconds * 10 + static_cast<UInt32>(*begin - '0');
+	}
+	if (digits == 0) {
+		return false;
+	}
+	if (begin < end && *begin == '.') {
+		for (++begin; begin < end && *begin >= '0' && *begin <= '9'; ++begin, scale /= 10) {
+			fraction += static_cast<UInt32>(*begin - '0') * scale;
+		}
+	}
+	skipSpaces(begin, end);
+	if (begin >= end || *begin != ':') {
+		return false;
+	}
+	++begin;
+	skipSpaces(begin, end);
+	while (end > begin && end[-1] == ' ') {
+		--end;
+	}
+	char name[16] = {};
+	if (end - begin <= 0 || end - begin >= static_cast<int>(sizeof(name))) {
+		return false;
+	}
+	for (int i = 0; begin + i < end; ++i) {
+		name[i] = begin[i];
+	}
+	tap.atMs = seconds * 1000 + fraction;
+	tap.key = KeyByName(name);
+	return tap.key != 0;
+}
+
+// Reads the setting into `out` in time order and returns how many; an entry
+// that is not "<seconds>:<key>" (KeyByName) is left out and counted in
+// *skipped, and so is one past `capacity`.
+inline UInt32 ParseKeyTaps(const char* text, KeyTap* out, UInt32 capacity, UInt32* skipped) {
+	*skipped = 0;
+	if (text == nullptr || text[0] == '\0') {
+		return 0;
+	}
+	UInt32 count = 0;
+	for (const char* entry = text;;) {
+		const char* end = entry;
+		while (*end != '\0' && *end != ',') {
+			++end;
+		}
+		KeyTap tap;
+		if (ParseKeyTap(entry, end, tap) && count < capacity) {
+			UInt32 at = count++;
+			for (; at > 0 && out[at - 1].atMs > tap.atMs; --at) {
+				out[at] = out[at - 1];
+			}
+			out[at] = tap;
+		} else {
+			++*skipped;
+		}
+		if (*end == '\0') {
+			break;
+		}
+		entry = end + 1;
+	}
+	return count;
+}
+
+struct KeyTaps {
+	KeyTap taps[kKeyTaps];
+	UInt32 count = 0;
+	UInt32 next = 0;
+	bool down = false;
+
+	// What to send the game at a tick's start, one key event a tick: the due
+	// tap's press, and its release at the tick after. `key` says which.
+	KeyHold::Step OnTick(UInt32 nowMs, UInt32& key) {
+		if (down) {
+			down = false;
+			key = taps[next++].key;
+			return KeyHold::Step::Release;
+		}
+		if (next < count && nowMs >= taps[next].atMs) {
+			down = true;
+			key = taps[next].key;
+			return KeyHold::Step::Press;
+		}
+		return KeyHold::Step::None;
+	}
+};
+
 }  // namespace blvr

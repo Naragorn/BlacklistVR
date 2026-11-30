@@ -85,6 +85,7 @@ KeyChord g_recenterPad;  // [VR] RecenterPad
 UInt32 g_dumpKey = 0;  // [Debug] EyeDumpOnKey
 KeyLatch g_dump;
 KeyHold g_hold;         // [Debug] HoldKey
+KeyTaps g_taps;         // [Debug] TapKeys
 bool g_sendingHold = false;
 // With [Debug] AimLog: the axis events the game got since the last log line,
 // by key - which axes a mouse or a pad sends, and how much.
@@ -558,6 +559,20 @@ void LogGaze(void* controller, void* camera) {
 	}
 }
 
+// A key event for a test ([Debug] HoldKey, TapKeys), given to the game as
+// its own input would give it.
+void SendTestKey(void* viewport, UInt32 key, KeyHold::Step step, const char* how) {
+	void* input = viewport != nullptr ? Field<void*>(viewport, game::kViewportInput) : nullptr;
+	if (step == KeyHold::Step::None || g_causeInputEvent == nullptr || input == nullptr) {
+		return;
+	}
+	g_sendingHold = true;
+	g_causeInputEvent(viewport, input, static_cast<int>(key),
+	                  step == KeyHold::Step::Press ? game::kInputActionPress : game::kInputActionRelease, 1.0f, 0, 0);
+	g_sendingHold = false;
+	BLVR_LOG("VR: the %s key %02Xh %s", how, key, step == KeyHold::Step::Press ? "goes down" : "comes up");
+}
+
 // Head-gaze aiming, at the start of a tick, before the game's logic
 // (game/TickTap.h): whether the gaze aims this tick, and with which head -
 // the pose predicted for now; the picture is rendered later in the tick with
@@ -600,19 +615,13 @@ void GazeAtTickStart(void* viewport) {
 	const char* why = "the viewport has no controller";
 	void* camera = controller != nullptr ? CameraObjectOf(controller, why) : nullptr;
 	NoteCamera(camera);
-	// A key held for a test: pressed and let go here, as the game's own
-	// input would.
-	const KeyHold::Step step = g_hold.OnTick(GetTickCount() - g_startTick);
-	if (step != KeyHold::Step::None && g_causeInputEvent != nullptr) {
-		void* input = Field<void*>(viewport, game::kViewportInput);
-		if (input != nullptr) {
-			g_sendingHold = true;
-			g_causeInputEvent(viewport, input, static_cast<int>(g_hold.key),
-			                  step == KeyHold::Step::Press ? game::kInputActionPress : game::kInputActionRelease, 1.0f, 0, 0);
-			g_sendingHold = false;
-			BLVR_LOG("VR: the held key %02Xh %s", g_hold.key, step == KeyHold::Step::Press ? "goes down" : "comes up");
-		}
-	}
+	// Keys held or tapped for a test: pressed and let go here, as the
+	// game's own input would.
+	const UInt32 nowMs = GetTickCount() - g_startTick;
+	SendTestKey(viewport, g_hold.key, g_hold.OnTick(nowMs), "held");
+	UInt32 tapped = 0;
+	const KeyHold::Step tap = g_taps.OnTick(nowMs, tapped);
+	SendTestKey(viewport, tapped, tap, "tapped");
 	// Said for every new camera object, and for every new reason there is
 	// none: where it lies, and whether in one region of memory - a check that
 	// stops at a region's end would refuse one that lies across two
@@ -719,6 +728,12 @@ void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, co
 	g_hold.key = KeyByName(settings.holdKey);
 	g_hold.fromMs = settings.holdKeyAtSecond * 1000;
 	g_hold.untilMs = g_hold.fromMs + settings.holdKeySeconds * 1000;
+	UInt32 skipped = 0;
+	g_taps.count = ParseKeyTaps(settings.tapKeys, g_taps.taps, kKeyTaps, &skipped);
+	if (g_taps.count != 0 || skipped != 0) {
+		BLVR_LOG("VR: %u key tap(s) for a test ([Debug] TapKeys=%s), %u entr%s left out", g_taps.count, settings.tapKeys,
+		         skipped, skipped == 1 ? "y" : "ies");
+	}
 	// The tick's start serves the plugin's own key (the viewport's input is
 	// listened to from there) and head-gaze aiming.
 	g_getActorCamera = reinterpret_cast<GetActorCameraFn>(sites.Get(game::Site::GetActorCamera));
