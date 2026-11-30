@@ -3,7 +3,7 @@
 As of 2026-11-30, 09:30. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
-**Seen in a headset four times** (the player, Pimax Dream Air). 2026-11-27, 20:21: a
+**Seen in a headset seven times** (the player, Pimax Dream Air). 2026-11-27, 20:21: a
 picture, in stereo, the head moves the view - and the player's own figure seen double;
 the eyes' pictures were each the other eye's. 21:14, with that fixed and the game at
 the display's rate: "perfect" - the figure single, the picture smooth; F9 did nothing,
@@ -155,8 +155,7 @@ of the morning were made on Linux.
   screens and the loading thread's frames go to the same screen, and a run through
   the map, the briefing, the loadout and the loading screen into the mission passes
   it four times (`win-marks-camera1`). When a scene covers the game the interface's
-  manager says (docs/engine.md). **Unverified in a headset:** that SteamVR takes the
-  shared texture and that its alpha is ignored (docs/architecture.md).
+  manager says (docs/engine.md). **Seen in a headset** as expected, the player, 2026-11-28, 20:41 and 22:13 (Open, 1).
   With `MenuScreen=2` the menu stays in the eyes' pictures on a plane that keeps its
   place for small turns of the head (`win-menu-screen-1` of 13:54); the headset look
   of 14:32 found it tilting with the head.
@@ -188,9 +187,8 @@ of the morning were made on Linux.
   | 10 degrees down | 0.500, 0.724 | 0.500, 0.723 |
   | 30 degrees down | 0.500, 1.233 - past the lower edge | none; the plugin's dot is shown, fixed to the head 2 m ahead, for exactly that hold |
 
-  **Unverified in a headset:** what the runtime makes of the picture and its alpha
-  (the layer is handed over as premultiplied), and how the layer looks over the
-  world. Not measured: marks on people marked, only an objective's.
+  **Seen in a headset** as expected, the HUD on its layer and the reticle (the player, 2026-11-28, 20:41 and 22:13 (Open, 1)).
+  Not measured: marks on people marked, only an objective's.
 - **Marks at the depth of what they mark** (`[VR] HudMarkDepth=1`; `win-mark-depth` of
   22:49, the same mission and poses). The layer's picture is 5972x1680, a 2986 wide
   half for each eye. The game asks for nine places a tick there: four round the
@@ -235,7 +233,8 @@ of the morning were made on Linux.
   `[VR] HudDistance=2.5` and its other lines as they were. The interface itself is
   tested with the built plugin loaded into a test program (`tests/PluginApiTest.cpp`,
   40 checks), and the specification's validator finds nothing in the description.
-  Not done: the menu seen in a headset; a released Fusion Fix has no such entry yet.
+  **Seen in a headset** as expected (the player, 2026-11-28, 20:41 and 22:13 (Open, 1)). A released Fusion Fix has no such
+  entry yet.
 - **Beside the Fusion Fix built from its source** (`win-fusionfix-hub`, the Paladin;
   docs/engine.md has what was met): with the hooks put in while the plugin was loaded
   the game ended after six seconds; put in at the game's first step it runs; with the
