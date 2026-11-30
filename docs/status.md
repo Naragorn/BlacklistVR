@@ -294,8 +294,16 @@ of the morning were made on Linux.
 
 - AER (`[VR] StereoMode=AER`): one eye a tick, the other submitted with its pose
   (`aer-pair`). Its pictures showed a glare with spots that the Stereo runs do not
-  show - not explained. Not run since the centred frustum, nor since the pictures
-  were given to the right eyes.
+  show - not explained. At the same place the flat game shows a few faint
+  lens-flare spots (`first-light`), Stereo none (`centred-1080`). Not run since the
+  centred frustum, nor since the pictures were given to the right eyes.
+- AER renders both eyes in the first world tick after a screen in the room, a film
+  or a loading screen, and at the session's start (2026-11-30, `vr/StereoPlan.h`,
+  PlanTick): before, the eye it did not render was handed a picture from before -
+  the film's last frame, the world before a loading screen - or none (the
+  state-change audit's first finding, docs/architecture.md). The log says what each
+  eye gets in the first two world ticks after such a stretch (`the world came
+  back`). Unit-tested; not yet run.
 - The window mode of the headset's frame: a window (the default) and borderless both
   reach the world on Windows (`win-frame-window`, `win-vr-mission`); the headset
   sessions ran borderless.
@@ -339,6 +347,11 @@ of the morning were made on Linux.
    both ways and marks on people seen once: the option goes back on by default.
    The HUD half its size with it on: the report was right after all, the factor 2
    goes back, and the second candidate is left.
+
+   The next headset session, after `cmake --build build-msvc`, in this order: that
+   toggle; whether the reticle stays where the head looks with it on; AER once
+   ("Augen pro Bild" in the menu), the pause menu opened and closed - no flash in
+   one eye; the play test with `--ini Debug.CardTimes=1`, for single pass (8).
 2. **First person?** A draft for the decision is docs/spec-first-person.md: not as a
    port; perhaps as a view to switch to. The player chose its option A, the view
    nearer to the figure (above); the first-person toggle is not built.
