@@ -365,7 +365,8 @@ of the morning were made on Linux.
    The next headset session, after `cmake --build build-msvc`, in this order: that
    toggle; whether the reticle stays where the head looks with it on; AER once
    ("Augen pro Bild" in the menu), the pause menu opened and closed - no flash in
-   one eye; the play test with `--ini Debug.CardTimes=1`, for single pass (8).
+   one eye; afterwards `python tools/blvr_times.py` on the play test's log, for single
+   pass (8) - the play tests log the card's times now.
 2. **First person?** A draft for the decision is docs/spec-first-person.md: not as a
    port; perhaps as a view to switch to. The player chose its option A, the view
    nearer to the figure (above); the first-person toggle is not built.
