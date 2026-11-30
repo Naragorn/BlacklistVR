@@ -292,17 +292,32 @@ of the morning were made on Linux.
 ## Built, not verified
 
 - AER (`[VR] StereoMode=AER`): one eye a tick, the other submitted with its pose
-  (`aer-pair`). Its pictures showed a glare with spots that the Stereo runs do not
-  show - not explained. At the same place the flat game shows a few faint
-  lens-flare spots (`first-light`), Stereo none (`centred-1080`). Not run since the
-  centred frustum, nor since the pictures were given to the right eyes.
+  (`aer-pair`). Its pictures of 2026-11-27 showed a glare with spots that the Stereo
+  runs do not show; at the same place the flat game shows a few faint lens-flare
+  spots (`first-light`), Stereo none (`centred-1080`). **Not seen again** on
+  2026-11-30 (`aer-cover-before`, `aer-cover-after`, Linux, the stand-in Beyond, a
+  1920x1080 frame, second 100 in the same alley): neither the eyes' pictures nor the
+  HUD's layer have it. What took it away is not known - between the runs came the
+  centred frustum, the pictures given to the right eyes and the HUD on a layer of
+  its own (guessed: the spots were partly the HUD's - the game has a lens-flare dirt
+  in its interface, the class `HudLenseFlareDirt`). 75 ticks a second, one render a
+  tick of 2.9 ms.
 - AER renders both eyes in the first world tick after a screen in the room, a film
   or a loading screen, and at the session's start (2026-11-30, `vr/StereoPlan.h`,
   PlanTick): before, the eye it did not render was handed a picture from before -
   the film's last frame, the world before a loading screen - or none (the
   state-change audit's first finding, docs/architecture.md). The log says what each
   eye gets in the first two world ticks after such a stretch (`the world came
-  back`). Unit-tested; not yet run.
+  back`). **Measured** (Linux, the start screens shown on the screen in the room):
+
+  | | The first world tick (0) | The first after the screen |
+  | --- | --- | --- |
+  | before (`aer-cover-before`) | left rendered, right no picture | tick 180: left rendered, right no picture |
+  | after (`aer-cover-after`) | both rendered | tick 178: both rendered; tick 179 left an older picture of this stretch, right rendered - the turns go on |
+
+  A picture from before the world came back (a film's, the world's before a
+  loading screen) was not met in either run: their only cover was the start. Not
+  seen in a headset.
 - The window mode of the headset's frame: a window (the default) and borderless both
   reach the world on Windows (`win-frame-window`, `win-vr-mission`); the headset
   sessions ran borderless.
