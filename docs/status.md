@@ -52,6 +52,14 @@ in the game's menu, and the view nearer to the figure is off at its default
 2026-11-30. Why the layer read worse is not checked; the likeliest reason, from a
 second source, is in Open, 1.
 
+2026-11-30, 14:44 (`artifacts/runs/play-test/20261130-144443`): "marks at their depth
+had to be switched off, worse than before" - switched off in the menu at 173 s. That
+session ran the build of 2026-11-29, 19:21 (566f889: the plugin in the slot and in
+`build-msvc` both of 19:21:35), with the layer still told twice its width and the
+marks on by default; the layer 8652 wide again. It repeats the report of 21:07 and
+does not answer Open, 1: the build with the factor 1 (444a0b7) was not built until
+14:58 the same day.
+
 The work runs on the Windows installation now (docs/harness.md, "On Windows"); the runs
 of the morning were made on Linux.
 
