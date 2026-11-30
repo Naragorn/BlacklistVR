@@ -297,14 +297,16 @@ of the morning were made on Linux.
   spots (`first-light`), Stereo none (`centred-1080`). **Not seen again** on
   2026-11-30 (`aer-cover-before`, `aer-cover-after`, Linux, the stand-in Beyond, a
   1920x1080 frame, second 100 in the same alley): neither the eyes' pictures nor the
-  HUD's layer have it. What took it away is not known - between the runs came the
-  centred frustum, the pictures given to the right eyes and the HUD on a layer of
-  its own. Not the HUD in the eyes' pictures: with `[VR] HudInRoom=0`
-  (`aer-hud-in-eyes`, second 60) there is no glare either - the guess that the
-  spots were the interface's lens-flare dirt (`HudLenseFlareDirt`) does not hold.
-  75 ticks a second, one render a tick of 2.9 ms. The cheapest next step, if it
-  matters: AER with the build of 2026-11-27 (`e820176`, the centred frustum in it)
-  and, if that one glares, with the commits after it.
+  HUD's layer have it. **The centred frustum took it away** (measured 2026-11-30
+  with the harness of 2026-11-27, the same place and settings): the build before it
+  (`94377cd`, each eye its own frustum, off centre) glares again (`aer-glare-94377cd`),
+  the build with it (`e820176`) does not (`aer-glare-e820176`); between the two the
+  plugin changed only by that commit (`3e399d6`; the headset's frame, also in it, was
+  off in both runs). Derived, not checked further: the same cause as the lighting
+  that differed between the eyes with that frustum - the game reckons its lights
+  and their glare for a centred one. Not the HUD in the eyes' pictures either: with
+  `[VR] HudInRoom=0` (`aer-hud-in-eyes`) there is no glare. 75 ticks a second, one
+  render a tick of 2.9 ms.
 - AER renders both eyes in the first world tick after a screen in the room, a film
   or a loading screen, and at the session's start (2026-11-30, `vr/StereoPlan.h`,
   PlanTick): before, the eye it did not render was handed a picture from before -
