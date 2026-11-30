@@ -49,7 +49,8 @@ where it was 4326 (the logs' `Layer: a shareable` lines). The frame (4326x3368),
 Fusion Fix built from its source and the settings were the same; nothing was changed
 in the game's menu, and the view nearer to the figure is off at its default
 (`CameraDistance=1`, `vr/ViewBase.h`). `[VR] HudMarkDepth` is off by default since
-2026-11-30; why the layer reads worse is not known (Open, 1).
+2026-11-30. Why the layer read worse is not checked; the likeliest reason, from a
+second source, is in Open, 1.
 
 The work runs on the Windows installation now (docs/harness.md, "On Windows"); the runs
 of the morning were made on Linux.
@@ -206,11 +207,11 @@ of the morning were made on Linux.
   A first build moved marks whose rectangles touch as one, by the mean of their moves:
   all nine came out at one depth (`win-mark-depth` of 22:40, 60 pixels for the
   objective). **Seen in a headset** on 2026-11-29: the HUD and the marks read much
-  worse with it than without (above) - off by default since. Not known: how the
-  runtime shows a picture for each eye - the layer is told twice its width, after one
-  report of how SteamVR sizes such a picture (`vr/OpenVRTypes.h`; `[Debug]
-  StereoLayerWidth` if it comes out twice too large or small) - and marks on people,
-  which no harness run has.
+  worse with it than without (above) - off by default since. Not known: how SteamVR
+  sizes a picture for each eye - two sources disagree (`vr/OpenVRTypes.h`). The layer
+  was told twice its width after the one, and since 2026-11-30 its own width after
+  the other (`[Debug] StereoLayerWidth=1`). Not known either: marks on people, which
+  no harness run has.
 - **The view nearer to the figure** (`[VR] CameraDistance`, `CameraHeight`, option A of
   docs/spec-first-person.md, the player's choice; `win-closer` with 0.5 and -0.15 m
   against `win-closer-off`, the same mission, keys and pad script
@@ -317,20 +318,27 @@ of the morning were made on Linux.
    people, which is what marks at the layer's depth do. Put at their points' depth
    (`HudMarkDepth=1`), the HUD and the marks read much worse in the headset
    (2026-11-29, above); off by default again, so those marks look double again. Why
-   it reads worse is not known. Two candidates, neither checked:
-   - SteamVR on Windows shows the side-by-side layer at another size than the plugin
-     tells it for: the factor 2 (`[Debug] StereoLayerWidth`) rests on one report,
-     from SteamOS and a dashboard window. Twice too wide would stretch the whole HUD
-     and give each mark's two pictures the wrong depth.
+   it reads worse is not checked. Two candidates:
+   - SteamVR showed the layer twice as large as meant. The factor 2 (`[Debug]
+     StereoLayerWidth`) came from one report, from SteamOS and a dashboard window.
+     Desktop+, an overlay program for SteamVR on Windows, has it the other way
+     (`vr/OpenVRTypes.h`): each eye's half is drawn across the whole width the
+     overlay is told. By Desktop+ the layer was 5.6 m wide where 2.8 m were meant:
+     the HUD's corners some 55 degrees out to the side instead of 35, every mark
+     and the reticle twice as far from the middle as what they point at, and a
+     mark's two pictures twice as far apart as its depth asks. That would make
+     both hard to read. The factor is 1 since 2026-11-30.
    - A mark's rectangle (16 % of the stage across, 14 % down) carries whatever else
      lies in it to the mark's depth. In the harness's layer dumps (`win-mark-depth`
      of 22:49, five of them) the two halves differ only round the marks and the
      reticle - the radar, the gadget and the ammunition are the same in both - so this
      would not touch the HUD's corners.
 
-   The cheapest test: in the headset, the menu's "Marks at their depth" on and off
-   while looking at the HUD - whether the HUD changes its size or shape. If it does,
-   `[Debug] StereoLayerWidth=1` next.
+   The cheapest test, with a build of 2026-11-30 or later: in the headset, the menu's
+   "Marks at their depth" on and off while looking at the HUD. The HUD the same
+   both ways and marks on people seen once: the option goes back on by default.
+   The HUD half its size with it on: the report was right after all, the factor 2
+   goes back, and the second candidate is left.
 2. **First person?** A draft for the decision is docs/spec-first-person.md: not as a
    port; perhaps as a view to switch to. The player chose its option A, the view
    nearer to the figure (above); the first-person toggle is not built.

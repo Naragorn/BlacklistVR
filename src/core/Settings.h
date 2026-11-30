@@ -114,10 +114,14 @@ struct Settings {
 	bool optionsDump = false;
 	// The width the runtime is told for the HUD's layer when its texture holds
 	// a picture for each eye side by side, as a factor of the layer's own
-	// width. 2: a runtime that sizes the sheet by the whole texture and draws
-	// each eye's half across half of it (vr/Runtime.h). For a layer that
-	// comes out twice too large or small in a headset.
-	float stereoLayerWidth = 2.0f;
+	// width (vr/OpenVRTypes.h, kOverlayFlagSideBySideParallel). 1: a runtime
+	// that draws each eye's half across the whole width it is told - Desktop+'s
+	// reading of SteamVR on Windows. 2: one that sizes the sheet by the whole
+	// texture and draws each eye's half across half of it - a report from
+	// SteamOS; with 2 the player found the HUD much harder to read
+	// (2026-11-29), as a layer twice its size would be. For a layer that comes
+	// out twice too large or small in a headset.
+	float stereoLayerWidth = 1.0f;
 	// 1: each eye dump comes with the whole rendered frame as a second file.
 	bool eyeDumpWhole = false;
 	// Every five seconds a log line with how long the tick's steps took: the

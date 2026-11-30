@@ -777,10 +777,19 @@ constexpr int kOverlayFlagIgnoreTextureAlpha = 1 << 22;
 // side by side - Texture is left/right"; Valve's own word on it: "the stereo
 // overlays just show the left side in the left eye and the right side in the
 // right eye", ValveSoftware/openvr issue 521). How large it comes out is not
-// in the header; a report with measurements (ValveSoftware/SteamVR-for-Linux
-// issue 1057, SteamVR 2.19.2, a dashboard overlay): the sheet is sized by the
-// whole texture and each eye's half drawn across half of it.
-// UNVERIFIED in a headset.
+// in the header, and two sources disagree:
+// - Desktop+ (elvissteinjr/DesktopPlus, an overlay program for SteamVR on
+//   Windows; src/DesktopPlus/OutputManager.cpp, read 2026-11-30): a texture
+//   holding two whole pictures gets texel aspect 1 (ApplySetting3DMode),
+//   and "Overlay is twice as tall when SBS3D/OU3D is active"
+//   (GetOverlayHeight, since 2021-11-19) - each eye's half is drawn across
+//   the whole width the overlay is told, at the half's own shape;
+// - a report with measurements (ValveSoftware/SteamVR-for-Linux issue 1057,
+//   SteamVR 2.19.2 on SteamOS, a dashboard window): the sheet is sized by
+//   the whole texture and each eye's half drawn across half of it.
+// [Debug] StereoLayerWidth follows Desktop+ (1). Told twice the width, after
+// the report, the HUD read much worse in the headset (docs/status.md,
+// 2026-11-29). UNVERIFIED in a headset.
 constexpr int kOverlayFlagSideBySideParallel = 1 << 10;
 
 // VROverlayFlags_IsPremultiplied, 1 << 21 (openvr.h of ValveSoftware/openvr
