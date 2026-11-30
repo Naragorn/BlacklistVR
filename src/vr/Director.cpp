@@ -399,7 +399,8 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 		                     : "the view it submits - a tick is the two eyes",
 		         AppliedAntialiasing(), g_settings.viewsBehind >= 0 ? "; set by [Debug] ViewsBehind" : "");
 	}
-	const TickPlan plan = g.screen ? PlanScreen() : PlanTick(g_mode, g.tick, behind);
+	const TickPlan plan =
+	    g.screen ? PlanScreen() : PlanTick(g_mode, g.tick, behind, g.pictureCurrent[0] && g.pictureCurrent[1]);
 	if (g_settings.cardTimes && g.swapChain != nullptr) {
 		render::GpuSpanBegin(g.swapChain);
 	}

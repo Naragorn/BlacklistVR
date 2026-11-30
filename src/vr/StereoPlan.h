@@ -59,9 +59,15 @@ struct TickPlan {
 };
 
 // behind: how many renders late a view's picture is presented (0 or 1).
-inline TickPlan PlanTick(StereoMode mode, UInt32 tick, UInt32 behind) {
+// eyesCurrent: both eyes hold a picture rendered since the world last came
+// back (EyePicture below). Without it AER would hand the eye it does not
+// render a picture from before - the film's last frame, the world before
+// a loading screen, for a tick in one eye - or none at the session's
+// start (docs/architecture.md, state-change audit, finding 1). Such a tick
+// renders both eyes, as Stereo does.
+inline TickPlan PlanTick(StereoMode mode, UInt32 tick, UInt32 behind, bool eyesCurrent) {
 	TickPlan plan;
-	if (mode == StereoMode::Aer) {
+	if (mode == StereoMode::Aer && eyesCurrent) {
 		plan.count = 1;
 		plan.views[0] = (tick & 1) == 0 ? openvr::kEyeLeft : openvr::kEyeRight;
 		plan.views[1] = plan.views[2] = plan.views[0];

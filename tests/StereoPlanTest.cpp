@@ -25,20 +25,20 @@ constexpr int kRight = blvr::vr::openvr::kEyeRight;
 void TestTicks() {
 	std::printf("Ticks\n");
 	for (UInt32 tick = 0; tick < 3; ++tick) {
-		TickPlan plan = PlanTick(StereoMode::Stereo, tick, 0);
+		TickPlan plan = PlanTick(StereoMode::Stereo, tick, 0, true);
 		Check(plan.count == 2 && plan.views[0] == kLeft && plan.views[1] == kRight,
 		      "stereo, pictures of the view submitted: both eyes every tick, the left first");
-		plan = PlanTick(StereoMode::Stereo, tick, 1);
+		plan = PlanTick(StereoMode::Stereo, tick, 1, true);
 		Check(plan.count == 3 && plan.views[0] == kLeft && plan.views[1] == kRight && plan.views[2] == kViewFlush,
 		      "stereo, pictures a view behind: and a view that brings the right eye's picture out");
 	}
 	const UInt32 both[2] = {0, 1};
 	for (const UInt32 behind : both) {
-		TickPlan plan = PlanTick(StereoMode::Aer, 0, behind);
+		TickPlan plan = PlanTick(StereoMode::Aer, 0, behind, true);
 		Check(plan.count == 1 && plan.views[0] == kLeft, "AER: the left eye on even ticks");
-		plan = PlanTick(StereoMode::Aer, 1, behind);
+		plan = PlanTick(StereoMode::Aer, 1, behind, true);
 		Check(plan.count == 1 && plan.views[0] == kRight, "AER: the right eye on odd ticks");
-		plan = PlanTick(StereoMode::Aer, 0xFFFFFFFE, behind);
+		plan = PlanTick(StereoMode::Aer, 0xFFFFFFFE, behind, true);
 		Check(plan.count == 1 && plan.views[0] == kLeft, "AER: the turn survives a large tick count");
 	}
 }
@@ -56,6 +56,35 @@ void TestScreen() {
 	Check(ShownEye(kLeft, kViewScreen, 1) == kNoEye, "nor is the first picture after it, a view behind");
 }
 
+// The first world tick after a screen in the room, a film or a loading
+// screen: the eye AER would not render holds a picture from before.
+void TestAfterCover() {
+	std::printf("The first world tick after a screen, a film or a loading screen\n");
+	for (UInt32 tick = 0; tick < 2; ++tick) {
+		TickPlan plan = PlanTick(StereoMode::Aer, tick, 0, false);
+		Check(plan.count == 2 && plan.views[0] == kLeft && plan.views[1] == kRight,
+		      "AER, the eyes' pictures from before the world came back: both eyes, the left first, on either turn");
+		plan = PlanTick(StereoMode::Aer, tick, 1, false);
+		Check(plan.count == 3 && plan.views[0] == kLeft && plan.views[1] == kRight && plan.views[2] == kViewFlush,
+		      "and a view behind: both eyes and the flush that brings the right eye's picture out");
+	}
+	const TickPlan plan = PlanTick(StereoMode::Aer, 7, 1, false);
+	const int shown[3] = {ShownEye(plan.views[0], kViewScreen, 1), ShownEye(plan.views[1], plan.views[0], 1),
+	                      ShownEye(plan.views[2], plan.views[1], 1)};
+	Check(shown[0] == kNoEye && shown[1] == kLeft && shown[2] == kRight,
+	      "a view behind, after the screen: nothing worth keeping, then both eyes, each of this tick");
+	bool same = true;
+	for (UInt32 behind = 0; behind < 2; ++behind) {
+		const TickPlan current = PlanTick(StereoMode::Stereo, 3, behind, true);
+		const TickPlan stale = PlanTick(StereoMode::Stereo, 3, behind, false);
+		same = same && current.count == stale.count && current.views[0] == stale.views[0] &&
+		       current.views[1] == stale.views[1] && current.views[2] == stale.views[2];
+	}
+	Check(same, "stereo renders both eyes every tick either way");
+	Check(PlanTick(StereoMode::Aer, 1, 0, true).count == 1 && PlanTick(StereoMode::Aer, 1, 0, true).views[0] == kRight,
+	      "AER with both eyes' pictures of this stretch: one eye a tick again, by its turn");
+}
+
 void TestShown() {
 	std::printf("The picture a render presents\n");
 	Check(ShownEye(kLeft, kRight, 0) == kLeft && ShownEye(kRight, kLeft, 0) == kRight, "at once: the eye whose view it submits");
@@ -68,7 +97,7 @@ void TestShown() {
 	// renders presents, from the last view of the tick before on.
 	int previous = kNoEye;
 	for (int tick = 0; tick < 2; ++tick) {
-		const TickPlan plan = PlanTick(StereoMode::Stereo, static_cast<UInt32>(tick), 1);
+		const TickPlan plan = PlanTick(StereoMode::Stereo, static_cast<UInt32>(tick), 1, true);
 		const int shown[3] = {ShownEye(plan.views[0], previous, 1), ShownEye(plan.views[1], plan.views[0], 1),
 		                      ShownEye(plan.views[2], plan.views[1], 1)};
 		Check(shown[0] == kNoEye && shown[1] == kLeft && shown[2] == kRight,
@@ -80,7 +109,7 @@ void TestShown() {
 	const int expected[4] = {kNoEye, kLeft, kRight, kLeft};
 	bool turns = true;
 	for (UInt32 tick = 0; tick < 4; ++tick) {
-		const TickPlan plan = PlanTick(StereoMode::Aer, tick, 1);
+		const TickPlan plan = PlanTick(StereoMode::Aer, tick, 1, true);
 		turns = turns && ShownEye(plan.views[0], previous, 1) == expected[tick];
 		previous = plan.views[0];
 	}
@@ -163,6 +192,7 @@ int main() {
 	TestFlush();
 	TestMonitor();
 	TestScreen();
+	TestAfterCover();
 	TestSubmit();
 	TestEyePicture();
 	TestNames();
