@@ -135,6 +135,9 @@ What differs, each measured on 2026-11-27 unless it says otherwise:
   it itself: `--ini Debug.HoldKey=0x02 --ini Debug.HoldKeyAtSecond=396 --ini
   Debug.HoldKeySeconds=8` gives the game the press, swallows the game's own release
   while the hold lasts and gives the release at its end (`win-shot-sights`).
+  The Linux harness posts no keys; there the plugin taps them itself:
+  `--ini Debug.TapKeys=40:0x1B,46:0x1B` presses Escape at second 40 and 46, each let
+  go at the next tick, through the same input as the held key.
   The mouse's buttons are keys of the script too (`LMB`, `RMB`), posted as the mouse's
   own messages (`win-shot`: the game takes key 01h).
 - **Into a mission** from the Windows save, which stands in the Paladin (measured
