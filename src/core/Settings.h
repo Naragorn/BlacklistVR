@@ -52,6 +52,15 @@ struct Settings {
 	// halfway to the figure), CameraHeight metres up or down.
 	float cameraDistance = 1.0f;
 	float cameraHeight = 0.0f;
+	// The view from the figure's head while the game's camera follows the
+	// figure (vr/ViewBase.h, HeadView): switched to in the menu or by
+	// FirstPersonKey (which writes FirstPerson). FirstPersonHeight: metres
+	// from the figure's place up to its eyes. FirstPersonAhead: metres ahead
+	// of that along the camera's heading (negative: behind the head).
+	bool firstPerson = false;
+	char firstPersonKey[16] = "F10";
+	float firstPersonHeight = 0.6f;
+	float firstPersonAhead = 0.15f;
 	// 1: the game's interface - the HUD, the menus - is drawn on a plane in
 	// the room, straight ahead of the head (vr/HudPlacement.h). 0: where the
 	// game draws it, over the whole frame.

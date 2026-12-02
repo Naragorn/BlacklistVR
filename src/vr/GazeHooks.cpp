@@ -10,6 +10,7 @@
 #include "core/KeyNames.h"
 #include "core/Log.h"
 #include "core/Readable.h"
+#include "core/SettingsApi.h"
 #include "game/EngineLayout.h"
 #include "game/TickTap.h"
 #include "vr/GazeAim.h"
@@ -82,6 +83,8 @@ UInt32 g_recenterKey = 0;
 UInt32 g_keysLogged = 0;
 KeyLatch g_recenter;
 KeyChord g_recenterPad;  // [VR] RecenterPad
+UInt32 g_firstPersonKey = 0;  // [VR] FirstPersonKey
+KeyLatch g_firstPersonPressed;
 UInt32 g_dumpKey = 0;  // [Debug] EyeDumpOnKey
 KeyLatch g_dump;
 KeyHold g_hold;         // [Debug] HoldKey
@@ -239,6 +242,7 @@ int __fastcall CauseInputEventHook(void* viewport, void*, void* input, int key, 
 		return 0;
 	}
 	g_recenter.OnEvent(g_recenterKey, key, action, game::kInputActionPress);
+	g_firstPersonPressed.OnEvent(g_firstPersonKey, key, action, game::kInputActionPress);
 	// The gamepad's recenter: two buttons together. The press that completes
 	// the pair, and its release, are kept from the game.
 	if (g_recenterPad.OnEvent(key, action, game::kInputActionPress, game::kInputActionRelease)) {
@@ -615,6 +619,11 @@ void GazeAtTickStart(void* viewport) {
 	const char* why = "the viewport has no controller";
 	void* camera = controller != nullptr ? CameraObjectOf(controller, why) : nullptr;
 	NoteCamera(camera);
+	// The key for the view from the figure's head switches the setting, as
+	// the menu would: one state, shown there too, in effect a tick on.
+	if (g_firstPersonPressed.Take() && !settings::SetByPlugin("VR.FirstPerson", g_settings.firstPerson ? "0" : "1")) {
+		BLVR_LOG("VR: the first-person key was pressed, but the setting could not be changed");
+	}
 	// Keys held or tapped for a test: pressed and let go here, as the
 	// game's own input would.
 	const UInt32 nowMs = GetTickCount() - g_startTick;
@@ -686,13 +695,15 @@ bool TakeDumpKey() { return g_dump.Take(); }
 
 Vector ViewBaseFor(const Vector& cameraLocation, SInt32 cameraYaw) {
 	const CloserView closer{g_settings.cameraDistance, g_settings.cameraHeight, g_closerShare};
-	if (!ViewIsCloser(closer)) {
+	const HeadView head{g_settings.firstPerson, g_settings.firstPersonHeight, g_settings.firstPersonAhead};
+	if (!ViewIsCloser(closer) && !head.on) {
 		return cameraLocation;
 	}
 	void* figure = g_host.viewActor != nullptr ? g_host.viewActor() : nullptr;
 	const bool known = figure != nullptr && Readable(figure, game::kActorLocation + sizeof(Vector));
-	return ViewBase(cameraLocation, game::RotatorUnitsToRadians(cameraYaw),
-	                known ? Field<Vector>(figure, game::kActorLocation) : Vector{}, known, closer, g_settings.worldUnitsPerMetre);
+	return ViewPlace(cameraLocation, game::RotatorUnitsToRadians(cameraYaw),
+	                 known ? Field<Vector>(figure, game::kActorLocation) : Vector{}, known, g_follows, head, closer,
+	                 g_settings.worldUnitsPerMetre);
 }
 
 void UpdateGazeSettings(const Settings& settings) { g_settings = settings; }
@@ -719,6 +730,7 @@ void InstallGazeHooks(const game::SiteTable& sites, const Settings& settings, co
 	g_settings = settings;
 	g_host = host;
 	g_recenterKey = KeyByName(settings.recenterKey);
+	g_firstPersonKey = KeyByName(settings.firstPersonKey);
 	if (!ParseChord(settings.recenterPad, g_recenterPad)) {
 		BLVR_LOG("VR: [VR] RecenterPad=%s is not two buttons with a plus between - no recenter by gamepad",
 		         settings.recenterPad);

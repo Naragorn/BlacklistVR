@@ -8,7 +8,8 @@
 namespace blvr::vr {
 
 // Where the eyes' views stand: the game's camera place, or nearer to the
-// player's figure than that ([VR] CameraDistance, CameraHeight).
+// player's figure than that ([VR] CameraDistance, CameraHeight), or at the
+// figure's head ([VR] FirstPerson; HeadView, at the end).
 //
 // The game's camera follows the figure from some metres behind and beside it.
 // In a headset that reads as watching from afar. The view can stand nearer:
@@ -143,6 +144,52 @@ inline game::Vector ViewBase(const game::Vector& camera, float heading, const ga
 		base.y += aheadY * forward;
 	}
 	return base;
+}
+
+// The view from the figure's head ([VR] FirstPerson, docs/spec-first-person.md,
+// its rough option B): the figure's place, raised to where its eyes are, and a
+// hand ahead of that along the camera's heading - ahead of the face, so the
+// head's own mesh is behind the lens while the figure looks where the camera
+// does. The heading stays the camera's: it is what the mouse and the stick
+// turn, and the head looks about on top of it as before.
+//
+// The figure's PLACE, not its head: it does not swing with the body's
+// animation (Luke Ross on Elden Ring's head: it "bobs up and down like there's
+// no tomorrow"), and where the head's bone is, is not read yet. The price: the
+// height is a number ([VR] FirstPersonHeight), right for one stance.
+//
+// Only while the game's camera is the one that follows the figure
+// (FollowsFigure): a shot the game directs is seen from the game's camera, and
+// the view is there and back AT ONCE, as the game itself cuts - two metres
+// glided over in a moment would be a ride.
+struct HeadView {
+	bool on = false;       // the player switched to it
+	float height = 0.6f;   // metres above the figure's place
+	float ahead = 0.15f;   // metres ahead of that along the camera's heading; behind: negative
+};
+
+// Whether the view is the head's in this tick.
+inline bool ViewFromHead(const HeadView& head, bool follows, bool figureKnown, const game::Vector& camera,
+                         const game::Vector& figure, float unitsPerMetre) {
+	if (!head.on || !follows || !figureKnown || !(unitsPerMetre > 0.0f)) {
+		return false;
+	}
+	const float dx = figure.x - camera.x, dy = figure.y - camera.y;
+	return std::sqrt(dx * dx + dy * dy) <= kFigureReach * unitsPerMetre;
+}
+
+// Where the eyes' views stand: at the figure's head, or else where ViewBase
+// says.
+inline game::Vector ViewPlace(const game::Vector& camera, float heading, const game::Vector& figure, bool figureKnown,
+                              bool follows, const HeadView& head, const CloserView& closer, float unitsPerMetre) {
+	if (!ViewFromHead(head, follows, figureKnown, camera, figure, unitsPerMetre)) {
+		return ViewBase(camera, heading, figure, figureKnown, closer, unitsPerMetre);
+	}
+	game::Vector place = figure;
+	place.x += std::cos(heading) * head.ahead * unitsPerMetre;
+	place.y += std::sin(heading) * head.ahead * unitsPerMetre;
+	place.z += head.height * unitsPerMetre;
+	return place;
 }
 
 }  // namespace blvr::vr

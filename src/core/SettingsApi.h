@@ -23,4 +23,10 @@ bool TakeChange(Settings& out);
 // Whether the recenter action was run since the last call.
 bool TakeRecenterAsked();
 
+// A setting changed by the plugin itself - a key of its own that switches
+// something a menu shows too. The same way as a menu's change: checked,
+// written to the file, told to whoever listens, taken at the next tick.
+// False: not served, or the value was not taken.
+bool SetByPlugin(const char* id, const char* value);
+
 }  // namespace blvr::settings

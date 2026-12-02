@@ -141,6 +141,51 @@ int main() {
 	Check(CloserShare(0.5f, true, -1.0f) == 0.5f, "a clock that went back: as it was");
 	Check(CloserShare(1.0f, false, 0.013f) == 0.0f, "the camera no longer the figure's: back at once");
 
+	std::printf("The view from the figure's head\n");
+	{
+		// The figure at (1000, 2000, 100), the camera 3 m behind and 0.4 m
+		// beside it, looking along +x; a hundred units to the metre.
+		HeadView head;
+		CloserView nearer;
+		nearer.distance = 0.5f;
+		game::Vector at = ViewPlace(camera, 0.0f, figure, true, true, head, nearer, 100.0f);
+		Check(Near(at.x, 850.0f) && Near(at.y, 2040.0f), "not switched to: the nearer view as before");
+		head.on = true;
+		head.height = 0.6f;
+		head.ahead = 0.15f;
+		at = ViewPlace(camera, 0.0f, figure, true, true, head, nearer, 100.0f);
+		Check(Near(at.x, 1015.0f) && Near(at.y, 2000.0f), "switched to: on the figure's place, a hand ahead along the camera's heading");
+		Check(Near(at.z, 160.0f), "and as high above its place as its eyes are");
+		at = ViewPlace(camera, 1.5707963f, figure, true, true, head, nearer, 100.0f);
+		Check(Near(at.x, 1000.0f) && Near(at.y, 2015.0f), "the camera turned a quarter: ahead is where it looks now");
+		head.ahead = -1.0f;
+		at = ViewPlace(camera, 0.0f, figure, true, true, head, nearer, 100.0f);
+		Check(Near(at.x, 900.0f) && Near(at.y, 2000.0f) && Near(at.z, 160.0f), "a place behind the head: a metre back, at the eyes' height");
+		head.ahead = 0.15f;
+		at = ViewPlace(camera, 0.0f, figure, true, true, head, nearer, 50.0f);
+		Check(Near(at.x, 1007.5f) && Near(at.z, 130.0f), "another scale: metres are metres");
+
+		nearer.share = 0.0f;
+		at = ViewPlace(camera, 0.0f, figure, true, false, head, nearer, 100.0f);
+		Check(at.x == camera.x && at.y == camera.y && at.z == camera.z,
+		      "a shot the game directs: the game's camera, whatever is switched on");
+		nearer.share = 1.0f;
+		at = ViewPlace(camera, 0.0f, figure, false, true, head, nearer, 100.0f);
+		Check(at.x == camera.x && at.y == camera.y && at.z == camera.z, "the figure's place not known: the game's camera");
+		at = ViewPlace(camera, 0.0f, figure, true, true, head, nearer, 0.0f);
+		Check(at.x == camera.x && at.y == camera.y && at.z == camera.z, "no scale: the game's camera");
+		const game::Vector far{figure.x - 900.0f, figure.y, figure.z};
+		at = ViewPlace(far, 0.0f, figure, true, true, head, nearer, 100.0f);
+		Check(at.x == far.x && at.y == far.y && at.z == far.z, "a camera 9 m from the figure is not the one behind it: left alone");
+		const game::Vector above{figure.x - 100.0f, figure.y, figure.z + 2000.0f};
+		at = ViewPlace(above, 0.0f, figure, true, true, head, nearer, 100.0f);
+		Check(Near(at.x, 1015.0f) && Near(at.z, 160.0f), "how high the camera is does not count: the head is where the figure is");
+		Check(ViewFromHead(head, true, true, camera, figure, 100.0f), "the view is the head's: said so");
+		Check(!ViewFromHead(head, false, true, camera, figure, 100.0f), "and not in a directed shot");
+		head.on = false;
+		Check(!ViewFromHead(head, true, true, camera, figure, 100.0f), "nor when it is not switched to");
+	}
+
 	if (g_failures != 0) {
 		std::printf("%d check(s) failed\n", g_failures);
 		return 1;

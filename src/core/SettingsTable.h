@@ -102,6 +102,10 @@ inline const Entry kEntries[] = {
 	{"VR.WorldUnitsPerMetre", Kind::Number, BLVR_SETTING(worldUnitsPerMetre), 50.0f, 200.0f, 5.0f, nullptr, true, true, "view", nullptr, 0, false},
 	{"VR.CameraDistance", Kind::Number, BLVR_SETTING(cameraDistance), 0.3f, 1.0f, 0.05f, nullptr, true, true, "view", nullptr, 0, false},
 	{"VR.CameraHeight", Kind::Number, BLVR_SETTING(cameraHeight), -0.5f, 0.5f, 0.05f, "m", true, true, "view", nullptr, 0, false},
+	{"VR.FirstPerson", Kind::Bool, BLVR_SETTING(firstPerson), 0, 0, 0, nullptr, true, true, "view", nullptr, 0, false},
+	{"VR.FirstPersonHeight", Kind::Number, BLVR_SETTING(firstPersonHeight), 0.0f, 1.2f, 0.05f, "m", true, true, "view", nullptr, 0, false},
+	{"VR.FirstPersonAhead", Kind::Number, BLVR_SETTING(firstPersonAhead), -1.0f, 0.5f, 0.05f, "m", true, true, "view", nullptr, 0, false},
+	{"VR.FirstPersonKey", Kind::Text, BLVR_SETTING(firstPersonKey), 0, 0, 0, nullptr, false, false, "view", nullptr, 0, false},
 	{"VR.EyeSizedFrame", Kind::Bool, BLVR_SETTING(eyeSizedFrame), 0, 0, 0, nullptr, false, false, "view", nullptr, 0, false},
 	// Aiming.
 	{"VR.HeadAim", Kind::Bool, BLVR_SETTING(headAim), 0, 0, 0, nullptr, false, true, "aim", nullptr, 0, false},

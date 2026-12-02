@@ -202,6 +202,8 @@ bool TakeChange(Settings& out) {
 
 bool TakeRecenterAsked() { return InterlockedExchange(&g_recenterAsked, 0) != 0; }
 
+bool SetByPlugin(const char* id, const char* value) { return g_serving && ApiSet(id, value) == kOk; }
+
 }  // namespace blvr::settings
 
 // The export a menu host looks for in every loaded module. The same table
