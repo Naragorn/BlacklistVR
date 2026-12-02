@@ -65,8 +65,13 @@ cargo build --release --target i686-pc-windows-msvc
 
 `blvr_chasm.dll` goes beside `BlacklistVR.asi`. The plugin builds and runs without it;
 it is only loaded with `[VR] Runtime=Chasm`. The framework's own programs
-(`rustvr-play.exe`, `rustvr-xrsim.exe`) are built in a clone of it
-(`cargo build --release -p rustvr-runtime -p rustvr-xrsim`).
+(`rustvr-play.exe`, `rustvr-xrsim.exe`) are built in a clone of it at the pinned commit,
+with the patches of `chasm/patches/` applied there first (each with git's apply), then
+`cargo build --release -p rustvr-runtime -p rustvr-xrsim`. Without them the runtime
+shows each eye the other eye's picture whenever it moves a picture (docs/status.md).
+`tools/blvr_eyes.py RUN_DIR` says for every capture of a run whether the eyes' pictures
+are in order; the Windows harness runs it at the end of a `--chasm` run and fails the run
+on an exchanged one.
 
 The plugin is built with clang-cl against the xwin sysroot under `~/tools/xwin`
 (`cmake/toolchain-linux-clang-cl.cmake` says how it is set up); the same file loads on

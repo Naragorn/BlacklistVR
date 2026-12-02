@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import blvr_eyes as eyes  # noqa: E402
 import blvr_harness as logic  # noqa: E402
 import blvr_held as held_store  # noqa: E402
 import blvr_win as win  # noqa: E402
@@ -601,6 +602,13 @@ class Run:
             for snapshot in sorted(dumps.glob("camera-*.bin")) + sorted(dumps.glob("object-*.bin")):
                 shutil.copy2(snapshot, self.run_dir / snapshot.name)
         missing = logic.log_marks(lines, self.args.expect)
+        if self.args.chasm:
+            # What the emulated headset was shown: each eye's picture that eye's own.
+            judged = eyes.judge_run(self.run_dir)
+            (self.run_dir / "eye-order.txt").write_text(eyes.report(judged), encoding="utf-8")
+            if eyes.exchanged(judged):
+                missing.append(f"the eyes' own pictures: exchanged in {len(eyes.exchanged(judged))} of {len(judged)} "
+                               "captures (eye-order.txt)")
         for note in self.notes:
             say(f"note: {note}")
         for mark in missing:

@@ -102,6 +102,11 @@ python tools/blvr-run-win.py --name win-chasm --chasm D:\Modding\BlacklistVR-dep
   `RUSTVR_DEBUG_COMBAT=1` set there it draws its colliders over the picture - the
   runtime's own gun as a box, beside which the game's weapon drawn there
   (`[VR] HandWeapon`) can be judged.
+- At the end of a `--chasm` run every capture is judged: is each eye's picture that
+  eye's own (`tools/blvr_eyes.py`, `tools/win/eye-shifts.ps1`; `eye-order.txt` in the
+  run's folder)? A capture with the two exchanged fails the run. It tells by the
+  world's things lying nearer than a far point, so a capture of nothing but sky says
+  "not told".
 - `--ini Debug.WeaponLog=1` writes once a second, while a weapon is in the figure's
   hand, what the game holds about it, who asked for its root and where the plugin
   put it. `Debug.WeaponLift=40` draws the weapon in first person that many units

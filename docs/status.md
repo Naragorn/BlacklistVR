@@ -266,9 +266,43 @@ tick's renders; they are taken at its start now, and the log of 22:37 has both l
 in one tick (45640), the weapon's first. No picture of that tick was taken in either
 run.
 
+**The framework's runtime showed each eye the other eye's picture, in about one capture
+of four** (found 2026-12-02, 22:50, on the pistol's pictures; the fault is older and not
+the plugin's). Measured with `tools/blvr_eyes.py`: the game's ground lies BEHIND a far
+point in such a capture, by as much as it lies before it in the others; the runtime's own
+hands are in order in all of them.
+
+| Run | Captures in the mission | The eyes' pictures exchanged |
+| --- | --- | --- |
+| `win-chasm-gun-trace` of 21:35 (commit 3f0ce9a, before the pistol was drawn) | 7 | 6 |
+| `win-chasm-weapon-hand` of 22:26 and 22:37 | 8 and 8 | 1 and 3 |
+| `win-chasm-eye-order` of 22:57, a capture every 7 s | 29 | 7 |
+| the same run, the plugin's own eye dumps (`[Debug] EyeDumpCount`) | 21 told | 0 |
+| `win-chasm-eye-order` of 23:09, the runtime built with the patch below, to 355 s (third person only) | 14 | 0 |
+
+The plugin hands the pictures over in order (its dumps); the runtime exchanges them when
+it MOVES a picture - it does that when the picture is more than 2 ms late or the head
+has gone 4 mm from where it was drawn (`crates/runtime/src/session.rs`, `warped`). Read
+in `crates/runtime/src/warp.rs` at the framework's commit ec7ea6f: the eye's own picture
+is drawn first, then the other eye's "where it has nothing real", a little farther along
+each ray - but a picture without depth is drawn as far everywhere, both at the depth
+0.99999, the test is less-or-equal, and the second draw takes every pixel. The link
+gives no depth yet, so every moved picture was the other eye's. `chasm/patches/` holds
+the change of one line (the other eye's far points a little farther); the runtime has
+to be built with it (AGENTS.md). Not measured with it: first person, a turning head, a
+real headset - the run of 23:09 was read up to 355 s only, the PC was shut down after
+it. Not reported to the framework's author yet: the player's to decide.
+
+What it means for the pistol's pictures above: in an exchanged capture the pistol lies
+6 to 7 cm beside the runtime's hand, to the left in the left picture and to the right
+in the right one (`gun-drawn.png` of 22:37) - the exchange, not the pistol's place. In
+the captures in order (the holster, 419.9 s, `gun-turned.png`) it lies in the hand in
+both pictures.
+
 Not measured, not there:
 
-- **The pistol's fit in the hand** is judged from the captures on the emulated headset:
+- **The pistol's fit in the hand** is judged from the captures on the emulated headset
+  that are in order:
   the grip lies in the fist, the pistol stands in the upper part of the gun's box. The
   model's root is taken to be at the grip of the gun the link registers (derived, not
   measured); a real headset will say how far off that is.
