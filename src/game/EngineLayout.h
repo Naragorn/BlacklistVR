@@ -105,6 +105,28 @@ constexpr UInt32 kNodeHiddenForCount = 0x108;
 // 0x00A2F87F (specifics+4), 0x00A2F6AC (where it is stored).
 constexpr UInt32 kViewportSpecifics = 0x538;
 constexpr UInt32 kSpecificsKey = 0x4;
+// What a pawn carries that is drawn with it, as the game's own switch to a
+// first-person actor walks it (0x00DA6B10 / 0x0103C570; the offsets are the
+// same in both executables). READ, 2026-12-02, the disassembly of both:
+//   the pawn's inventory:            0x00DA6BCF  mov ecx, [edi+1410h]
+//   its three weapons:               0x00D9FEE8  add ecx, 50h; three pointers
+//   a weapon's attachments:          0x00DA6C56  [edi+768h] the count, +764h the data
+//   its equipment, an array:         0x00D9FD01 / 0x00D9FD10  +3Ch the count, +38h the data
+//   an item's kind, a byte:          0x00D9FD22  movzx ecx, byte [eax+28h]
+//   an item's actors, an array:      0x00D9FD42 / 0x00D9FD47  +30h the count, +2Ch the data
+// The kinds whose actors the game takes: the byte table at 0x00D9FDD0 /
+// 0x01035830 (vr/FigureHide.h, EquipmentWorn). MEASURED (run
+// win-chasm-mission of 18:36, 2026-12-02): the 28 objects found this way
+// are three ABasicWeapon, their AWeaponUpgrade and the gadgets on the belt
+// (AGI_Proximity_Shocker_Mine, AGI_Grenade_Flashbang ...), and hidden with
+// the pawn they are gone from the eyes' pictures.
+constexpr UInt32 kPawnInventory = 0x1410;
+constexpr UInt32 kInventoryWeapons = 0x50;
+constexpr UInt32 kInventoryWeaponCount = 3;
+constexpr UInt32 kWeaponAttachments = 0x764;     // the data; the count 4 on
+constexpr UInt32 kInventoryItems = 0x38;         // the data; the count 4 on
+constexpr UInt32 kItemKind = 0x28;
+constexpr UInt32 kItemActors = 0x2C;             // the data; the count 4 on
 
 // --- The player controller's view direction ---------------------------------
 // Where the player's look input ends up, engine units (65536 to the turn).

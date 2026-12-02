@@ -38,7 +38,7 @@
   "VR.CameraHeight": "Kamerahöhe",
   "VR.CameraHeight.description": "Hebt oder senkt den Punkt, von dem aus das Bild aufgenommen wird.",
   "VR.FirstPerson": "Ich-Perspektive (experimentell)",
-  "VR.FirstPerson.description": "Du siehst durch Sams Augen, solange du gehst und zielst. Szenen, die das Spiel inszeniert, behalten die Kamera des Spiels. Grob: Die Sicht steht noch nicht an Sams Kopf - sein Kopf und sein Gewehr sind im Weg. Takedowns, Deckung und Klettern sind nicht behandelt.",
+  "VR.FirstPerson.description": "Du siehst durch Sams Augen, solange du gehst und zielst. Szenen, die das Spiel inszeniert, behalten die Kamera des Spiels. Sam selbst wird nicht gezeichnet. Grob: Die Sicht steht in fester Höhe über Sams Körpermitte, nicht an seinem Kopf. Takedowns, Deckung und Klettern sind nicht behandelt.",
   "VR.FirstPersonFigure": "Ich-Perspektive: Sam zeichnen",
   "VR.FirstPersonFigure.description": "Aus: Sam wird in der Ich-Perspektive nicht gezeichnet, sein Kopf ist nicht im Weg. An: Er wird gezeichnet.",
   "VR.FirstPersonHeight": "Ich-Perspektive: Augenhöhe",

@@ -38,7 +38,7 @@
   "VR.CameraHeight": "Camera height",
   "VR.CameraHeight.description": "Raises or lowers where the picture is taken from.",
   "VR.FirstPerson": "First person (experimental)",
-  "VR.FirstPerson.description": "You see through Sam's eyes while you walk and aim. Scenes the game directs keep the game's camera. Rough: the view does not stand at Sam's head yet - his head and rifle get in the way. Takedowns, cover and climbing are not handled.",
+  "VR.FirstPerson.description": "You see through Sam's eyes while you walk and aim. Scenes the game directs keep the game's camera. Sam himself is not drawn. Rough: the view stands at a fixed height over the middle of his body, not at his head. Takedowns, cover and climbing are not handled.",
   "VR.FirstPersonFigure": "First person: draw Sam",
   "VR.FirstPersonFigure.description": "Off: Sam is not drawn in first person, so his head is not in the way. On: he is drawn.",
   "VR.FirstPersonHeight": "First person: eye height",

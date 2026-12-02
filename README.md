@@ -52,8 +52,8 @@ To remove it, delete the three files. Without a headset the game runs as before.
 | `Antialiasing`, `AmbientOcclusion` | the game's own two settings while VR runs, in the game's numbers. The defaults (1 and 0) are the cheap ones: the game's best (5 and 23) took a Pimax Dream Air from 90 to 30 pictures a second. -1 keeps what you set in the game |
 | `WorldUnitsPerMetre` | how large the world feels |
 | `CameraDistance`, `CameraHeight` | where the picture is taken from: the share of the game camera's distance behind Sam that you keep (1.0 the game's own, 0.5 halfway to him, 0.3 the nearest), and metres up or down |
-| `FirstPerson`, `FirstPersonKey` | unfinished, not good to play yet: a view from near Sam's head while you walk and aim (default off; F8 switches it in the game). The view does not stand at his head yet, so his head and rifle get in the way. Scenes the game directs keep the game's camera |
-| `FirstPersonFigure` | `0`: Sam is not drawn in first person. `1`: he is, and his head is in the way |
+| `FirstPerson`, `FirstPersonKey` | unfinished, not good to play yet: a view from near Sam's head while you walk and aim (default off; F8 switches it in the game). Sam is not drawn. The view stands at a fixed height over the middle of his body, not at his head. Scenes the game directs keep the game's camera |
+| `FirstPersonFigure` | `0`: Sam, his weapons and his gear are not drawn in first person. `1`: they are, and his head is in the way |
 | `FirstPersonHeight`, `FirstPersonAhead` | where that view stands: metres from the middle of Sam's body up, and metres ahead of there |
 
 ### In the game's own menu

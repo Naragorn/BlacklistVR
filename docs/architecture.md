@@ -138,6 +138,20 @@ that right. The view has to stand at the head's own place, from its bone, with t
 head's mesh out of the eyes' pictures. Until then the setting is in the file and on
 the key, not in the game's menu.
 
+**The figure out of the eyes' pictures** (`vr/FigureHide.h`, `vr/FigureHideGame.cpp`,
+`[VR] FirstPersonFigure`, 0 by default). In first person, while the camera follows
+the figure, the player's pawn and what it carries - its weapons, what is on them,
+the gadgets on its belt - are left out of the player's viewport with the game's own
+function for that (docs/engine.md, "The game can leave an actor out of ONE viewport's
+views"). Nothing of the actors themselves changes: where they are, what they strike,
+how they move, what the game's people see. Once a tick, before the tick's renders:
+the hide is asked for again every tick, since the game shows the figure itself now
+and then; what the figure carried a tick ago and no longer does is shown again, or a
+weapon laid down would lie there unseen; and when first person ends, or the game
+directs a shot, all of it is shown again. A figure remembered from before a menu or
+a new level is not touched - it may be gone. With the framework's runtime
+(`[VR] Runtime=Chasm`) the runtime's own body and hands stand in the figure's place.
+
 ## Aiming where the head looks
 
 `vr/GazeAim.h`, `vr/GazeHooks.cpp`, `[VR] HeadAim` (on). The aim is where the head

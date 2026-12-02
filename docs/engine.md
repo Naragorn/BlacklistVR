@@ -364,7 +364,10 @@ set again a second after the map was opened.
   Where the bones' matrices go to the renderer is not read. No function or string
   for scaling a bone was found.
 - **The game can leave an actor out of ONE viewport's views** (read, 2026-12-02;
-  `game/Sites.h`, HideActorForViewport; nothing of it measured yet).
+  `game/Sites.h`, HideActorForViewport; measured the same day, runs
+  `win-chasm-mission`: the pawn hidden for the player's viewport is gone from both
+  eyes' pictures, two ticks on its node's list holds one entry, the viewport's key,
+  and shown again it is back with its shadow).
   - `0x00A2F930(actor, viewport)` hides, `0x00A2F970` shows again (cdecl). Each queues
     a command for the renderer; its function `0x00A2F870` adds the viewport's key to
     a list in the actor's render node, or takes it out (`game/EngineLayout.h`:
@@ -372,7 +375,9 @@ set again a second after the map was opened.
   - The renderer's gather of a view's nodes (`0x01745620`, the test at `0x01745796`)
     skips a node whose list holds the view's key - before the main lists, the four
     shadow cascades' lists and the list of skeletal shadow casters. So the figure's
-    shadow most likely goes with it in that viewport (derived, not seen).
+    shadow goes with it in that viewport (seen: the broad shadow of third person is
+    not there in first person; two thin dark streaks stay on the ground at the
+    figure's place, and what casts them is not known).
   - The state lives in the render node and stays until it is taken out. It is not
     read from the actor each frame. A node built anew starts with an empty list
     (derived).
@@ -385,6 +390,14 @@ set again a second after the map was opened.
     is on and the actor's hidden flag otherwise.
   - Views into render targets have viewports of their own (`0x00664A10`) and keep the
     figure (derived).
+  - What a pawn carries are actors of their own (measured: with only the pawn hidden
+    its rifle and pistol float). The game's switch finds them through the pawn's
+    inventory (`game/EngineLayout.h`, kPawnInventory): three weapons, each weapon's
+    attachments, and the actors of the equipment of sixteen kinds. In the mission's
+    first checkpoint that is 28 objects: three `ABasicWeapon`, fifteen
+    `AWeaponUpgrade`, and gadgets (`AGI_Proximity_Shocker_Mine`,
+    `AGI_Grenade_Flashbang`, `AGI_Proximity_Mine`, `AGI_Grenade_Frag` ...), two of
+    each.
 - **Other ways to hide, read and not used.** The actor's hidden flags (actor +68h:
   400h bHidden, 200000h bHideSam; `AActor::SetHidden` `0x008BA530`, the console's
   `HIDE_SAM` at `0x00D01A2A`) hide in every view, and the pawn's own SetHidden

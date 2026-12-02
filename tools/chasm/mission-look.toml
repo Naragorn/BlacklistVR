@@ -9,7 +9,9 @@
 #
 # Goes with: Enter at 6, 9 ... 24, Space at 32, Enter at 40 and 48, 205, 215 and 225,
 # Escape at 258, Enter at 268 (docs/harness.md, "Into a mission"), F8 at 392
-# ([VR] FirstPersonKey), --seconds 450.
+# ([VR] FirstPersonKey) and again at 440 (back to third person), --seconds 480.
+# The script's clock stands still while a capture is written (about a second
+# each): the last capture needs the run to go on some 20 s past its time.
 
 duration = 0
 
@@ -71,3 +73,8 @@ head = { pitch = -10, yaw = 45 }
 [[key]]
 t = 448
 head = { pitch = 0, yaw = 0 }
+
+# (F8 again at about 455: third person, the figure and what it carries drawn again.)
+[[capture]]
+t = 460
+name = "third-person-again"

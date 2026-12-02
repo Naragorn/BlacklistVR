@@ -74,7 +74,7 @@ How it is built: docs/architecture.md, "The framework's runtime in SteamVR's pla
 | Stage | What | State |
 | --- | --- | --- |
 | 0 | The framework's runtime shows the game's two pictures | built; measured on the emulated headset at the start screen (below) |
-| 1 | First person with the runtime's body and hands, Sam hidden | the flag is sent with `[VR] FirstPerson`; nothing of it measured, Sam not hidden |
+| 1 | First person with the runtime's body and hands, Sam hidden | measured on the emulated headset in the mission (below): Sam and what he carries are gone, the runtime's body and hands are drawn. Open: where the body stands against the ground, the HUD, a real headset |
 | 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | not started |
 | 3 | The game's own gun models, a rig a weapon, collision | not started |
 
@@ -101,13 +101,46 @@ an eye 32 mm left of the head's middle. The pictures: `chasm/captures/*.png` in 
 folder (both eyes as a headset would show them) beside `eye-00-pair.png` (the plugin's
 own dump).
 
+**In the mission** (runs `win-chasm-mission`, 2026-12-02, 18:20 and 18:36, the same
+runtime and emulated headset; keys into the last checkpoint, F8 at 392 s, the
+headset's script `tools/chasm/mission-look.toml`; the pictures are
+`chasm/captures/*.png` in the runs' folders):
+
+| What | 18:20 (the pawn hidden) | 18:36 (the pawn and what it carries) |
+| --- | --- | --- |
+| Third person: the world in both eyes, Sam and his shadow | yes | yes |
+| F8: "Figure: kept out of the eyes' pictures", after the setting changed | 2 ms, tick 44289 | 7 ms, tick 43232 |
+| Two ticks on: the pawn's node hidden for one viewport, the player's | yes | yes |
+| First person, looking ahead | Sam gone; a dark box along the lower edge (his rifle) | nothing in the way |
+| Looking down 55 degrees | the runtime's arms and legs; the rifle and the pistol float | the runtime's arms and legs; two thin dark streaks on the ground |
+| What was hidden with the pawn | nothing | 28 objects: 3 weapons, 15 weapon upgrades, 10 gadgets |
+| The right hand raised by the script | the runtime's hand follows | the same |
+| The head turned 45 degrees right | the world turns in both eyes | the same |
+| F8 again: third person | not tried | Sam, his rifle and his shadow are back ("drawn again, with 28 thing(s)") |
+
+The game's ticks in the run of 18:20 (two eyes each, 2460x2288 an eye; counted from
+the log's tick numbers): 77 a second in third person, 89 in first person. The
+runtime showed its own frames at 98 to 120 a second and filled in the rest by moving
+the last picture to the head. The run of 18:36 gives no timing: another session's
+game ran beside it from 18:39.
+
+A control run on the stand-in OpenVR runtime (`win-chasm-control`, 18:28): the
+headset is found, stereo is on, the eyes' dump is written - SteamVR's path runs as
+before the second runtime came in.
+
 **Not measured, not seen:**
 
-- The world. The run stood at the start screen (no key posted). A run into the mission
-  is due; it waited for another session's measurements on this PC.
 - A real headset, and SteamVR's or any other real OpenXR runtime.
-- That the runtime's body and hands stand where the game's world is: the mapping sent
-  with every picture is tested as arithmetic (`tests/ChasmSpaceTest.cpp`) and not seen.
+- Whether the runtime's body stands where Sam stood. The pistol floated beside the
+  runtime's right thigh in the run of 18:20, which fits; more is not known. The
+  runtime's body stands upright while Sam crouched, and without the game's depth it
+  is drawn over everything, so its feet cannot be told from the ground.
+- Whether Sam is gone in the very first picture of first person, and back in the
+  first of third person: the hide is queued before the tick's renders (read), and no
+  run looked at single frames.
+- What casts the two thin streaks on the ground in first person.
+- Hiding while the game directs a shot, in cover, climbing, at a takedown, after a
+  weapon is laid down or swapped, after a death and a reload.
 - One eye a tick (AER), the runtime's own recenter, a change of the frame's size while
   it runs, a runtime that ends while the game runs (the plugin then stops waiting for
   its frames; read, and the log's last lines of `win-chasm` show the notice).
@@ -123,8 +156,11 @@ own dump).
   game, or the game runs flat (the log says why).
 - Nothing of the controllers reaches the game. The runtime only publishes what the
   player's hands ask for; the adapter has to turn that into the game's input.
-- Sam is drawn as always. With `[VR] FirstPerson` the runtime's body would stand in
-  him.
+- Sam has no shadow in first person, and the runtime's body casts none: the game
+  knows nothing of it.
+- The view stands 0.5 m over the middle of Sam's body and 0.15 m ahead, by two
+  numbers, not at a head. The runtime is not told how high the eyes are over the
+  feet.
 
 **For the first look in a headset** (the player's to start; it needs SteamVR or another
 OpenXR runtime):

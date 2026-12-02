@@ -1,5 +1,7 @@
 #include "vr/FigureHideGame.h"
 
+#include <cstdio>
+
 #include "core/Log.h"
 #include "core/Readable.h"
 #include "game/EngineLayout.h"
@@ -19,8 +21,40 @@ ActorViewportFn g_hide = nullptr;
 ActorViewportFn g_show = nullptr;
 game::GameImage g_image;
 FigureHidden g_hidden;
+FigureParts g_parts;       // what was hidden with the figure in the tick before
+UInt32 g_partNotes = 0;    // how often the log told what the figure carries
 UInt32 g_checkAtTick = 0;  // the tick in which the node's list is looked at; 0: no check due
 bool g_checked = false;    // the hide was checked once this session
+
+// The game's memory for vr/FigureHide.h, PartsOf: a pointer found there may
+// be stale.
+struct GameMemory {
+	bool Word(UInt32 address, UInt32& value) const {
+		const void* at = reinterpret_cast<const void*>(address);
+		if (!Readable(at, sizeof(UInt32))) {
+			return false;
+		}
+		value = *static_cast<const UInt32*>(at);
+		return true;
+	}
+};
+
+const char* ClassOf(const void* object) { return game::ClassNameOf(object, g_image.base, g_image.end); }
+
+// Whether an address found in the game's lists is an object of the game with
+// an actor's size still: the hide function reads its render node.
+bool IsActor(UInt32 address) {
+	const void* actor = reinterpret_cast<const void*>(address);
+	return Readable(actor, game::kActorRenderNode + sizeof(void*)) && ClassOf(actor) != nullptr;
+}
+
+void Each(const FigureParts& parts, ActorViewportFn function, void* viewport) {
+	for (UInt32 i = 0; i < parts.count; ++i) {
+		if (IsActor(parts.actor[i])) {
+			function(reinterpret_cast<void*>(parts.actor[i]), viewport);
+		}
+	}
+}
 
 // The actor where it is a figure. Its class is looked up when the actor or
 // its class changes, not every tick.
@@ -35,9 +69,26 @@ void* FigureOf(void* actor) {
 	if (actor != s_actor || actorClass != s_class) {
 		s_actor = actor;
 		s_class = actorClass;
-		s_figure = IsFigureClass(game::ClassNameOf(actor, g_image.base, g_image.end));
+		s_figure = IsFigureClass(ClassOf(actor));
 	}
 	return s_figure ? actor : nullptr;
+}
+
+// What the figure carries, by class - the first times the set changes.
+void NoteParts(const FigureParts& parts, UInt32 tick) {
+	constexpr UInt32 kNotes = 6;
+	if (g_partNotes >= kNotes) {
+		return;
+	}
+	++g_partNotes;
+	char text[700] = {};
+	int at = 0;
+	for (UInt32 i = 0; i < parts.count && at < static_cast<int>(sizeof(text)) - 80; ++i) {
+		const void* actor = reinterpret_cast<const void*>(parts.actor[i]);
+		const char* name = IsActor(parts.actor[i]) ? ClassOf(actor) : "(not an actor - left alone)";
+		at += std::snprintf(text + at, sizeof(text) - at, "%s%.60s", i != 0 ? ", " : "", name);
+	}
+	BLVR_LOG("Figure: %u thing(s) it carries kept out with it (tick %u)%s%s", parts.count, tick, parts.count != 0 ? ": " : "", text);
 }
 
 // What the hide rests on, read out of the game's objects: the figure's render
@@ -79,6 +130,39 @@ void CheckHide(UInt32 tick) {
 	         holds ? "among them - it is not drawn in the eyes' pictures" : "NOT among them - it stays drawn", tick);
 }
 
+// The figure and what it carries out of the viewport's views; what it
+// carried a tick ago and does not any more back in them.
+void Hide(const FigureOrder& order, bool first, UInt32 tick) {
+	g_hide(order.figure, order.viewport);
+	const FigureParts parts = PartsOf(GameMemory{}, reinterpret_cast<UInt32>(order.figure));
+	Each(parts, g_hide, order.viewport);
+	Each(Dropped(g_parts, parts), g_show, order.viewport);
+	if (first) {
+		BLVR_LOG("Figure: kept out of the eyes' pictures from now on (tick %u) - %s at %p", tick, ClassOf(order.figure),
+		         order.figure);
+		if (!g_checked) {
+			g_checkAtTick = tick + 2;
+		}
+	}
+	if (first || !SameParts(parts, g_parts)) {
+		NoteParts(parts, tick);
+	}
+	g_parts = parts;
+}
+
+// The figure back in the viewport's views, with what it carries now and
+// what was hidden with it.
+void Show(const FigureOrder& order, UInt32 tick) {
+	g_show(order.figure, order.viewport);
+	FigureParts parts = PartsOf(GameMemory{}, reinterpret_cast<UInt32>(order.figure));
+	for (UInt32 i = 0; i < g_parts.count; ++i) {
+		parts.Add(g_parts.actor[i]);
+	}
+	Each(parts, g_show, order.viewport);
+	g_parts = {};
+	BLVR_LOG("Figure: drawn again, with %u thing(s) it carries (tick %u)", parts.count, tick);
+}
+
 }  // namespace
 
 void InstallFigureHide(const game::GameImage& image, const game::SiteTable& sites) {
@@ -98,18 +182,12 @@ void UpdateFigureHide(bool unwanted, void* viewActor, void* viewport, UInt32 tic
 	const FigureOrder order = PlanFigure(g_hidden, unwanted, FigureOf(viewActor), viewport);
 	static FigureStep s_last = FigureStep::Nothing;
 	if (order.step == FigureStep::Hide) {
-		g_hide(order.figure, order.viewport);
-		if (s_last != FigureStep::Hide) {
-			BLVR_LOG("Figure: kept out of the eyes' pictures from now on (tick %u) - %s at %p", tick,
-			         game::ClassNameOf(order.figure, g_image.base, g_image.end), order.figure);
-			if (!g_checked) {
-				g_checkAtTick = tick + 2;
-			}
-		}
+		Hide(order, s_last != FigureStep::Hide, tick);
 	} else if (order.step == FigureStep::Show) {
-		g_show(order.figure, order.viewport);
-		BLVR_LOG("Figure: drawn again (tick %u)", tick);
+		Show(order, tick);
 	} else if (s_last == FigureStep::Hide) {
+		// Its things may be gone with it: not touched either.
+		g_parts = {};
 		BLVR_LOG("Figure: the view is no longer this figure's (tick %u) - left as it is", tick);
 	}
 	s_last = order.step;
