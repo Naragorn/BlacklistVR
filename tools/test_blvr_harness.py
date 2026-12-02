@@ -422,6 +422,19 @@ class ChasmTest(unittest.TestCase):
         self.assertEqual(arguments[:5], ["run", "--dir", '"C:/run/chasm"', "--script", '"C:/my scripts/turn.toml"'])
         self.assertEqual(arguments[5], "--")
 
+    def test_command_on_the_real_headset_is_the_runtime_alone(self):
+        self.assertEqual(logic.chasm_command("C:/fw/release", "C:/run/chasm", "C:/ignored.toml", headset=True),
+                         (os.path.join("C:/fw/release", "rustvr-play.exe"), ["--no-range"]))
+
+    def test_environment_on_the_real_headset_keeps_the_players_folder(self):
+        env = logic.chasm_environment({"RUSTVR_DIR": "old"}, "L", "", [])
+        self.assertEqual(env["RUSTVR_LINK"], "L")
+        self.assertNotIn("RUSTVR_DIR", env)
+
+    def test_missing_programs_on_the_real_headset(self):
+        self.assertEqual(logic.chasm_missing(["rustvr-play.exe"], headset=True), [])
+        self.assertEqual(logic.chasm_missing(["rustvr-xrsim.exe"], headset=True), ["rustvr-play.exe"])
+
     def test_capture_command(self):
         self.assertEqual(logic.chasm_capture_command("C:/fw/release", "C:/run/chasm", "t0045"),
                          [os.path.join("C:/fw/release", "rustvr-xrsim.exe"), "capture", "t0045", "--dir", "C:/run/chasm"])

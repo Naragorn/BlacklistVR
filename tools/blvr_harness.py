@@ -455,10 +455,13 @@ def chasm_runtime_settings(sound: bool) -> str:
     return "[spectator]\nenabled = false\n" + ("" if sound else "\n[sound]\nenabled = false\n")
 
 
-def chasm_command(release: str, folder: str, script: str) -> Tuple[str, List[str]]:
+def chasm_command(release: str, folder: str, script: str, headset: bool = False) -> Tuple[str, List[str]]:
     """The emulated headset with the runtime on it: the program and its
     arguments. Without a script the head holds still and the session never ends
-    by itself."""
+    by itself. `headset`: the runtime alone, on the PC's own OpenXR runtime and
+    the real headset - no folder, no script."""
+    if headset:
+        return (os.path.join(release, "rustvr-play.exe"), ["--no-range"])
     arguments = ["run", "--dir", f'"{folder}"'] + (["--script", f'"{script}"'] if script else [])
     return (os.path.join(release, "rustvr-xrsim.exe"),
             arguments + ["--", '"' + os.path.join(release, "rustvr-play.exe") + '"', "--no-range"])
@@ -480,7 +483,10 @@ def chasm_environment(base: Dict[str, str], link: str, data: str, layers_off: Se
     switched off for this process (chasm_layer_switches)."""
     env = dict(base)
     env["RUSTVR_LINK"] = link
-    env["RUSTVR_DIR"] = data
+    if data:
+        env["RUSTVR_DIR"] = data
+    else:
+        env.pop("RUSTVR_DIR", None)  # the player's own (%LOCALAPPDATA%\\RustVR): on the real headset
     for switch in layers_off:
         env[switch] = "1"
     return env
@@ -510,7 +516,8 @@ def chasm_plugin_ini() -> List[str]:
     return ["VR.Runtime=Chasm"]
 
 
-def chasm_missing(release_files: Iterable[str]) -> List[str]:
-    """Which of the framework's programs a release folder lacks."""
+def chasm_missing(release_files: Iterable[str], headset: bool = False) -> List[str]:
+    """Which of the framework's programs a release folder lacks; on the real
+    headset only the runtime is needed."""
     there = set(release_files)
-    return [name for name in _CHASM_PROGRAMS if name not in there]
+    return [name for name in (("rustvr-play.exe",) if headset else _CHASM_PROGRAMS) if name not in there]

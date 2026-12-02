@@ -1,7 +1,8 @@
 # Puts the built plugin into the player's own game on Windows: BlacklistVR.asi,
 # Valve's openvr_api.dll and, where there is none yet, the default
 # BlacklistVR.ini, into <game>\src\SYSTEM\scripts. The Linux counterpart is
-# tools/deploy.sh.
+# tools/deploy.sh. Where it is built, blvr_chasm.dll goes along (the link to the
+# Chasms VR Framework's runtime, only loaded with [VR] Runtime=Chasm).
 #
 #   tools\win\deploy.ps1                      the game in a Steam library
 #   tools\win\deploy.ps1 -Game "D:\Games\Tom Clancy's Splinter Cell Blacklist"
@@ -48,7 +49,7 @@ if (Get-Process Blacklist_DX11_game, Blacklist_game -ErrorAction SilentlyContinu
 	throw 'the game is running - nothing changed'
 }
 
-$files = 'BlacklistVR.asi', 'openvr_api.dll', 'openvr_api-LICENSE.txt'
+$files = 'BlacklistVR.asi', 'openvr_api.dll', 'openvr_api-LICENSE.txt', 'blvr_chasm.dll'
 if ($Remove) {
 	foreach ($name in $files) {
 		$path = Join-Path $scripts $name
@@ -63,6 +64,8 @@ if (-not (Test-Path $plugin)) { throw "no build at $Build - build the plugin fir
 Copy-Item $plugin (Join-Path $scripts 'BlacklistVR.asi') -Force
 Copy-Item (Join-Path $root 'third_party\openvr\win32\openvr_api.dll') (Join-Path $scripts 'openvr_api.dll') -Force
 Copy-Item (Join-Path $root 'third_party\openvr\LICENSE') (Join-Path $scripts 'openvr_api-LICENSE.txt') -Force
+$chasm = Join-Path $root 'chasm\target\i686-pc-windows-msvc\release\blvr_chasm.dll'
+if (Test-Path $chasm) { Copy-Item $chasm (Join-Path $scripts 'blvr_chasm.dll') -Force }
 $ini = Join-Path $scripts 'BlacklistVR.ini'
 if (-not (Test-Path $ini)) { Copy-Item (Join-Path $root 'assets\BlacklistVR.ini') $ini }
 $hash = (Get-FileHash (Join-Path $scripts 'BlacklistVR.asi') -Algorithm SHA256).Hash.Substring(0, 16)

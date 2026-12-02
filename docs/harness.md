@@ -99,6 +99,12 @@ python tools/blvr-run-win.py --name win-chasm --chasm D:\Modding\BlacklistVR-dep
   first frame on the emulated headset.
 - `blvr_chasm.dll` comes from `chasm/target/i686-pc-windows-msvc/release` (AGENTS.md,
   "Build and test").
+- `--chasm-headset` puts the runtime on the PC's own OpenXR runtime and the real
+  headset instead: `rustvr-play.exe --no-range` alone, on the player's desktop, with
+  the player's own settings (`%LOCALAPPDATA%\RustVR`) and OpenXR layers, no pictures
+  taken. `tools\win\play-test-chasm.cmd <the framework's target\release>` is the look
+  in the headset with it (SteamVR or another OpenXR runtime has to run). Not tried
+  with a headset yet.
 
 For a look in the headset, on the player's desktop against SteamVR, from the same
 mirror: `tools\win\play-test.cmd` (options of the runner can follow), and

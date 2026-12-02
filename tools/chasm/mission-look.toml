@@ -1,0 +1,73 @@
+# The emulated headset's script (the Chasms VR Framework's docs/XRSIM.md) for a run
+# into the mission with tools/blvr-run-win.py --chasm ... --chasm-script <this>:
+# stand still until the player is in the mission, then look down at the body, raise
+# the right hand, and turn the head.
+#
+# The script's clock starts with the runtime, about six seconds before the game
+# (--chasm-lead), and the harness's keys count from the game's window, about nine
+# seconds after the game's start: a key at 392 falls at about 407 here.
+#
+# Goes with: Enter at 6, 9 ... 24, Space at 32, Enter at 40 and 48, 205, 215 and 225,
+# Escape at 258, Enter at 268 (docs/harness.md, "Into a mission"), F8 at 392
+# ([VR] FirstPersonKey), --seconds 450.
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+
+# Third person in the mission, the head still.
+[[capture]]
+t = 398
+name = "mission-third-person"
+
+# (F8 at about 407: first person, and the runtime's own body is asked for.)
+[[capture]]
+t = 413
+name = "first-person-ahead"
+
+[[key]]
+t = 415
+head = { pitch = 0 }
+
+[[key]]
+t = 419
+head = { pitch = -55 }
+
+[[capture]]
+t = 423
+name = "first-person-looking-down"
+
+# The right hand before the face, the left stays at rest.
+[[key]]
+t = 424
+right = { pos = [0.2, -0.55, 0.25] }
+
+[[key]]
+t = 427
+right = { pos = [0.12, -0.28, 0.42] }
+
+[[capture]]
+t = 430
+name = "first-person-hand-raised"
+
+[[key]]
+t = 432
+head = { pitch = -55, yaw = 0 }
+
+[[key]]
+t = 437
+head = { pitch = -10, yaw = 45 }
+
+[[capture]]
+t = 441
+name = "first-person-turned-right"
+
+[[key]]
+t = 444
+head = { pitch = -10, yaw = 45 }
+
+[[key]]
+t = 448
+head = { pitch = 0, yaw = 0 }
