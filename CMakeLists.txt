@@ -50,6 +50,7 @@ add_library(BlacklistVR SHARED
 	src/vr/SceneFov.cpp
 	src/vr/TickTimes.cpp
 	src/vr/FigureHideGame.cpp
+	src/vr/HandInputGame.cpp
 	src/vr/ViewNotes.cpp
 	assets/settings/BlacklistVR.rc
 )

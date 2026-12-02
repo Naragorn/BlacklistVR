@@ -477,6 +477,32 @@ set again a second after the map was opened.
   directional pad up D4h, right D5h, down D6h, left D7h (measured: each pressed in
   turn, 16 presses for 16 buttons, `win-pad-buttons`; `core/KeyNames.h` has them as
   names).
+- **What the pad's buttons do.** Read in two guides that agree (GameFAQs' walkthrough,
+  "taken directly from in-game materials",
+  https://gamefaqs.gamespot.com/xbox360/614208-tom-clancys-splinter-cell-blacklist/faqs/67712,
+  and Eurogamer.pl's table of the controls): the left trigger aims, the right shoots;
+  the left shoulder uses the gadget, the right marks; the left stick pressed crouches,
+  the right reloads; A uses, climbs and - held - sprints; B takes cover; X is hand to
+  hand; Y executes; the directional pad: up the goggles, right the pistol, down the
+  other weapon, left the special weapon; Back whistles, Start pauses. Measured of
+  these, with key events given through `CauseInputEvent` and no pad there
+  (`win-chasm-hands`, 2026-12-02, 19:42 and 19:53): the right trigger pressed six
+  times took the magazine's count from 19 to 13; Start opened the pause menu and B
+  closed it; the left stick's press took the camera's mode from 10 to 2 (crouching, by
+  the binding - the figure's pose was not read); the right stick's press (reload)
+  showed nothing a run could read. The others are read only.
+- **The stick's axes are taken without a pad there.** `JoyAxis` called at the tick's
+  start for E1h with 1.0 walked the figure 693 units in 3.0 s along the camera's
+  heading, and 409 units in 2.0 s; in those runs the game's own input update sent no
+  pad axis at all (the hook on `JoyAxis` counted only the values given). Whether 1.0
+  is the stick's whole push is not measured (the game's own scaling is read, its
+  constants are not). Not measured: a pad there whose own value at rest goes in the
+  same tick.
+- **The camera's working heading takes a turn from outside.** 8192 added to the yaw at
+  +6Ch where `CameraLook` begins took the camera's heading from 17667 to 25859, and it
+  stood at 25866 half a minute later; -8192 took it back to 17674. Following the
+  figure in the mission, with the figure drawn and with it hidden (`win-chasm-hands`,
+  19:42). Not tried: aiming, cover, a shot the game directs.
 - **The game presses a key anew at every input update while it has not seen it go
   down**, and sends no release for it: with a press kept from the game, the same
   press came 37 times in the half second the button was held, and nothing when it

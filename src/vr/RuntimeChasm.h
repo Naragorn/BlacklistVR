@@ -45,4 +45,10 @@ void Finish(const FrameReport& report, const HeadsetInfo& headset);
 // Whether the runtime's recenter count changed since this was last asked.
 bool TakeRecenter();
 
+// What the player's hands ask for in the newest frame taken, and the turning
+// the runtime asks for so far. False before the runtime acknowledged the game.
+bool Hands(LinkHands& hands, float& turnTotal);
+// The turning answered for: goes out with the game's state.
+void NoteTurnApplied(float total);
+
 }  // namespace blvr::vr::chasm

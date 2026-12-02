@@ -12,7 +12,11 @@ rem The framework's runtime (rustvr-play.exe) is started first, on the PC's Open
 rem runtime: SteamVR (or another) has to run and the headset has to be tracked, or
 rem the game starts flat. It gets 25 seconds before the game. F9 recenters, F8
 rem switches first person, where the runtime's own body and hands stand in for Sam.
-rem Menus and the HUD go with your head here.
+rem Menus, films and loading screens are a panel in the runtime's own room, the HUD a
+rem panel in front of you that follows the head; the laser on a menu moves nothing yet.
+rem The controllers play the game as a gamepad: the left stick walks, the right turns,
+rem its press crouches, the menu button pauses, B goes back. The right trigger shoots
+rem in third person only - in first person the hands are empty and it is "use".
 setlocal
 if "%~1"=="" (
 	echo usage: %~nx0 ^<the framework's target\release folder^> [options of tools\blvr-run-win.py]

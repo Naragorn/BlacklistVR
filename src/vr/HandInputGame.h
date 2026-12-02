@@ -1,0 +1,24 @@
+#pragma once
+
+#include "core/Types.h"
+#include "game/Sites.h"
+
+namespace blvr::vr {
+
+// What the player's hands ask for, given to the game as a gamepad's input
+// (vr/HandInput.h has the decisions). Only a runtime that reads controllers
+// gives any ([VR] Runtime=Chasm, vr/Runtime.h RuntimeHands); with OpenVR, and
+// without a runtime, nothing here touches the game.
+
+void InstallHandInput(const game::SiteTable& sites);
+
+// At the tick's start, on the game's thread, for the player's viewport: the
+// keys that changed go to the game as key events (vr/GazeHooks.h, GiveKey),
+// the left stick as its two axes (game/Sites.h, JoyAxis).
+// `headRight`: how far the head looks to the right of the game's camera,
+// radians. `figure`: the player's figure or null, for the log. Returns the
+// turn the camera owes the runtime in this tick, the engine's units to the
+// right (0: none).
+SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure);
+
+}  // namespace blvr::vr

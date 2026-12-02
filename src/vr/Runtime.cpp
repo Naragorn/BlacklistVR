@@ -413,6 +413,16 @@ void FinishSubmit(const FrameReport& report) {
 	}
 }
 
+bool RuntimeHands(chasm::LinkHands& hands, float& turnTotal) {
+	return g_kind == RuntimeKind::Chasm && g_active && chasm::Hands(hands, turnTotal);
+}
+
+void NoteTurnApplied(float total) {
+	if (g_kind == RuntimeKind::Chasm) {
+		chasm::NoteTurnApplied(total);
+	}
+}
+
 bool RuntimeAsksRecenter() { return g_kind == RuntimeKind::Chasm && chasm::TakeRecenter(); }
 
 bool LastFrameTiming(openvr::CompositorFrameTiming& timing) {

@@ -14,6 +14,7 @@
 #include "game/EngineLayout.h"
 #include "game/TickTap.h"
 #include "vr/GazeAim.h"
+#include "vr/HandInputGame.h"
 #include "vr/HudPlacement.h"
 #include "vr/Runtime.h"
 #include "vr/ViewBase.h"
@@ -111,6 +112,13 @@ struct GazeTick {
 	UInt32 walkQuestions = 0;    // how deep the game's thread is inside MoveDirection
 };
 GazeTick g;
+
+// The turn the runtime's stick asks of the player's camera in this tick
+// (vr/HandInput.h, TurnLedger): added to the camera's working heading where
+// its look step begins (CameraLookHook). A turn asked while the camera takes
+// no look step is dropped with the tick.
+void* g_playersCamera = nullptr;
+SInt32 g_turnOwed = 0;
 
 // What the game's camera is doing in this tick (game/EngineLayout.h,
 // kCameraState), read at the tick's start; whether that is following the
@@ -463,10 +471,20 @@ Vector* __fastcall WorldToViewportHook(void* actor, void*, Vector* out, const Ve
 // is taken out here while the gaze aims, for the player's own camera: the
 // mouse's, the stick's, whatever they are bound to. Sideways stays the
 // game's.
+//
+// The runtime's turn goes in here too: the camera's working heading - what
+// the look step turns by the player's input - is turned by it first.
 void __fastcall CameraLookHook(void* camera, void*) {
 	if (GetCurrentThreadId() == g.thread && HeadOwnsPitch(g.aims, g_settings.cameraUpDown, camera, g.camera)) {
 		LookInput& look = Field<LookInput>(camera, game::kCameraLookInput);
 		look = WithoutPitch(look);
+	}
+	if (GetCurrentThreadId() == g.thread && g_turnOwed != 0 && camera != nullptr && camera == g_playersCamera) {
+		Rotator& working = Field<Rotator>(camera, game::kCameraWorkingRotation);
+		BLVR_LOG("Hands: the camera turns by %d of the engine's units, its heading from %d to %d", g_turnOwed, working.yaw,
+		         working.yaw + g_turnOwed);
+		working.yaw += g_turnOwed;
+		g_turnOwed = 0;
 	}
 	g_cameraLook(camera);
 }
@@ -581,11 +599,9 @@ void SendTestKey(void* viewport, UInt32 key, KeyHold::Step step, const char* how
 // (game/TickTap.h): whether the gaze aims this tick, and with which head -
 // the pose predicted for now; the picture is rendered later in the tick with
 // the pose the compositor hands out then.
-void GazeAtTickStart(void* viewport) {
-	if (viewport == nullptr || viewport != g_host.mainViewport()) {
-		return;  // another viewport's input update: not the player's tick
-	}
+void AimAtTickStart(void* viewport) {
 	g.aims = false;
+	g_playersCamera = nullptr;
 	g_reticleOff = false;
 	if (g_settings.aimLog && g_markCount != 0) {
 		// Twice a second: the marks of the tick before, each with how far
@@ -618,6 +634,7 @@ void GazeAtTickStart(void* viewport) {
 	void* controller = Field<void*>(viewport, game::kViewportActor);
 	const char* why = "the viewport has no controller";
 	void* camera = controller != nullptr ? CameraObjectOf(controller, why) : nullptr;
+	g_playersCamera = camera;
 	NoteCamera(camera);
 	// The key for the view from the figure's head switches the setting, as
 	// the menu would: one state, shown there too, in effect a tick on.
@@ -683,7 +700,45 @@ void GazeAtTickStart(void* viewport) {
 	}
 }
 
+// The tick's start (game/TickTap.h): head-gaze aiming, then what the
+// player's hands ask for (vr/HandInputGame.h). The stick's push is by the
+// head and the game walks by its camera, so it is turned by how far the head
+// looks to the right of the camera - nothing where the gaze does not aim
+// (no head is taken then) or where walking follows the head anyway.
+void GazeAtTickStart(void* viewport) {
+	if (viewport == nullptr || viewport != g_host.mainViewport()) {
+		return;  // another viewport's input update: not the player's tick
+	}
+	AimAtTickStart(viewport);
+	if (g_turnOwed != 0) {
+		BLVR_LOG("Hands: a turn of %d of the engine's units was not taken - the camera took no look step in that tick", g_turnOwed);
+	}
+	g_turnOwed = 0;
+	if (!RuntimeActive()) {
+		return;
+	}
+	const bool byCamera = g.aims && g_moveDirection != nullptr;
+	void* figure = g_host.viewActor != nullptr ? g_host.viewActor() : nullptr;
+	const SInt32 turn = HandInputAtTickStart(viewport, byCamera ? -YawOf(g.head) : 0.0f, figure);
+	if (turn != 0 && (g_playersCamera == nullptr || g_cameraLook == nullptr)) {
+		BLVR_LOG("Hands: a turn of %d of the engine's units is dropped - %s", turn,
+		         g_cameraLook == nullptr ? "the camera's look step is not hooked" : "the player has no camera of their own here");
+		return;
+	}
+	g_turnOwed = turn;
+}
+
 }  // namespace
+
+bool GiveKey(void* viewport, UInt32 key, bool down) {
+	void* input = viewport != nullptr ? Field<void*>(viewport, game::kViewportInput) : nullptr;
+	if (g_causeInputEvent == nullptr || input == nullptr) {
+		return false;
+	}
+	g_causeInputEvent(viewport, input, static_cast<int>(key), down ? game::kInputActionPress : game::kInputActionRelease, 1.0f, 0,
+	                  0);
+	return true;
+}
 
 bool TakeRecenter() {
 	const bool key = g_recenter.Take();

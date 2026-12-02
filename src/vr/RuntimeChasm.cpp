@@ -38,6 +38,8 @@ struct EyeNote {
 	void* texture = nullptr;
 	EyeGiven given;
 };
+float g_turnApplied = 0.0f;  // the runtime's turning the game has answered for (NoteTurnApplied)
+
 EyeNote g_eyes[2];
 bool g_noted = false;  // an eye was handed over since the last Finish
 
@@ -76,7 +78,7 @@ bool LoadLink() {
 	                   Resolve(g_api.frame, "blvr_chasm_frame") && Resolve(g_api.request, "blvr_chasm_request") &&
 	                   Resolve(g_api.attach, "blvr_chasm_attach") && Resolve(g_api.begin, "blvr_chasm_begin") &&
 	                   Resolve(g_api.submit, "blvr_chasm_submit") && Resolve(g_api.state, "blvr_chasm_state") &&
-	                   Resolve(g_api.close, "blvr_chasm_close");
+	                   Resolve(g_api.close, "blvr_chasm_close") && Resolve(g_api.hands, "blvr_chasm_hands");
 	if (!whole) {
 		return false;
 	}
@@ -289,6 +291,16 @@ void NoteEye(int eye, void* texture, const EyeBounds& bounds, const openvr::HmdM
 	g_noted = true;
 }
 
+bool Hands(LinkHands& hands, float& turnTotal) {
+	if (g_api.hands == nullptr || !g_haveFrame || g_api.hands(&hands) == 0) {
+		return false;
+	}
+	turnTotal = g_frame.tracking.turnTotal;
+	return true;
+}
+
+void NoteTurnApplied(float total) { g_turnApplied = total; }
+
 bool NoteInterface(void* texture, const EyeBounds& part, bool screen) {
 	render::TextureFacts facts;
 	if (!render::FactsOf(texture, facts)) {
@@ -325,7 +337,8 @@ void Finish(const FrameReport& report, const HeadsetInfo& headset) {
 	}
 	// The state every time, pictures or none: the runtime makes its textures
 	// for a game whose state it reads, and holds the game for gone without it.
-	const LinkState state = StateOf(report, g_recenterSeen, shown.screen);
+	LinkState state = StateOf(report, g_recenterSeen, shown.screen);
+	state.tracking.appliedTurn = g_turnApplied;
 	g_api.state(&state);
 	if (!pictures) {
 		return;

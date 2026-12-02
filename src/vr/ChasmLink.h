@@ -12,7 +12,7 @@ namespace blvr::vr::chasm {
 // vr/ChasmSpace.h turns it into the plugin's own.
 
 // Changes with the interface; another one is refused.
-constexpr UInt32 kAbi = 1;
+constexpr UInt32 kAbi = 2;
 
 struct LinkPose {
 	float pos[3] = {0.0f, 0.0f, 0.0f};
@@ -54,6 +54,32 @@ struct LinkFrame {
 	LinkPose eyes[2];
 	LinkFov fov[2];
 	LinkControl tracking;
+};
+
+// What the player's hands ask for in a frame (the protocol's Intents, the
+// parts a game without objects of its own in the runtime goes by). An action
+// is a number of the protocol's (vr/HandInput.h names those the game has a
+// key for): bit n of `held` while it is held, presses[n] one more for every
+// press.
+constexpr UInt32 kHandsMenuMode = 1u << 4;    // the game's menu is a panel: the hands work the menu, not the game
+constexpr UInt32 kHandsCursor = 1u << 5;      // the laser is on the menu's panel (cursorUv)
+constexpr UInt32 kHandsCursorDown = 1u << 6;  // and its trigger is pulled
+
+struct LinkHands {
+	UInt64 frameIndex = 0;
+	UInt64 held = 0;
+	UInt32 flags = 0;
+	float fire = 0.0f;                    // the firing hand's trigger, 0..1
+	float moveXy[2] = {0.0f, 0.0f};       // x to the right, y forward, by where the head looks
+	float cursorUv[2] = {0.0f, 0.0f};     // on the menu's panel, from its upper left corner
+	float scroll = 0.0f;                  // notches a second, up positive
+	float zoom = 1.0f;
+	float sightOrigin[3] = {0.0f, 0.0f, 0.0f};  // tracking space: where shots start,
+	float aimDir[3] = {0.0f, 0.0f, 1.0f};       // the way they go,
+	float muzzle[3] = {0.0f, 0.0f, 0.0f};       // and the gun's mouth
+	UInt32 pad = 0;
+	float weaponToTracking[16] = {};
+	UInt16 presses[64] = {};
 };
 
 // The textures of the slot to render into (ID3D11Texture2D of the game's
@@ -125,6 +151,7 @@ static_assert(sizeof(LinkPose) == 32 && sizeof(LinkFov) == 16 && sizeof(LinkCont
               "blvr_chasm.dll's small structures");
 static_assert(sizeof(LinkFrame) == 192 && sizeof(LinkSubmit) == 176 && sizeof(LinkTracking) == 64 && sizeof(LinkState) == 88,
               "blvr_chasm.dll's structures");
+static_assert(sizeof(LinkHands) == 280, "blvr_chasm.dll's account of the hands");
 
 // The library's functions (cdecl), as it exports them.
 using LogFn = void(__cdecl*)(const char*);
@@ -138,6 +165,7 @@ struct LinkApi {
 	int(__cdecl* begin)(LinkSlot* out) = nullptr;
 	int(__cdecl* submit)(const LinkSubmit* submit) = nullptr;
 	void(__cdecl* state)(const LinkState* state) = nullptr;
+	int(__cdecl* hands)(LinkHands* out) = nullptr;
 	void(__cdecl* close)() = nullptr;
 };
 

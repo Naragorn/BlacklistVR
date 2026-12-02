@@ -2,6 +2,7 @@
 
 #include "core/Types.h"
 #include "game/EngineTypes.h"
+#include "vr/ChasmLink.h"
 #include "vr/EyeProjection.h"
 #include "vr/OpenVRTypes.h"
 #include "vr/VrMath.h"
@@ -74,6 +75,14 @@ struct FrameReport {
 // the log says so.
 bool StartRuntime(const char* runtime, const char* library);
 bool RuntimeActive();
+
+// What the player's hands ask for in the runtime's newest frame, and the
+// turning it asks for so far (vr/HandInput.h). False with a runtime that
+// reads no controllers for the game (OpenVR: the game is played with mouse,
+// keys or a gamepad), and while the framework's has not acknowledged the game.
+bool RuntimeHands(chasm::LinkHands& hands, float& turnTotal);
+// The turning the game has answered for, told to the runtime with its state.
+void NoteTurnApplied(float total);
 RuntimeKind ActiveRuntime();
 const HeadsetInfo& Headset();
 

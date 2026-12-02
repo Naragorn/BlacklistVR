@@ -1,0 +1,169 @@
+# The emulated headset's script for a second run with the controllers
+# (rustvr-xrsim; the framework's docs/XRSIM.md), for what mission-hands.toml leaves
+# open: the stick's push with the head turned a quarter to the right, shots that can be
+# counted on the game's own display, the trigger in first person, the stick in a menu.
+#
+#   tools\blvr-run-win.py --chasm <release folder> --chasm-script tools\chasm\mission-hands-head.toml ...
+#
+# The keys into the mission, F8 at 400 and --seconds 470 as for mission-hands.toml;
+# the same remarks on the script's clock hold.
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+
+[[capture]]
+t = 383
+name = "before-the-shots"
+
+# The head a quarter turn to the right (the emulated headset's yaw is to the right),
+# then the stick forward for two seconds: the figure is to walk where the head looks.
+[[key]]
+t = 385
+head = { yaw = 0 }
+[[key]]
+t = 386
+head = { yaw = 90 }
+[[key]]
+t = 387
+left = { stick = [0, 0] }
+[[key]]
+t = 387.01
+left = { stick = [0, 1] }
+[[key]]
+t = 389
+left = { stick = [0, 1] }
+[[key]]
+t = 389.01
+left = { stick = [0, 0] }
+[[key]]
+t = 390
+head = { yaw = 90 }
+[[key]]
+t = 391
+head = { yaw = 0 }
+
+# Six shots: the trigger pulled and let go six times.
+[[key]]
+t = 393
+right = { trigger = 0 }
+[[key]]
+t = 393.02
+right = { trigger = 1 }
+[[key]]
+t = 393.2
+right = { trigger = 1 }
+[[key]]
+t = 393.22
+right = { trigger = 0 }
+[[key]]
+t = 393.6
+right = { trigger = 0 }
+[[key]]
+t = 393.62
+right = { trigger = 1 }
+[[key]]
+t = 393.8
+right = { trigger = 1 }
+[[key]]
+t = 393.82
+right = { trigger = 0 }
+[[key]]
+t = 394.2
+right = { trigger = 0 }
+[[key]]
+t = 394.22
+right = { trigger = 1 }
+[[key]]
+t = 394.4
+right = { trigger = 1 }
+[[key]]
+t = 394.42
+right = { trigger = 0 }
+[[key]]
+t = 394.8
+right = { trigger = 0 }
+[[key]]
+t = 394.82
+right = { trigger = 1 }
+[[key]]
+t = 395
+right = { trigger = 1 }
+[[key]]
+t = 395.02
+right = { trigger = 0 }
+[[key]]
+t = 395.4
+right = { trigger = 0 }
+[[key]]
+t = 395.42
+right = { trigger = 1 }
+[[key]]
+t = 395.6
+right = { trigger = 1 }
+[[key]]
+t = 395.62
+right = { trigger = 0 }
+[[key]]
+t = 396
+right = { trigger = 0 }
+[[key]]
+t = 396.02
+right = { trigger = 1 }
+[[key]]
+t = 396.2
+right = { trigger = 1 }
+[[key]]
+t = 396.22
+right = { trigger = 0 }
+
+[[capture]]
+t = 399
+name = "after-the-shots"
+
+# (F8 falls at about 410 here: first person, the runtime's own body and hands.)
+# The trigger once more: with the runtime's own hands it is not a shot.
+[[key]]
+t = 420
+right = { trigger = 0 }
+[[key]]
+t = 420.02
+right = { trigger = 1 }
+[[key]]
+t = 420.4
+right = { trigger = 1 }
+[[key]]
+t = 420.42
+right = { trigger = 0 }
+
+# The menu, and the stick pushed while it is up: nobody is to walk.
+[[key]]
+t = 426
+left = { menu = true }
+[[key]]
+t = 426.2
+left = { menu = false }
+[[key]]
+t = 430
+left = { stick = [0, 0] }
+[[key]]
+t = 430.01
+left = { stick = [0, 1] }
+[[key]]
+t = 431.5
+left = { stick = [0, 1] }
+[[key]]
+t = 431.51
+left = { stick = [0, 0] }
+[[key]]
+t = 434
+right = { b = true }
+[[key]]
+t = 434.2
+right = { b = false }
+
+[[capture]]
+t = 440
+name = "after-the-menu"

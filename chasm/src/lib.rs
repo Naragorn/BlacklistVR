@@ -9,7 +9,10 @@
 //! * the plugin's eye pictures go into the runtime's shared textures - the plugin copies, on the
 //!   game's own device, into the textures [`blvr_chasm_begin`] names;
 //! * what the plugin says about the game ([`State`]) and about a picture ([`Submit`]) is written
-//!   as the protocol's `GameState` and `SlotInfo`.
+//!   as the protocol's `GameState` and `SlotInfo`;
+//! * what the player's hands ask for ([`Hands`]: the sticks, the actions, the gun's line) goes
+//!   to the plugin as the runtime's frame has it. Which of the game's keys an action is, is the
+//!   plugin's to say.
 //!
 //! Where the view stands in the game's world is the plugin's own doing (its view base and its
 //! recenter reference), so the mapping it reports is the one it applied, written here directly and
@@ -34,7 +37,7 @@ use windows::core::Interface;
 mod log;
 
 /// Changes whenever a structure or a function below does: the plugin refuses another.
-pub const ABI: u32 = 1;
+pub const ABI: u32 = 2;
 
 /// The runtime's frame, as [`blvr_chasm_frame`] gives it.
 #[repr(C)]
@@ -52,6 +55,38 @@ pub struct Frame {
     pub eyes: [Pose; 2],
     pub fov: [Fov; 2],
     pub tracking: TrackingControl,
+}
+
+/// What the player's hands ask for in a frame: the protocol's `Intents`, the parts a game without
+/// objects of its own in the runtime goes by.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Hands {
+    /// The frame these are of.
+    pub frame_index: u64,
+    /// A bit per `Action` of the protocol: held now.
+    pub held: u64,
+    /// `INT_*` of the protocol.
+    pub flags: u32,
+    /// The firing hand's trigger, 0..1.
+    pub fire: f32,
+    /// The moving stick: x to the right, y forward, by where the head looks.
+    pub move_xy: [f32; 2],
+    /// The laser on the game's menu panel, 0..1 from its upper left corner, while `INT_CURSOR`.
+    pub cursor_uv: [f32; 2],
+    /// Scrolling the game's menu: notches a second, up positive.
+    pub scroll: f32,
+    /// The game's aim zoom the runtime went by.
+    pub zoom: f32,
+    /// Where shots start and the way they go, tracking space.
+    pub sight_origin: [f32; 3],
+    pub aim_dir: [f32; 3],
+    pub muzzle: [f32; 3],
+    pub _pad: u32,
+    /// The gun in the hand: weapon space -> tracking space.
+    pub weapon_to_tracking: [f32; 16],
+    /// Per `Action`: one more for every press (wraps).
+    pub presses: [u16; 64],
 }
 
 /// The textures of the slot to render into: `ID3D11Texture2D` of the game's device, the runtime's
@@ -100,6 +135,7 @@ pub struct State {
 const _: () = assert!(size_of::<Pose>() == 32 && size_of::<Fov>() == 16 && size_of::<SlotMap>() == 32);
 const _: () = assert!(size_of::<TrackingControl>() == 32 && size_of::<TrackingState>() == 64);
 const _: () = assert!(size_of::<Frame>() == 192 && size_of::<Submit>() == 176 && size_of::<State>() == 88);
+const _: () = assert!(size_of::<Hands>() == 280);
 
 /// The protocol's description of a slot from the plugin's.
 pub fn slot_info_of(submit: &Submit) -> SlotInfo {
@@ -138,6 +174,27 @@ pub fn frame_of(rt: &RtFrame, connected: bool) -> Frame {
         eyes: rt.eyes,
         fov: rt.fov,
         tracking: rt.tracking,
+    }
+}
+
+/// The plugin's account of the hands from the protocol's frame.
+pub fn hands_of(rt: &RtFrame) -> Hands {
+    let it = &rt.intents;
+    Hands {
+        frame_index: rt.frame_index,
+        held: it.held,
+        flags: it.flags,
+        fire: it.fire,
+        move_xy: it.move_xy,
+        cursor_uv: it.cursor_uv,
+        scroll: it.scroll,
+        zoom: it.zoom,
+        sight_origin: it.sight_origin,
+        aim_dir: it.aim_dir,
+        muzzle: it.muzzle,
+        _pad: 0,
+        weapon_to_tracking: it.weapon_to_tracking,
+        presses: it.presses,
     }
 }
 
@@ -246,6 +303,28 @@ pub unsafe extern "C" fn blvr_chasm_frame(wait_ms: u32, out: *mut Frame) -> i32 
         match frame {
             Some(frame) => {
                 unsafe { out.write(frame) };
+                1
+            }
+            None => 0,
+        }
+    })
+}
+
+/// What the player's hands ask for in the frame [`blvr_chasm_frame`] gave last. 0 before the
+/// runtime has acknowledged the adapter: nothing is asked of the game then.
+///
+/// # Safety
+/// `out` points to a [`Hands`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn blvr_chasm_hands(out: *mut Hands) -> i32 {
+    if out.is_null() {
+        return 0;
+    }
+    with(0, |chasm| {
+        let hands = chasm.adapter.as_ref().filter(|adapter| adapter.connected()).and_then(|adapter| adapter.last_frame().map(hands_of));
+        match hands {
+            Some(hands) => {
+                unsafe { out.write(hands) };
                 1
             }
             None => 0,
@@ -442,5 +521,26 @@ mod tests {
         assert_eq!(frame.eyes[0].pos[0], -0.03);
         assert_eq!(frame.tracking.recenter_seq, 3);
         assert_eq!(frame_of(&rt, false).connected, 0);
+    }
+
+    #[test]
+    fn the_hands_are_the_frames_intents() {
+        let mut rt = RtFrame::zeroed();
+        rt.frame_index = 9;
+        rt.intents.move_xy = [0.25, -1.0];
+        rt.intents.fire = 0.5;
+        rt.intents.flags = rustvr_protocol::INT_MENU_MODE | rustvr_protocol::INT_CURSOR;
+        rt.intents.held = rustvr_protocol::Action::Fire.bit() | rustvr_protocol::Action::Sprint.bit();
+        rt.intents.presses[rustvr_protocol::Action::Reload as usize] = 3;
+        rt.intents.cursor_uv = [0.1, 0.9];
+        rt.intents.scroll = -2.0;
+        rt.intents.aim_dir = [0.0, 0.0, 1.0];
+        rt.intents.weapon_to_tracking[15] = 1.0;
+        let hands = hands_of(&rt);
+        assert_eq!((hands.frame_index, hands.move_xy, hands.fire), (9, [0.25, -1.0], 0.5));
+        assert_eq!(hands.flags, (1 << 4) | (1 << 5));
+        assert_eq!(hands.held, 1 | (1 << 4));
+        assert_eq!((hands.presses[7], hands.presses[0]), (3, 0));
+        assert_eq!((hands.cursor_uv, hands.scroll, hands.aim_dir[2], hands.weapon_to_tracking[15]), ([0.1, 0.9], -2.0, 1.0, 1.0));
     }
 }

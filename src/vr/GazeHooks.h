@@ -64,6 +64,11 @@ bool CameraFollowsFigure();
 // go by these from now on.
 void UpdateGazeSettings(const Settings& settings);
 
+// A key event given to the game as its own input gives one, past the
+// plugin's own listening: for what the player's hands ask for
+// (vr/HandInputGame.h). False while the viewport's input is not reached.
+bool GiveKey(void* viewport, UInt32 key, bool down);
+
 // Whether the recenter key was pressed since this was last asked. The key is
 // taken from the key events the game itself gets (core/KeyNames.h, KeyLatch).
 bool TakeRecenter();

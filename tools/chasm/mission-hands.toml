@@ -1,0 +1,140 @@
+# The emulated headset's script for a run into the mission that plays with the
+# controllers (rustvr-xrsim; the framework's docs/XRSIM.md): the left stick walks,
+# the right trigger shoots, the right stick turns, buttons reload and crouch - first in
+# third person, then in first person, then the menu button and back.
+#
+#   tools\blvr-run-win.py --chasm <release folder> --chasm-script tools\chasm\mission-hands.toml ...
+#
+# Times are the script's own seconds: the emulated headset starts some 15 s before the
+# game, and its clock stands still while a capture is written (about a second each), so
+# a key the harness posts at 400 falls at about 410 here with --shot-every 60.
+#
+# Goes with the keys of mission-look.toml into the mission (docs/harness.md, "Into a
+# mission"), F8 at 400 ([VR] FirstPersonKey), --seconds 470.
+#
+# A stick or a trigger eases from one key to the next: each push has a key just before
+# it, so that it comes at once. Buttons flip at their key. The right hand is the firing
+# hand (the runtime's default): its stick turns, the left hand's walks.
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+
+# Third person. Walk forward for three seconds.
+[[key]]
+t = 385
+left = { stick = [0, 0] }
+[[key]]
+t = 385.01
+left = { stick = [0, 1] }
+[[key]]
+t = 388
+left = { stick = [0, 1] }
+[[key]]
+t = 388.01
+left = { stick = [0, 0] }
+
+# One shot.
+[[key]]
+t = 391
+right = { trigger = 0 }
+[[key]]
+t = 391.05
+right = { trigger = 1 }
+[[key]]
+t = 391.5
+right = { trigger = 1 }
+[[key]]
+t = 391.55
+right = { trigger = 0 }
+
+# A turn to the right.
+[[key]]
+t = 395
+right = { stick = [0, 0] }
+[[key]]
+t = 395.01
+right = { stick = [1, 0] }
+[[key]]
+t = 395.3
+right = { stick = [1, 0] }
+[[key]]
+t = 395.31
+right = { stick = [0, 0] }
+
+# Reload: the firing hand's A, a tap.
+[[key]]
+t = 399
+right = { a = true }
+[[key]]
+t = 399.2
+right = { a = false }
+
+# Crouch or stand up: the firing hand's stick pressed.
+[[key]]
+t = 403
+right = { stick_click = true }
+[[key]]
+t = 403.2
+right = { stick_click = false }
+
+[[capture]]
+t = 407
+name = "third-person-after-hands"
+
+# (F8 at about 410: first person, the runtime's own body.) Walk for two seconds.
+[[key]]
+t = 425
+left = { stick = [0, 0] }
+[[key]]
+t = 425.01
+left = { stick = [0, 1] }
+[[key]]
+t = 427
+left = { stick = [0, 1] }
+[[key]]
+t = 427.01
+left = { stick = [0, 0] }
+
+# A turn to the left.
+[[key]]
+t = 430
+right = { stick = [0, 0] }
+[[key]]
+t = 430.01
+right = { stick = [-1, 0] }
+[[key]]
+t = 430.3
+right = { stick = [-1, 0] }
+[[key]]
+t = 430.31
+right = { stick = [0, 0] }
+
+[[capture]]
+t = 434
+name = "first-person-after-hands"
+
+# The menu button, and back with B.
+[[key]]
+t = 438
+left = { menu = true }
+[[key]]
+t = 438.2
+left = { menu = false }
+
+[[capture]]
+t = 443
+name = "pause-menu"
+
+[[key]]
+t = 446
+right = { b = true }
+[[key]]
+t = 446.2
+right = { b = false }
+
+[[capture]]
+t = 451
+name = "after-the-menu"

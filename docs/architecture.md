@@ -371,9 +371,33 @@ seam is `vr/Runtime.h`, which both runtimes stand behind.
     with "ignore the texture's alpha". MEASURED: without it the panel is seen through.
   A screen's tick finishes its submit as a world's tick does (`ShowOnScreen`); the
   eyes' pictures are not needed for it.
+- **The player's hands.** The runtime reads the controllers and says with every frame
+  what the player's hands ask for: actions held, presses counted, the walking stick's
+  push by where the head looks, and how far its other stick has turned the player so
+  far (READ: the protocol's `Intents` and `TrackingControl`). The library hands the
+  newest frame's account on (`blvr_chasm_hands`; the link's ABI is 2). At the tick's
+  start, after head-gaze aiming, the game gets it as a gamepad's input
+  (`vr/HandInputGame.cpp`; the decisions and the table of keys in `vr/HandInput.h`):
+  - *Buttons.* An action held is its pad key down as long as it is held; a press is
+    the key down for 120 ms. Only what changes goes to the game, as key events
+    through `CauseInputEvent`, past the plugin's own listening.
+  - *Walking.* The stick goes in as the left stick's two axes (`JoyAxis`), turned by
+    how far the head looks to the right of the camera: the framework's push is by
+    the head, the game walks by its camera (`MoveDirection`). An axis is given while
+    it is pushed and once at rest; at rest it is left alone, for the player's own pad.
+  - *Turning.* The runtime gives a total; the change since the last one is added to
+    the camera's working heading where its look step begins (`CameraLookHook`), and
+    the total answered for goes back with the game's state.
+  - *No hands* (no frame from the runtime, or OpenVR): every key comes up, nothing
+    more is sent, and what was pressed meanwhile is not played later.
+  With its own body in the world (first person) the framework keeps the trigger and
+  the gun's buttons for its own hands and guns (READ: `mechanics.rs`, `rig_mode`).
+  The game then gets walking, turning, crouching, the menu and - from an empty hand's
+  trigger - "use", and no shot: for that the gun has to be an object of the runtime's
+  that the hand holds.
 
-Not there yet, each named in docs/status.md: the laser moves nothing in the game and
-the runtime's controllers reach nothing in it; the HUD is one panel, not in pieces; the
+Not there yet, each named in docs/status.md: the laser moves nothing in the game; no
+shot in first person, no gun in the hand; the HUD is one panel, not in pieces; the
 plugin does not start the runtime, which has to run before the game.
 
 ## The settings from outside
@@ -400,7 +424,7 @@ other places for the file when the game's folder cannot be written.
 | `src/platform` | the import-table hook, the wait for the game's first step, paths |
 | `src/render` | the Direct3D 11 device and Present hook, the eye textures, the interface's layer and its blend rules, how many pictures the monitor gets, the bitmap dump |
 | `chasm` | the link to the Chasms VR Framework's runtime: a Rust library with a C interface, built apart with cargo |
-| `src/vr` | the OpenVR interface mirror and session, the framework's runtime behind the same functions, the pose and projection arithmetic, the tick plan, the director, head-gaze aiming and its hooks, the interface's plane, the frame's size and the game's video options |
+| `src/vr` | the OpenVR interface mirror and session, the framework's runtime behind the same functions, the pose and projection arithmetic, the tick plan, the director, head-gaze aiming and its hooks, the runtime's controllers as the game's gamepad, the interface's plane, the frame's size and the game's video options |
 | `src/probe` | reconnaissance: who builds scenes, the view steps, a tape of a few frames, the camera probe, the access watch (who writes and reads a field, by the processor's debug registers) |
 | `tools` | the harness and its stand-in runtime, the executable readers |
 | `tests` | one test program a pure header |

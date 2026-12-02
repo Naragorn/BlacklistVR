@@ -75,7 +75,7 @@ How it is built: docs/architecture.md, "The framework's runtime in SteamVR's pla
 | --- | --- | --- |
 | 0 | The framework's runtime shows the game's two pictures | built; measured on the emulated headset at the start screen (below) |
 | 1 | First person with the runtime's body and hands, Sam hidden | measured on the emulated headset in the mission (below): Sam and what he carries are gone, the runtime's body and hands are drawn; menus, films and the HUD are the runtime's panels. Open: where the body stands against the ground, a real headset |
-| 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | not started |
+| 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | the controllers reach the game as a gamepad, measured on the emulated headset in the mission (below): walking, turning, the menu in both views, shots in third person. Not started: a shot in first person and a gun in the hand, back to third person for what the game animates |
 | 3 | The game's own gun models, a rig a weapon, collision | not started |
 
 **Measured** (run `win-chasm`, 2026-12-02, 17:50, Windows, the framework's runtime at
@@ -153,6 +153,45 @@ In the run of 19:18 the capture named `mission-third-person` shows first person:
 harness's own captures every 30 s stop the script's clock for a second each, so the
 scripted ones came 6 s later than in the runs before, after F8.
 
+**The controllers reach the game** (runs `win-chasm-hands`, 2026-12-02, 19:42 and
+19:53, the emulated headset's scripts `tools/chasm/mission-hands.toml` and
+`mission-hands-head.toml`; no gamepad at the PC). What the runtime says the player's
+hands ask for goes to the game as a gamepad's input (docs/architecture.md, "The
+player's hands"). Before this commit nothing of the controllers reached the game: the
+link did not carry it.
+
+| What the emulated controllers did | What the game did | Read from |
+| --- | --- | --- |
+| The left stick forward, 3.0 s, third person | the figure came 693 units along the camera's heading | the log (the figure's place) |
+| The same, 2.0 s, first person | 406 units | the log |
+| The head a quarter turn to the right (the game is told yaw 34051, its camera stays at 17667), the stick forward, 2.0 s | 409 units, heading 33951: where the head looks | the log |
+| The right stick to the right, then to the left | the camera's heading from 17667 to 25859 (8192 units, 45 degrees), later from 25866 to 17674 | the log |
+| The right trigger six times, third person | six presses of the pad's right trigger; the magazine's count from 19 to 13 | the log; `before-the-shots.png`, `after-the-shots.png` of 19:53 |
+| The right hand's A | the pad's right stick pressed (reload), 126 ms | the log; nothing of a reload was read |
+| The right stick pressed | the pad's left stick pressed; the camera's mode from 10 to 2 (crouching, by the binding) | the log |
+| The menu button, then B, third and first person | Start: the pause menu comes as a screen 0.09 s later (`pause-menu.png`); B: the world again | the log, the captures |
+| The left stick forward while the menu is up | nothing: no walk begun | the log |
+| The right trigger, first person | the pad's A for 133 ms, no shot: the framework's own hands are in the world, an empty hand's trigger is "use" | the log |
+
+The table of keys is `vr/HandInput.h`, `KeyOf`. With the framework's bindings as they
+are (READ: `mechanics.rs`; the right hand fires): the left stick walks and its press
+sprints, the right stick turns, its press crouches, its flick up or down changes the
+weapon; the right trigger shoots, the right A reloads, the right B is the game's A
+(climb, sprint); the left A is "use", the left B the goggles, the left trigger the
+gadget; the menu button pauses. Of the game's buttons none of these reaches: aim (the
+left trigger), cover (B), mark (the right shoulder), execute (Y), the special weapon,
+the whistle.
+
+Not measured: a real headset and real controllers; the weapon's change, sprint, the
+goggles, the gadget, hand to hand (read only); the directional keys and A in a menu;
+a gamepad at the PC beside the controllers (its stick at rest may hold the figure, an
+axis at rest is not sent against it); the stick with the head turned in first person;
+a turn while aiming or in cover. A turn asked in a tick in which the camera takes no
+look step is dropped, and the log says so (it did not happen in the runs; the line
+that says it came after them). The test for
+`vr/HandInput.h` was written before the header and never ran red - it could not be
+built without it.
+
 **Not measured, not seen:**
 
 - A real headset, and SteamVR's or any other real OpenXR runtime.
@@ -183,7 +222,8 @@ scripted ones came 6 s later than in the runs before, after F8.
 **What it does not do yet:**
 
 - The laser on a menu's panel moves nothing: the game's cursor is not driven by it.
-  Menus are still worked with the keyboard and the mouse.
+  Menus are worked with the keyboard and the mouse, or with the controllers' buttons
+  as a gamepad's (Start and B measured).
 - The runtime's settings open beside every screen, films and loading screens too: the
   plugin says "menu" for all that covers the game. The framework's way for those is a
   HUD texture without the menu state.
@@ -196,8 +236,11 @@ scripted ones came 6 s later than in the runs before, after F8.
   with the world behind it (`09-t0270.png` of 19:18).
 - The plugin does not start the runtime. `rustvr-play.exe` has to run before the
   game, or the game runs flat (the log says why).
-- Nothing of the controllers reaches the game. The runtime only publishes what the
-  player's hands ask for; the adapter has to turn that into the game's input.
+- No shot in first person. With its own body in the world the framework keeps the
+  trigger for its own hands and guns, and the game's gun is no object of the
+  runtime's yet: it is hidden with Sam, and nothing fires it. In third person the
+  controllers play the game as a gamepad does, without a button for aiming, cover,
+  marking and executing.
 - Sam has no shadow in first person, and the runtime's body casts none: the game
   knows nothing of it.
 - The view stands 0.5 m over the middle of Sam's body and 0.15 m ahead, by two
