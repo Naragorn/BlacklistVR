@@ -306,6 +306,44 @@ What another plugin has put where BlacklistVR wants to be is kept:
   for again, and as a window where borderless does not come out as asked
   (`vr/EyeFrame.h`, AfterRequest).
 
+## The framework's runtime in SteamVR's place
+
+`[VR] Runtime=Chasm` (not in the game's menu; unfinished). The Chasms VR Framework's
+runtime (`rustvr-play.exe`, 64-bit, OpenXR) then shows the pictures instead of SteamVR,
+and can draw a body, hands and guns of its own over them
+(docs/study-chasms-vr-framework.md). Everything else in the plugin stays as it is: the
+seam is `vr/Runtime.h`, which both runtimes stand behind.
+
+- **The link.** `chasm/` is a Rust library (`blvr_chasm.dll`, 32-bit, beside the
+  plugin) with nine C functions over the framework's adapter SDK, which is pinned to
+  one commit. `vr/ChasmLink.h` is the same interface in C++; both sides check the
+  structures' sizes when they are compiled, and the plugin checks the interface's
+  number when it loads the library. Shared memory carries the head and the game's
+  state, shared Direct3D 11 textures the pictures.
+- **Spaces.** The framework's tracking space is left-handed (z ahead), the plugin's is
+  OpenVR's (z behind). `vr/ChasmSpace.h` converts at the border and nowhere else: a
+  point's z and a quaternion's x and y change sign.
+- **A tick.** `WaitPoses` waits for the runtime's next frame (at most 50 ms, so a
+  runtime that stops does not hold the game) and takes its head pose. `SubmitEye` only
+  notes the eye's picture. `FinishSubmit`, new, after both eyes: writes the game's
+  state, copies both pictures into one slot of the runtime's textures and publishes it.
+- **Whole pictures.** The plugin renders both eyes into one centred frustum wider than
+  either eye's own. The runtime is handed the whole picture with the field of view it
+  really has (`WholePictureFov`) and cuts the headset's out itself; it is asked for
+  textures of the pictures' own size and format family, so nothing is scaled here.
+- **Where the view stood.** With each picture goes the mapping from tracking space to
+  the game's world it was drawn with - the view's base and heading, the recenter
+  reference (`vr/ViewLedger.h`, `MapOf`). The runtime's body and hands need it to stand
+  in the world, and with one eye a tick an eye's picture is older than the newest view.
+- **What the runtime is told the game does:** loading (a picture shown flat), in the
+  game, a shot the game directs, and - with `[VR] FirstPerson` while the camera follows
+  the figure - that its own body is wanted.
+
+Not there yet, each named in docs/status.md: the runtime has no overlays, so menus and
+the HUD go with the head inside the eyes' pictures (the plugin's fallback); its
+controllers reach nothing in the game; Sam is not hidden; the plugin does not start the
+runtime, which has to run before the game.
+
 ## The settings from outside
 
 `core/SettingsTable.h` is one table of the `[VR]` keys with what each may hold. From it
@@ -329,7 +367,8 @@ other places for the file when the game's folder cannot be written.
 | `src/game` | the site table, the engine's offsets and value types, the running executable's image |
 | `src/platform` | the import-table hook, the wait for the game's first step, paths |
 | `src/render` | the Direct3D 11 device and Present hook, the eye textures, the interface's layer and its blend rules, how many pictures the monitor gets, the bitmap dump |
-| `src/vr` | the OpenVR interface mirror and session, the pose and projection arithmetic, the tick plan, the director, head-gaze aiming and its hooks, the interface's plane, the frame's size and the game's video options |
+| `chasm` | the link to the Chasms VR Framework's runtime: a Rust library with a C interface, built apart with cargo |
+| `src/vr` | the OpenVR interface mirror and session, the framework's runtime behind the same functions, the pose and projection arithmetic, the tick plan, the director, head-gaze aiming and its hooks, the interface's plane, the frame's size and the game's video options |
 | `src/probe` | reconnaissance: who builds scenes, the view steps, a tape of a few frames, the camera probe, the access watch (who writes and reads a field, by the processor's debug registers) |
 | `tools` | the harness and its stand-in runtime, the executable readers |
 | `tests` | one test program a pure header |

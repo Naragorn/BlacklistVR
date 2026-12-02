@@ -1,0 +1,140 @@
+#pragma once
+
+#include "core/Types.h"
+
+namespace blvr::vr::chasm {
+
+// What blvr_chasm.dll takes and gives: the Chasms VR Framework's runtime
+// (RustVR) behind a C interface (chasm/src/lib.rs has the other side; the
+// sizes are checked on both). Everything is as the framework's protocol has
+// it: tracking space is LEFT-handed - x to the right, y up, z FORWARD -
+// in metres, with the floor at y = 0; a rotation is a quaternion (x, y, z, w).
+// vr/ChasmSpace.h turns it into the plugin's own.
+
+// Changes with the interface; another one is refused.
+constexpr UInt32 kAbi = 1;
+
+struct LinkPose {
+	float pos[3] = {0.0f, 0.0f, 0.0f};
+	UInt32 valid = 0;  // not zero: tracked
+	float rot[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+};
+
+// A field of view as tangents from the view axis: left and down negative.
+struct LinkFov {
+	float left = -1.0f, right = 1.0f, up = 1.0f, down = -1.0f;
+};
+
+// How the runtime wants tracking space mapped into the world (the protocol's
+// TrackingControl). Of these the plugin takes the recenter count so far.
+struct LinkControl {
+	UInt32 recenterSeq = 0;
+	UInt32 flags = 0;
+	float turnTotal = 0.0f;
+	float worldScale = 1.0f;
+	float heightOffset = 0.0f;
+	float heightComp = 0.0f;
+	float roomLimit = 0.0f;
+	float carryStep = 0.0f;
+};
+
+// The runtime's flags of a frame.
+constexpr UInt32 kFrameActive = 1u << 0;       // tracking is valid and the runtime wants the game in VR
+constexpr UInt32 kFrameSimulated = 1u << 2;    // a simulated headset (tests)
+constexpr UInt32 kFrameRuntimeMenu = 1u << 4;  // the runtime's own menu has the controllers
+
+struct LinkFrame {
+	UInt64 frameIndex = 0;
+	UInt32 flags = 0;
+	float dt = 0.0f;
+	float refreshHz = 0.0f;
+	UInt32 connected = 0;  // the runtime has acknowledged the adapter
+	UInt32 eyeSize[2] = {0, 0};
+	LinkPose hmd;
+	LinkPose eyes[2];
+	LinkFov fov[2];
+	LinkControl tracking;
+};
+
+// The textures of the slot to render into (ID3D11Texture2D of the game's
+// device, the runtime's to keep).
+struct LinkSlot {
+	void* eyes[2] = {nullptr, nullptr};
+	void* hud = nullptr;
+	UInt32 eyeWidth = 0, eyeHeight = 0;
+	UInt32 hudWidth = 0, hudHeight = 0;
+	UInt32 format = 0;  // DXGI_FORMAT as created, a typeless one
+	UInt32 generation = 0;
+};
+
+// world = anchor + turn(bodyYaw) * (tracking - origin) * worldPerMetre, the
+// world in metres with the protocol's axes (x right, y up, z forward).
+struct LinkMap {
+	float origin[3] = {0.0f, 0.0f, 0.0f};
+	float bodyYaw = 0.0f;
+	float anchor[3] = {0.0f, 0.0f, 0.0f};
+	float worldPerMetre = 0.0f;
+};
+
+constexpr UInt32 kSlotStereo = 1u << 0;
+
+struct LinkSubmit {
+	UInt64 frameIndex = 0;
+	UInt32 flags = 0;
+	float hudAspect = 0.0f;
+	LinkPose eyePose[2];
+	LinkFov fov[2];
+	LinkMap eyeMap[2];
+};
+
+// The protocol's TrackingState: the mapping as it was last applied.
+struct LinkTracking {
+	float origin[3] = {0.0f, 0.0f, 0.0f};
+	float bodyYaw = 0.0f;
+	float roomOffset[2] = {0.0f, 0.0f};
+	float worldPerMetre = 0.0f;
+	UInt32 appliedRecenter = 0;
+	float lookYaw = 0.0f;
+	float lookPitch = 0.0f;
+	float appliedTurn = 0.0f;
+	float pad = 0.0f;
+	float anchor[3] = {0.0f, 0.0f, 0.0f};
+	float pad2 = 0.0f;
+};
+
+constexpr UInt32 kStateInGame = 1u << 0;
+constexpr UInt32 kStateMenu = 1u << 1;
+constexpr UInt32 kStateLoading = 1u << 2;
+constexpr UInt32 kStateScripted = 1u << 3;
+constexpr UInt32 kStatePlayerRig = 1u << 10;
+
+struct LinkState {
+	UInt32 flags = 0;
+	float eyeAboveFeet = 0.0f;
+	float gameZoom = 1.0f;
+	UInt32 pad = 0;
+	long long timeQpc = 0;  // QueryPerformanceCounter ticks; 0: now
+	LinkTracking tracking;
+};
+
+static_assert(sizeof(LinkPose) == 32 && sizeof(LinkFov) == 16 && sizeof(LinkControl) == 32 && sizeof(LinkMap) == 32,
+              "blvr_chasm.dll's small structures");
+static_assert(sizeof(LinkFrame) == 192 && sizeof(LinkSubmit) == 176 && sizeof(LinkTracking) == 64 && sizeof(LinkState) == 88,
+              "blvr_chasm.dll's structures");
+
+// The library's functions (cdecl), as it exports them.
+using LogFn = void(__cdecl*)(const char*);
+struct LinkApi {
+	UInt32(__cdecl* abi)() = nullptr;
+	int(__cdecl* open)(const char* name, LogFn log) = nullptr;
+	int(__cdecl* frame)(UInt32 waitMs, LinkFrame* out) = nullptr;
+	void(__cdecl* request)(UInt32 colorFormat, UInt32 flags, UInt32 eyeWidth, UInt32 eyeHeight, UInt32 hudWidth,
+	                       UInt32 hudHeight) = nullptr;
+	int(__cdecl* attach)(void* device) = nullptr;
+	int(__cdecl* begin)(LinkSlot* out) = nullptr;
+	int(__cdecl* submit)(const LinkSubmit* submit) = nullptr;
+	void(__cdecl* state)(const LinkState* state) = nullptr;
+	void(__cdecl* close)() = nullptr;
+};
+
+}  // namespace blvr::vr::chasm

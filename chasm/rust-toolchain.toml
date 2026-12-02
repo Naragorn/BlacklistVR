@@ -1,0 +1,4 @@
+# The framework's own toolchain (its rust-toolchain.toml), with the game's 32-bit target.
+[toolchain]
+channel = "1.99.0"
+targets = ["i686-pc-windows-msvc"]

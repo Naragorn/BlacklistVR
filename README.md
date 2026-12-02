@@ -37,6 +37,7 @@ To remove it, delete the three files. Without a headset the game runs as before.
 | --- | --- |
 | `Enabled` | 0 turns the mod off |
 | `StereoMode` | `Stereo` draws both eyes every frame. `AER` draws one eye a frame, in turns: half the work, but moving things can look doubled |
+| `Runtime` | `OpenVR`: SteamVR shows the picture. `Chasm`: the [Chasms VR Framework](https://github.com/chasmlol/chasms-vr-framework) does, with a body and hands of your own. Unfinished and for testing: its `rustvr-play.exe` has to run before the game, `blvr_chasm.dll` has to lie beside `BlacklistVR.asi`, and menus and the HUD go with your head |
 | `HeadAim` | 1: you aim where you look; mouse and stick move the camera round Sam. 0: the mouse aims as in the flat game |
 | `CameraUpDown` | 1: mouse or stick up and down carry the camera higher or lower; the picture stays level. 0: up and down do nothing |
 | `Hud` | 1 puts the HUD and the menus on a screen floating in front of you |

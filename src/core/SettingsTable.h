@@ -82,6 +82,7 @@ inline const Page kPages[] = {
 };
 
 inline const Choice kStereoModes[] = {{0, "Stereo"}, {0, "AER"}};
+inline const Choice kRuntimes[] = {{0, "OpenVR"}, {0, "Chasm"}};
 inline const Choice kMenuScreens[] = {{1, nullptr}, {2, nullptr}, {0, nullptr}};
 // The game's antialiasing in its own numbers (docs/engine.md, "The game's
 // antialiasing modes"); -1: what the player set in the game.
@@ -96,6 +97,8 @@ inline const Entry kEntries[] = {
 	{"VR.Enabled", Kind::Bool, BLVR_SETTING(vrEnabled), 0, 0, 0, nullptr, false, true, "view", nullptr, 0, false},
 	{"VR.Recenter", Kind::Action, 0, 0, 0, 0, 0, nullptr, true, true, "view", nullptr, 0, false},
 	{"VR.StereoMode", Kind::Text, BLVR_SETTING(stereoMode), 0, 0, 0, nullptr, false, true, "view", kStereoModes, 2, false},
+	// Not in the game's menu: unfinished (vr/RuntimeChasm.h).
+	{"VR.Runtime", Kind::Text, BLVR_SETTING(runtime), 0, 0, 0, nullptr, false, false, "view", kRuntimes, 2, false},
 	{"VR.RenderScale", Kind::Number, BLVR_SETTING(renderScale), 0.5f, 1.5f, 0.05f, nullptr, false, true, "view", nullptr, 0, false},
 	{"VR.Antialiasing", Kind::Whole, BLVR_SETTING(antialiasing), 0, 0, 0, nullptr, false, true, "view", kAntialiasings, 7, false},
 	{"VR.AmbientOcclusion", Kind::Whole, BLVR_SETTING(ambientOcclusion), -1.0f, 99.0f, 0, nullptr, false, false, "view", kOcclusions, 2, true},

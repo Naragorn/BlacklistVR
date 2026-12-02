@@ -15,6 +15,8 @@ keyboard or mouse taken.
 from __future__ import annotations
 
 import fnmatch
+import json
+import os
 import re
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -429,3 +431,86 @@ def log_marks(lines: Iterable[str], wanted: Sequence[str]) -> List[str]:
     """Which of the wanted texts no log line contains."""
     text = list(lines)
     return [mark for mark in wanted if not any(mark in line for line in text)]
+
+
+# --- The Chasms VR Framework's runtime beside the game (--chasm) ---------------
+#
+# Its runtime (rustvr-play.exe) on its emulated headset (rustvr-xrsim.exe, the
+# framework's docs/XRSIM.md): no hardware, no SteamVR. The plugin connects to it
+# through blvr_chasm.dll ([VR] Runtime=Chasm).
+
+CHASM_LINK_LIBRARY = "chasm/target/i686-pc-windows-msvc/release/blvr_chasm.dll"
+_CHASM_PROGRAMS = ("rustvr-xrsim.exe", "rustvr-play.exe", "rustvr_xrsim.dll")
+
+
+def chasm_link(slot: int) -> str:
+    """The shared memory's name for a slot's run: its own, so that a run does not
+    meet the player's runtime or another slot's."""
+    return f"Local\\RustVR_blvr_slot{slot}"
+
+
+def chasm_runtime_settings(sound: bool) -> str:
+    """The runtime's settings.toml for a run: no view of its own on a desktop,
+    and silent unless the run leaves the sound on."""
+    return "[spectator]\nenabled = false\n" + ("" if sound else "\n[sound]\nenabled = false\n")
+
+
+def chasm_command(release: str, folder: str, script: str) -> Tuple[str, List[str]]:
+    """The emulated headset with the runtime on it: the program and its
+    arguments. Without a script the head holds still and the session never ends
+    by itself."""
+    arguments = ["run", "--dir", f'"{folder}"'] + (["--script", f'"{script}"'] if script else [])
+    return (os.path.join(release, "rustvr-xrsim.exe"),
+            arguments + ["--", '"' + os.path.join(release, "rustvr-play.exe") + '"', "--no-range"])
+
+
+def chasm_capture_command(release: str, folder: str, name: str) -> List[str]:
+    """Asks the emulated headset for a picture of both eyes as it shows them now."""
+    return [os.path.join(release, "rustvr-xrsim.exe"), "capture", name, "--dir", folder]
+
+
+def chasm_quit_command(release: str, folder: str) -> List[str]:
+    """Ends the emulated headset's session, as a player closing it would."""
+    return [os.path.join(release, "rustvr-xrsim.exe"), "ctl", "quit = true", "--dir", folder]
+
+
+def chasm_environment(base: Dict[str, str], link: str, data: str, layers_off: Sequence[str]) -> Dict[str, str]:
+    """The runtime's environment: the run's shared memory, its own folder for
+    settings and logs instead of the player's, and the PC's OpenXR API layers
+    switched off for this process (chasm_layer_switches)."""
+    env = dict(base)
+    env["RUSTVR_LINK"] = link
+    env["RUSTVR_DIR"] = data
+    for switch in layers_off:
+        env[switch] = "1"
+    return env
+
+
+def chasm_layer_switches(manifests: Iterable[str]) -> List[str]:
+    """The environment variables that switch the PC's implicit OpenXR API layers
+    off, from the layers' manifests (JSON texts). The OpenXR loader puts every
+    such layer into every OpenXR program, the runtime on its emulated headset
+    too, and a layer made for real headsets can bring it down: measured
+    2026-12-02, the OpenXR Toolkit's layer ends rustvr-play with an access
+    violation at address 0 in its first frame there, and not with its switch
+    set. A manifest that is not one, or names no switch, gives nothing."""
+    switches: List[str] = []
+    for text in manifests:
+        try:
+            layer = json.loads(text).get("api_layer")
+        except (ValueError, AttributeError):
+            continue
+        switch = layer.get("disable_environment") if isinstance(layer, dict) else None
+        if isinstance(switch, str) and switch:
+            switches.append(switch)
+    return switches
+
+
+def chasm_plugin_ini() -> List[str]:
+    return ["VR.Runtime=Chasm"]
+
+
+def chasm_missing(release_files: Iterable[str]) -> List[str]:
+    """Which of the framework's programs a release folder lacks."""
+    there = set(release_files)
+    return [name for name in _CHASM_PROGRAMS if name not in there]

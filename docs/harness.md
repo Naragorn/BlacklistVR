@@ -75,6 +75,31 @@ python tools/blvr-run-win.py --name headset --steamvr --window --sound --seconds
 python tools/blvr-run-win.py --end-connect
 ```
 
+`--chasm FOLDER` runs the game against the Chasms VR Framework's runtime instead
+(`[VR] Runtime=Chasm`), with no hardware and no SteamVR. FOLDER is the framework's
+`target\release`:
+
+```
+python tools/blvr-run-win.py --name win-chasm --chasm D:\Modding\BlacklistVR-deps\chasms-vr-framework\target\release --seconds 110 --expect "Chasm: the runtime takes the eyes' pictures"
+```
+
+- The runtime (`rustvr-play.exe --no-range`) runs on the framework's emulated headset
+  (`rustvr-xrsim.exe`, its `docs/XRSIM.md`), on the run's own desktop, started six
+  seconds before the game. It gets its own shared-memory name and its own folder for
+  settings and logs (`chasm/runtime` in the run's folder), with its desktop view and
+  its sound off.
+- With every picture of the window the emulated headset is asked for one too:
+  `chasm/captures/NN-name.png` is what both eyes of a headset would show, `_raw.png`
+  what the runtime submitted, `.toml` the numbers.
+- `--chasm-script FILE` moves the head and the hands (the framework's script format).
+  Without it the head stands still at 1.7 m.
+- The PC's implicit OpenXR API layers are switched off for the runtime's process, by
+  the switch each layer's manifest names. Measured 2026-12-02: with the OpenXR
+  Toolkit's layer in, `rustvr-play` ends with an access violation at address 0 in its
+  first frame on the emulated headset.
+- `blvr_chasm.dll` comes from `chasm/target/i686-pc-windows-msvc/release` (AGENTS.md,
+  "Build and test").
+
 For a look in the headset, on the player's desktop against SteamVR, from the same
 mirror: `tools\win\play-test.cmd` (options of the runner can follow), and
 `tools\win\play-test-fusionfix.cmd <folder>` for the same beside a Fusion Fix built from

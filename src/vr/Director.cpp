@@ -28,6 +28,7 @@
 #include "vr/SceneFov.h"
 #include "vr/StereoPlan.h"
 #include "vr/TickTimes.h"
+#include "vr/ViewLedger.h"
 #include "vr/ViewNotes.h"
 #include "vr/ViewportProjection.h"
 #include "vr/VrMath.h"
@@ -116,6 +117,7 @@ struct TickState {
 	UInt32 worldTicks = 0;                    // world ticks since then
 	openvr::HmdMatrix34 renderedWith[2] = {};   // the pose the eye's picture was rendered with
 	EyeBounds bounds[2];          // the eye's rectangle in its picture
+	ViewLedger views;             // where each eye's view stood in the world
 
 	int lastSubmitError[2] = {0, 0};
 	UInt32 flatFrames = 0;
@@ -214,27 +216,17 @@ void EndStretch() {
 void BeginTick() {
 	openvr::HmdMatrix34 head;
 	g.headValid = WaitPoses(head);
-	// Said once each way: without a pose the picture does not follow the
-	// head, and a report's log should show that it is the tracking's doing
-	// (a headset no base station sees, one in standby).
-	static bool s_said = false, s_valid = false;
-	if (!s_said || s_valid != g.headValid) {
-		s_said = true;
-		s_valid = g.headValid;
-		BLVR_LOG(g.headValid ? "VR: the runtime gives a head pose (tick %u)"
-		                     : "VR: the runtime gives no valid head pose (tick %u) - the picture stays where the game's "
-		                       "camera looks until the headset is tracked",
-		         g.tick);
-	}
+	NoteHeadPose(g.headValid, g.tick);
 	// A setting changed from a menu or an editor (core/SettingsApi.h).
 	if (settings::TakeChange(g_settings)) {
 		UpdateGazeSettings(g_settings);
 		BLVR_LOG("VR: changed settings taken (tick %u)", g.tick);
 	}
 	// The recenter key, as the game itself got it (vr/GazeHooks.h), or the
-	// menu's recenter.
+	// menu's recenter, or the runtime's own.
 	const bool recenterKey = TakeRecenter(), recenterAsked = settings::TakeRecenterAsked();
-	if (recenterKey || recenterAsked) {
+	const bool recenterRuntime = RuntimeAsksRecenter();
+	if (recenterKey || recenterAsked || recenterRuntime) {
 		BLVR_LOG("VR: recenter (tick %u)%s", g.tick,
 		         g.headValid ? "" : " - taken with the next head pose the runtime gives");
 		g.referenceSet = false;
@@ -270,14 +262,7 @@ void BeginTick() {
 	// (GiveLayer), taken away when the game stops drawing an interface.
 	g.layerGiven = false;
 	const HudWay way = g.screen ? HudWay::AsDrawn : InterfaceWay();
-	static HudWay s_way = HudWay::AsDrawn;
-	if (way != s_way && !g.screen) {
-		s_way = way;
-		BLVR_LOG(way == HudWay::InRoom     ? "VR: the interface over the world is drawn on its layer in the room (tick %u)"
-		         : way == HudWay::WithHead ? "VR: the interface over the world goes with the head (tick %u)"
-		                                   : "VR: the interface over the world stays where the game draws it (tick %u)",
-		         g.tick);
-	}
+	NoteInterfaceWay(way, g.screen, g.tick);
 	if (way != HudWay::InRoom || LayerStale(g.tick, g.layerTick)) {
 		HideLayer();
 	}
@@ -298,7 +283,9 @@ void DumpIfDue() {
 	MakeDueDumps(g_settings, GetTickCount() - g_startTick, TakeDumpKey(), view);
 }
 
-void SubmitEyes() {
+// The eyes' pictures of now go to the runtime, with what they are
+// (vr/ViewLedger.h): views of the world, or a picture shown flat.
+void SubmitEyes(bool world) {
 	for (int eye = 0; eye < 2; ++eye) {
 		const SubmitKind kind = PlanSubmit(g.freshPose[eye], g.hasPicture[eye]);
 		if (kind == SubmitKind::Nothing) {
@@ -311,6 +298,8 @@ void SubmitEyes() {
 			BLVR_LOG("VR: Submit of the %s eye answers %d", eye == 0 ? "left" : "right", error);
 		}
 	}
+	FinishSubmit(g.views.Report(world, CameraFollowsFigure(), g_covered, g_settings.firstPerson, g_settings.worldUnitsPerMetre,
+	                            FromMatrix(g.headMatrix)));
 }
 
 void EndTick() {
@@ -320,7 +309,7 @@ void EndTick() {
 			         EyePictureName(WhatEyeGets(g.hasPicture[0], g.freshPose[0], g.pictureCurrent[0])),
 			         EyePictureName(WhatEyeGets(g.hasPicture[1], g.freshPose[1], g.pictureCurrent[1])));
 		}
-		SubmitEyes();  // the screen's tick has shown its picture where it was presented (OnPresent)
+		SubmitEyes(true);  // the screen's tick has shown its picture where it was presented (OnPresent)
 	}
 	DumpIfDue();
 	++g.tick;
@@ -477,6 +466,7 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 	if (anEye) {
 		g.submittedWith[g.view] = g.headMatrix;
 		g.submittedTick[g.view] = g.tick;
+		g.views.Submitted(g.view, ViewMapping{});  // the game's own view, unless the eye's camera is set below
 	}
 	if (g_settings.eyeCamera) {
 		// The flush is a view from the head's middle: nobody is shown it.
@@ -485,8 +475,10 @@ void __cdecl SubmitViewHook(ViewInfo* info, void* views, void* renderTarget) {
 		// (vr/GazeHooks.h): the picture stands on the camera's own heading.
 		SInt32 heading = rotation.yaw;
 		CameraOwnHeading(rotation, heading);
-		const EngineCamera camera = ToEngineCamera(eye, ViewBaseFor(location, heading), game::RotatorUnitsToRadians(heading),
-		                                           g_settings.worldUnitsPerMetre);
+		const Vector base = ViewBaseFor(location, heading);
+		const float baseYaw = game::RotatorUnitsToRadians(heading);
+		g.views.Submitted(g.view, {true, base, baseYaw, g.referenceYaw, g.referencePosition});
+		const EngineCamera camera = ToEngineCamera(eye, base, baseYaw, g_settings.worldUnitsPerMetre);
 		info->location = camera.location;
 		info->rotation = camera.rotation;
 		if (g_settings.eyeMark == g.view) {
@@ -787,7 +779,7 @@ void FlatFrame(void* swapChain) {
 	}
 	g.hasPicture[0] = g.hasPicture[1] = true;
 	g.freshPose[0] = g.freshPose[1] = true;
-	SubmitEyes();
+	SubmitEyes(false);
 	DumpIfDue();  // a dump that falls due during a loading screen shows it
 	g.freshPose[0] = g.freshPose[1] = false;
 	openvr::HmdMatrix34 head;
@@ -839,6 +831,7 @@ render::PresentDecision OnPresent(void* swapChain) {
 			// (With the world kept aside the eye has its picture already.)
 			g.hasPicture[eye] = g.pictureCurrent[eye] = true;
 			g.renderedWith[eye] = g.submittedWith[eye];
+			g.views.Pictured(eye);
 			g.freshPose[eye] = g.submittedTick[eye] == g.tick;
 			g.bounds[eye] = g_settings.eyeProjection
 			                    ? BoundsOfEye(RenderedFrustum(g.frameWidth, g.frameHeight), Headset().projection[eye])
@@ -915,7 +908,7 @@ void PlantHudTap() {
 bool EnsureRuntime() {
 	if (!g_runtimeTried) {
 		g_runtimeTried = true;
-		if (StartRuntime(g_settings.openVRLibrary)) {
+		if (StartRuntime(g_settings.runtime, g_settings.openVRLibrary)) {
 			render::SetPresentHandler(&OnPresent);
 			PlantHudTap();
 		}

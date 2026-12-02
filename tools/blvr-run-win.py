@@ -94,6 +94,23 @@ def player_folders(game_documents: Path) -> List[Path]:
     return [folder for folder in folders if folder.is_dir()]
 
 
+def openxr_layer_manifests() -> List[str]:
+    """The manifests of the implicit OpenXR API layers this PC has registered
+    (for logic.chasm_layer_switches)."""
+    texts: List[str] = []
+    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        try:
+            with winreg.OpenKey(hive, r"SOFTWARE\Khronos\OpenXR\1\ApiLayers\Implicit") as key:
+                for index in range(winreg.QueryInfoKey(key)[1]):
+                    try:
+                        texts.append(Path(winreg.EnumValue(key, index)[0]).read_text(encoding="utf-8-sig", errors="replace"))
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    return texts
+
+
 def entries(folder: Path):
     out = []
     for entry in sorted(os.scandir(folder), key=lambda e: e.name):
@@ -132,6 +149,11 @@ class Run:
         self.notes: List[str] = []
         self.shot_index = 0
         self.keys = logic.key_script(args.key)
+        # --chasm: the framework's runtime on its emulated headset.
+        self.chasm_dir = self.run_dir / "chasm"
+        self.chasm_process: Optional[int] = None
+        self.chasm_captures: List[subprocess.Popen] = []
+        self.chasm_shots = 0
 
     # --- before the start -----------------------------------------------------
 
@@ -177,7 +199,15 @@ class Run:
             else:
                 shutil.copy2(extra, self.scripts / Path(extra).name)
         ini = list(self.args.ini)
-        if self.args.steamvr:
+        if self.args.chasm:
+            # The framework's runtime in SteamVR's place (src/vr/RuntimeChasm.h).
+            link = ROOT / logic.CHASM_LINK_LIBRARY
+            if not link.is_file():
+                raise SystemExit(f"no {link.name} at {link} - build it first (cargo build --release --target "
+                                 "i686-pc-windows-msvc, in chasm/)")
+            shutil.copy2(link, self.scripts / link.name)
+            ini += logic.chasm_plugin_ini()
+        elif self.args.steamvr:
             shutil.copy2(ROOT / "third_party/openvr/win32/openvr_api.dll", self.scripts / "openvr_api.dll")
         elif self.args.vr:
             # The stand-in runtime in place of SteamVR, with the run's head.
@@ -283,9 +313,56 @@ class Run:
             f"{executable} {' '.join(arguments)}\ncwd={working}\ndesktop={'the player' + chr(39) + 's' if self.args.window else DESKTOP}\n" +
             "".join(f"{k}={env[k]}\n" for k in sorted(env) if k.startswith(("Steam", "BLVR_"))), encoding="utf-8")
         self.desktop = win.Desktop(None if self.args.window else DESKTOP)
+        if self.args.chasm:
+            env["RUSTVR_LINK"] = logic.chasm_link(self.args.slot)
+            self.start_chasm()
         say(f"Starting {self.args.exe} " + ("on the player's desktop" if self.args.window else f"on the desktop '{DESKTOP}'"))
         self.launch_arguments = (str(executable), arguments, str(working), env, None if self.args.window else DESKTOP)
         self.launch()
+
+    def start_chasm(self) -> None:
+        """The framework's runtime on its emulated headset, before the game: the
+        plugin looks for it once, at the game's start. On the run's own desktop,
+        with its own folder for settings and logs."""
+        release = self.args.chasm
+        missing = logic.chasm_missing(os.listdir(release) if os.path.isdir(release) else [])
+        if missing:
+            raise SystemExit(f"{release} lacks {', '.join(missing)} - build the framework first (cargo build --release "
+                             "-p rustvr-runtime -p rustvr-xrsim)")
+        data = self.chasm_dir / "runtime"
+        data.mkdir(parents=True, exist_ok=True)
+        (data / "settings.toml").write_text(logic.chasm_runtime_settings(self.args.sound), encoding="utf-8")
+        program, arguments = logic.chasm_command(release, str(self.chasm_dir), self.args.chasm_script)
+        env = logic.chasm_environment(dict(os.environ), logic.chasm_link(self.args.slot), str(data),
+                                      logic.chasm_layer_switches(openxr_layer_manifests()))
+        _pid, self.chasm_process = win.launch(program, arguments, str(self.chasm_dir), env,
+                                              None if self.args.window else DESKTOP)
+        say(f"The framework's runtime runs on its emulated headset ({logic.chasm_link(self.args.slot)})")
+        time.sleep(self.args.chasm_lead)
+        if win.exit_code(self.chasm_process) is not None:
+            raise SystemExit(f"the emulated headset ended at once (exit code {win.exit_code(self.chasm_process)}) - "
+                             f"see {self.chasm_dir}")
+
+    def stop_chasm(self) -> None:
+        if self.chasm_process is None:
+            return
+        for capture in self.chasm_captures:
+            try:
+                capture.wait(timeout=20.0)
+            except subprocess.TimeoutExpired:
+                capture.kill()
+        # As a player closing the headset's session would; then whatever is left.
+        subprocess.run(logic.chasm_quit_command(self.args.chasm, str(self.chasm_dir)), capture_output=True, timeout=30.0)
+        deadline = time.time() + 15.0
+        while time.time() < deadline and win.exit_code(self.chasm_process) is None:
+            time.sleep(0.5)
+        left = [(pid, path) for pid, path in win.processes_under(self.args.chasm)
+                if os.path.basename(path) in ("rustvr-xrsim.exe", "rustvr-play.exe")]
+        for pid, path in left:
+            self.notes.append(f"{os.path.basename(path)} did not end with its session - ended")
+            win.terminate(pid)
+        win.close_handle(self.chasm_process)
+        self.chasm_process = None
 
     def launch(self) -> None:
         if self.process is not None:
@@ -317,9 +394,17 @@ class Run:
 
     def shot(self, name: str) -> None:
         """A picture of the largest visible window on the run's desktop, whoever
-        owns it: the game's, or what stands in its way (a sign-in, a dialog)."""
+        owns it: the game's, or what stands in its way (a sign-in, a dialog).
+        With --chasm also what the emulated headset shows in both eyes."""
         if self.desktop is None:
             return
+        if self.chasm_process is not None and win.exit_code(self.chasm_process) is None:
+            # Not waited for: saving takes about a second (chasm/captures/<name>.png).
+            self.chasm_captures = [c for c in self.chasm_captures if c.poll() is None]
+            self.chasm_shots += 1  # (a new name each time: the headset takes a name once)
+            self.chasm_captures.append(subprocess.Popen(
+                logic.chasm_capture_command(self.args.chasm, str(self.chasm_dir), f"{self.chasm_shots:02d}-{name}"),
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW))
         if self.args.window:
             # On the player's desktop only the game's own window is anyone's
             # business here.
@@ -441,6 +526,7 @@ class Run:
 
     def stop(self) -> None:
         self.shot("end")
+        self.stop_chasm()
 
         def running():
             # The slot's own processes, and Ubisoft Connect when this run
@@ -587,6 +673,12 @@ def parse() -> argparse.Namespace:
     # With the plugin's VR on, against the stand-in runtime (tools/mock-openvr):
     # no SteamVR, no headset. Without --vr the plugin's VR is off.
     p.add_argument("--vr", action="store_true")
+    p.add_argument("--chasm", default="", metavar="FOLDER",
+                   help="instead of --vr: the Chasms VR Framework's runtime on its emulated headset, from this folder "
+                        "(the framework's target\\release)")
+    p.add_argument("--chasm-script", default="", metavar="FILE",
+                   help="with --chasm: the emulated headset's script (head and hands over time; the framework's docs/XRSIM.md)")
+    p.add_argument("--chasm-lead", type=float, default=6.0, help="with --chasm: seconds the runtime gets before the game starts")
     p.add_argument("--steamvr", action="store_true", help="with --vr: the real SteamVR, not the stand-in")
     p.add_argument("--headset", choices=("beyond", "dreamair"), default="beyond")
     p.add_argument("--hz", default="", help="the stand-in's display rate over the headset's own")
@@ -605,6 +697,8 @@ def parse() -> argparse.Namespace:
     args = p.parse_args()
     if args.steamvr:
         args.vr = True
+    if args.chasm and args.vr:
+        p.error("--chasm is a runtime of its own: not with --vr or --steamvr")
     return args
 
 

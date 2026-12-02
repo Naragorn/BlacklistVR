@@ -706,6 +706,8 @@ Vector ViewBaseFor(const Vector& cameraLocation, SInt32 cameraYaw) {
 	                 g_settings.worldUnitsPerMetre);
 }
 
+bool CameraFollowsFigure() { return g_follows; }
+
 void UpdateGazeSettings(const Settings& settings) { g_settings = settings; }
 
 bool ReticleOffStage() { return g_reticleOff; }

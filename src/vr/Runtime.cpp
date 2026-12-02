@@ -8,6 +8,7 @@
 #include "core/Log.h"
 #include "platform/Paths.h"
 #include "vr/ReticleDot.h"
+#include "vr/RuntimeChasm.h"
 
 namespace blvr::vr {
 namespace {
@@ -34,6 +35,7 @@ RoomOverlay g_dot{"the plugin's reticle"};
 constexpr UInt32 kRefusalsAllowed = 5;
 HeadsetInfo g_headset;
 bool g_active = false;
+RuntimeKind g_kind = RuntimeKind::OpenVR;
 
 template <typename Fn>
 Fn Resolve(const char* name) {
@@ -257,9 +259,23 @@ void ShowDot(bool show, float distance) {
 	}
 }
 
-bool StartRuntime(const char* library) {
+bool StartRuntime(const char* runtime, const char* library) {
 	if (g_active) {
 		return true;
+	}
+	bool known = false;
+	const RuntimeKind kind = RuntimeKindByName(runtime, &known);
+	if (!known) {
+		BLVR_LOG("VR: [VR] Runtime=%s is neither OpenVR nor Chasm - OpenVR", runtime != nullptr ? runtime : "");
+	}
+	if (kind == RuntimeKind::Chasm) {
+		// No overlays there: what would go to the screen in the room or to the
+		// interface's layer stays in the eyes' pictures (ScreenReady, LayerReady).
+		g_active = chasm::Start(g_headset);
+		if (g_active) {
+			g_kind = RuntimeKind::Chasm;
+		}
+		return g_active;
 	}
 	if (!LoadClientLibrary(library)) {
 		return false;
@@ -304,9 +320,14 @@ bool StartRuntime(const char* library) {
 
 bool RuntimeActive() { return g_active; }
 
+RuntimeKind ActiveRuntime() { return g_kind; }
+
 const HeadsetInfo& Headset() { return g_headset; }
 
 bool WaitPoses(openvr::HmdMatrix34& head) {
+	if (g_kind == RuntimeKind::Chasm) {
+		return chasm::WaitHead(head);
+	}
 	openvr::TrackedDevicePose poses[openvr::kMaxTrackedDeviceCount];
 	const int error = g_compositor->WaitGetPoses(poses, openvr::kMaxTrackedDeviceCount, nullptr, 0);
 	if (error != openvr::kCompositorErrorNone) {
@@ -325,6 +346,10 @@ bool WaitPoses(openvr::HmdMatrix34& head) {
 }
 
 bool HeadPoseNow(float secondsFromNow, openvr::HmdMatrix34& head) {
+	if (g_kind == RuntimeKind::Chasm) {
+		// The runtime's frames carry the head as predicted for when they show.
+		return chasm::HeadNow(head);
+	}
 	openvr::TrackedDevicePose poses[1];
 	g_system->GetDeviceToAbsoluteTrackingPose(openvr::kTrackingUniverseSeated, secondsFromNow, poses, 1);
 	if (!poses[0].poseIsValid) {
@@ -335,6 +360,10 @@ bool HeadPoseNow(float secondsFromNow, openvr::HmdMatrix34& head) {
 }
 
 int SubmitEye(int eye, void* texture, const EyeBounds& bounds, const openvr::HmdMatrix34* renderedWith) {
+	if (g_kind == RuntimeKind::Chasm) {
+		chasm::NoteEye(eye, texture, bounds, renderedWith);
+		return 0;
+	}
 	openvr::VRTextureWithPose submitted{};
 	submitted.texture.handle = texture;
 	submitted.texture.type = openvr::kTextureTypeDirectX;
@@ -353,13 +382,24 @@ int SubmitEye(int eye, void* texture, const EyeBounds& bounds, const openvr::Hmd
 	return g_compositor->Submit(eye, &submitted.texture, &part, flags);
 }
 
+void FinishSubmit(const FrameReport& report) {
+	if (g_kind == RuntimeKind::Chasm) {
+		chasm::Finish(report, g_headset);
+	}
+}
+
+bool RuntimeAsksRecenter() { return g_kind == RuntimeKind::Chasm && chasm::TakeRecenter(); }
+
 bool LastFrameTiming(openvr::CompositorFrameTiming& timing) {
 	timing = openvr::CompositorFrameTiming{};
 	timing.size = sizeof(timing);
-	return g_compositor->GetFrameTiming != nullptr && g_compositor->GetFrameTiming(&timing, 0);
+	return g_compositor != nullptr && g_compositor->GetFrameTiming != nullptr && g_compositor->GetFrameTiming(&timing, 0);
 }
 
 bool QuitRequested() {
+	if (g_system == nullptr) {
+		return false;  // the framework's runtime ends with the game, not the game with it
+	}
 	bool quit = false;
 	openvr::VREvent event;
 	while (g_system->PollNextEvent(&event, sizeof(event))) {

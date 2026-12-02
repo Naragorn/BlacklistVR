@@ -27,6 +27,29 @@ docs/spec-first-person.md (option B, one to two days). Everything the framework 
 assumes first person works in this game. If it does not, the port is moot. If it does,
 the cheapest next step is stage 1 below.
 
+## Update, 2026-12-02, evening: the player chose to build it
+
+The recommendation above was not taken: the player asked for the whole port. What
+stands since then (docs/architecture.md, "The framework's runtime in SteamVR's place";
+docs/status.md):
+
+- **The framework builds and runs on this PC** (measured): commit `ec7ea6f`, Rust
+  1.99. 38 of its 39 own scenarios pass on its simulated headset.
+  `mag_reload` fails on unchanged code, twice ("the shoulder pouch handed over a
+  magazine for this gun: spawned 0 held false") - the manual reload of a magazine, not
+  looked into.
+- **Stage 0 is built** (measured, run `win-chasm`): with `[VR] Runtime=Chasm` the
+  plugin hands both eyes' pictures to the framework's runtime instead of SteamVR, and
+  its emulated headset shows the game in both eyes.
+- **A correction:** the C header exists, at `crates/protocol/include/rustvr_protocol.h`
+  (read in the clone). The first version of this study looked for `include/` at the
+  repository's root and said there is none.
+- **A finding for the headset test:** the OpenXR Toolkit's API layer, installed on
+  this PC, ends `rustvr-play` on the emulated headset with an access violation in its
+  first frame (measured; without the layer it runs). Whether it also does on SteamVR is
+  not tried. If the runtime dies at its start in the headset, switch the layer off
+  first.
+
 ## What the framework is
 
 Read in its README and docs/DESIGN.md (github.com/chasmlol/chasms-vr-framework,
@@ -61,7 +84,7 @@ State of the project (measured through the GitHub API, 2026-12-02):
 | License | MIT |
 | Games | one: Oblivion (`chasms-vr-oblivion`, a 32-bit `dinput8.dll` in Rust, 70 source files) |
 | Guns rigged | none in any game yet (read, DESIGN.md) |
-| Adapter SDK | Rust only. The README names a C header (`include/rustvr_protocol.h`), but the repository's tree has no `include/` folder (measured). |
+| Adapter SDK | Rust (`crates/adapter`), and a C header for the protocol alone (`crates/protocol/include/rustvr_protocol.h`, read). This mod uses the Rust SDK through a small library of its own (`chasm/`). |
 
 Not to be confused with `chasmlol/chasm`, the same author's AI backend for talking NPCs.
 
@@ -132,3 +155,7 @@ Only with yes, yes and yes does stage 1 make sense.
   repository's tree and dates through the GitHub API (measured).
 - github.com/chasmlol/chasms-vr-oblivion: README (read 2026-12-02).
 - docs/spec-first-person.md, docs/status.md, docs/architecture.md in this repository.
+- The clone at commit `ec7ea6f10e0bb7a49f3e83e21c9dfe97dfa2d19c`, built and run on
+  2026-12-02: `crates/runtime/src/session.rs` (what the runtime does with a game's
+  state and pictures), `crates/adapter`, `crates/protocol`, `crates/xrsim`,
+  `docs/XRSIM.md` (read); its scenarios and the run `win-chasm` (measured).

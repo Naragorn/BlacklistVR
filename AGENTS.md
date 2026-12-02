@@ -16,6 +16,9 @@ Sister project and source of much of the method: `../OBVR` (Oblivion VR).
   person, with what was read about the game and about other mods.
 - `docs/study-chasms-vr-framework.md` - a study: a full VR port (hands, physical guns)
   on the Chasms VR Framework, what an adapter needs and what is here already.
+- `chasm/` - the link to that framework's runtime (`[VR] Runtime=Chasm`): a Rust
+  library with a C interface, `src/vr/ChasmLink.h` its C++ side, `src/vr/ChasmSpace.h`
+  the arithmetic, `src/vr/RuntimeChasm.cpp` the caller.
 - `src/game/Sites.h` - the address authority: every code site of the game, its pattern
   and its two sources. `src/game/EngineLayout.h` - every object offset, with its source.
 
@@ -50,6 +53,20 @@ python3 -m unittest discover -s tools -p 'test_*.py' && python3 -m unittest disc
 cmake -S . -B build-linux-clangcl -G Ninja -DCMAKE_BUILD_TYPE=Release --toolchain cmake/toolchain-linux-clang-cl.cmake
 cmake --build build-linux-clangcl
 ```
+
+The link to the Chasms VR Framework is built apart (Rust 1.99 with the target
+`i686-pc-windows-msvc`; the framework comes as a cargo git dependency pinned to a
+commit), on Windows, in `chasm/` (not tried from Linux):
+
+```
+cargo test
+cargo build --release --target i686-pc-windows-msvc
+```
+
+`blvr_chasm.dll` goes beside `BlacklistVR.asi`. The plugin builds and runs without it;
+it is only loaded with `[VR] Runtime=Chasm`. The framework's own programs
+(`rustvr-play.exe`, `rustvr-xrsim.exe`) are built in a clone of it
+(`cargo build --release -p rustvr-runtime -p rustvr-xrsim`).
 
 The plugin is built with clang-cl against the xwin sysroot under `~/tools/xwin`
 (`cmake/toolchain-linux-clang-cl.cmake` says how it is set up); the same file loads on

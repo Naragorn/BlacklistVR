@@ -94,6 +94,7 @@ void LoadSettings(Settings& out) {
 
 	out.vrEnabled = ReadBool(path, "VR", "Enabled", out.vrEnabled);
 	ReadText(path, "VR", "StereoMode", out.stereoMode, sizeof(out.stereoMode));
+	ReadText(path, "VR", "Runtime", out.runtime, sizeof(out.runtime));
 	out.headAim = ReadBool(path, "VR", "HeadAim", out.headAim);
 	out.cameraUpDown = ReadBool(path, "VR", "CameraUpDown", out.cameraUpDown);
 	ReadText(path, "VR", "RecenterKey", out.recenterKey, sizeof(out.recenterKey));

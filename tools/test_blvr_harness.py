@@ -396,5 +396,67 @@ class MirrorStepsTest(unittest.TestCase):
                                  ("junction", "data"), ("copy", "src/SYSTEM/a.ini")])
 
 
+class ChasmTest(unittest.TestCase):
+    def test_link_is_the_slots_own(self):
+        self.assertEqual(logic.chasm_link(1), "Local\\RustVR_blvr_slot1")
+        self.assertNotEqual(logic.chasm_link(1), logic.chasm_link(2))
+
+    def test_runtime_settings_keep_the_desktop_and_the_speakers_free(self):
+        text = logic.chasm_runtime_settings(sound=False)
+        self.assertIn("[spectator]\nenabled = false\n", text)
+        self.assertIn("[sound]\nenabled = false\n", text)
+
+    def test_runtime_settings_with_sound(self):
+        text = logic.chasm_runtime_settings(sound=True)
+        self.assertIn("[spectator]\nenabled = false\n", text)
+        self.assertNotIn("[sound]", text)
+
+    def test_command_without_a_script_holds_the_head_still(self):
+        self.assertEqual(logic.chasm_command("C:/fw/release", "C:/run/chasm", ""),
+                         (os.path.join("C:/fw/release", "rustvr-xrsim.exe"),
+                          ["run", "--dir", '"C:/run/chasm"', "--", '"' + os.path.join("C:/fw/release", "rustvr-play.exe") + '"',
+                           "--no-range"]))
+
+    def test_command_with_a_script(self):
+        _program, arguments = logic.chasm_command("C:/fw/release", "C:/run/chasm", "C:/my scripts/turn.toml")
+        self.assertEqual(arguments[:5], ["run", "--dir", '"C:/run/chasm"', "--script", '"C:/my scripts/turn.toml"'])
+        self.assertEqual(arguments[5], "--")
+
+    def test_capture_command(self):
+        self.assertEqual(logic.chasm_capture_command("C:/fw/release", "C:/run/chasm", "t0045"),
+                         [os.path.join("C:/fw/release", "rustvr-xrsim.exe"), "capture", "t0045", "--dir", "C:/run/chasm"])
+
+    def test_quit_command(self):
+        self.assertEqual(logic.chasm_quit_command("C:/fw/release", "C:/run/chasm"),
+                         [os.path.join("C:/fw/release", "rustvr-xrsim.exe"), "ctl", "quit = true", "--dir", "C:/run/chasm"])
+
+    def test_environment_of_the_runtime(self):
+        env = logic.chasm_environment({"PATH": "x", "RUSTVR_LINK": "old"}, "Local\\RustVR_blvr_slot1", "C:/run/chasm/runtime", [])
+        self.assertEqual(env["RUSTVR_LINK"], "Local\\RustVR_blvr_slot1")
+        self.assertEqual(env["RUSTVR_DIR"], "C:/run/chasm/runtime")
+        self.assertEqual(env["PATH"], "x")
+
+    def test_environment_keeps_the_pcs_openxr_layers_out(self):
+        env = logic.chasm_environment({}, "L", "D", ["DISABLE_XR_APILAYER_MBUCCHIA_toolkit", "DISABLE_OTHER"])
+        self.assertEqual(env["DISABLE_XR_APILAYER_MBUCCHIA_toolkit"], "1")
+        self.assertEqual(env["DISABLE_OTHER"], "1")
+
+    def test_layer_switches_from_their_manifests(self):
+        toolkit = ('{"file_format_version": "1.0.0", "api_layer": {"name": "XR_APILAYER_MBUCCHIA_toolkit", '
+                   '"disable_environment": "DISABLE_XR_APILAYER_MBUCCHIA_toolkit"}}')
+        without = '{"api_layer": {"name": "explicit_only"}}'
+        self.assertEqual(logic.chasm_layer_switches([toolkit, without, "not json", "[1, 2]", '{"api_layer": 3}']),
+                         ["DISABLE_XR_APILAYER_MBUCCHIA_toolkit"])
+        self.assertEqual(logic.chasm_layer_switches([]), [])
+
+    def test_what_the_plugin_needs(self):
+        self.assertEqual(logic.chasm_plugin_ini(), ["VR.Runtime=Chasm"])
+        self.assertEqual(logic.CHASM_LINK_LIBRARY, "chasm/target/i686-pc-windows-msvc/release/blvr_chasm.dll")
+
+    def test_missing_programs(self):
+        self.assertEqual(logic.chasm_missing(["rustvr-xrsim.exe", "rustvr-play.exe", "rustvr_xrsim.dll", "other.exe"]), [])
+        self.assertEqual(logic.chasm_missing(["rustvr-play.exe"]), ["rustvr-xrsim.exe", "rustvr_xrsim.dll"])
+
+
 if __name__ == "__main__":
     unittest.main()

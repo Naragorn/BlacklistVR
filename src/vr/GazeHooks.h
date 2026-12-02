@@ -56,6 +56,10 @@ bool CameraOwnHeading(const game::Rotator& handedIn, SInt32& yaw);
 // head ([VR] FirstPerson; vr/ViewBase.h).
 game::Vector ViewBaseFor(const game::Vector& cameraLocation, SInt32 cameraYaw);
 
+// Whether the game's camera follows the player's figure in this tick - not
+// a shot the game directs (vr/ViewBase.h, FollowsFigure).
+bool CameraFollowsFigure();
+
 // The settings changed while the game runs (core/SettingsApi.h): the hooks
 // go by these from now on.
 void UpdateGazeSettings(const Settings& settings);

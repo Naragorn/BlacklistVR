@@ -13,6 +13,9 @@ struct Settings {
 	// "Stereo": both eyes rendered every tick. "AER": one eye a tick, the
 	// eyes taking turns (vr/StereoPlan.h).
 	char stereoMode[16] = "Stereo";
+	// "OpenVR": SteamVR shows the pictures. "Chasm": the Chasms VR Framework's
+	// runtime does (vr/RuntimeChasm.h) - unfinished.
+	char runtime[16] = "OpenVR";
 	// 1: the aim is where the head looks; the camera stays the mouse's or the
 	// stick's, which turn it round the player and cannot look up or down
 	// (vr/GazeAim.h). 0: the head only looks around, the aim is the camera's.

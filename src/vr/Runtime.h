@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Types.h"
+#include "game/EngineTypes.h"
 #include "vr/EyeProjection.h"
 #include "vr/OpenVRTypes.h"
 #include "vr/VrMath.h"
@@ -17,13 +18,63 @@ struct HeadsetInfo {
 	char model[64] = "";
 };
 
+// Which runtime shows the pictures: OpenVR's (SteamVR), or the Chasms VR
+// Framework's (RustVR), which blvr_chasm.dll beside the plugin connects to
+// (vr/ChasmLink.h).
+enum class RuntimeKind : UInt8 { OpenVR, Chasm };
+
+// "openvr" or "chasm", in any case; anything else is OpenVR, and *known says
+// whether the text was one of the two.
+inline RuntimeKind RuntimeKindByName(const char* name, bool* known) {
+	const auto same = [](const char* a, const char* b) {
+		for (; *a != 0 && *b != 0; ++a, ++b) {
+			const char x = *a >= 'A' && *a <= 'Z' ? static_cast<char>(*a - 'A' + 'a') : *a;
+			if (x != *b) {
+				return false;
+			}
+		}
+		return *a == *b;
+	};
+	*known = name != nullptr && (same(name, "openvr") || same(name, "chasm"));
+	return *known && same(name, "chasm") ? RuntimeKind::Chasm : RuntimeKind::OpenVR;
+}
+
+// Where an eye's view stood in the game's world when it was drawn: the
+// view's base and heading (vr/ViewBase.h; the engine's sense, radians) and
+// the recenter reference the head was taken against.
+struct ViewMapping {
+	bool known = false;
+	game::Vector base;
+	float baseYaw = 0.0f;
+	float referenceYaw = 0.0f;
+	Vec3 referencePosition;
+};
+
+// What a runtime that draws more than the eyes' pictures is told with them
+// (FinishSubmit).
+struct FrameReport {
+	bool world = false;     // the eyes' pictures are views of the game's world
+	bool directed = false;  // a shot the game directs: its camera does not follow the figure
+	bool covered = false;   // a menu or a dialog covers the game
+	bool rig = false;       // the runtime's own body and hands are wanted
+	float unitsPerMetre = 0.0f;
+	ViewMapping eye[2];     // what each eye's picture was drawn with
+	ViewMapping now;        // the newest
+	Pose head;              // the head now, in tracking space
+};
+
 // Loads the OpenVR client library and starts a scene application.
 // `library`: a file name beside BlacklistVR.asi ([Debug] OpenVRLibrary, the
 // harness's stand-in), or empty for openvr_api.dll. False when there is no
 // library, no runtime or no headset; the log says which, and the game runs
 // flat.
-bool StartRuntime(const char* library);
+// `runtime` ([VR] Runtime) "Chasm": loads blvr_chasm.dll beside
+// BlacklistVR.asi instead and finds the framework's runtime, which has to
+// run already; `library` is not used. A name that is neither is OpenVR, and
+// the log says so.
+bool StartRuntime(const char* runtime, const char* library);
 bool RuntimeActive();
+RuntimeKind ActiveRuntime();
 const HeadsetInfo& Headset();
 
 // Blocks until the compositor wants the next frame and gives the head pose
@@ -41,6 +92,17 @@ bool HeadPoseNow(float secondsFromNow, openvr::HmdMatrix34& head);
 // (Submit_TextureWithPose): the compositor turns an older picture to where
 // the head is now. Returns the compositor's error code, 0 for none.
 int SubmitEye(int eye, void* texture, const EyeBounds& bounds, const openvr::HmdMatrix34* renderedWith);
+
+// After the eyes of a tick, or of a picture that is no view of the world,
+// were handed over with SubmitEye. OpenVR: nothing to do. Chasm: both eyes'
+// pictures go into one slot of the runtime's textures and are published
+// together, with what the report says of them, and the game's state is
+// written.
+void FinishSubmit(const FrameReport& report);
+
+// Whether the runtime itself asked for a recenter since this was last asked
+// (Chasm: its menu's recenter). OpenVR: never.
+bool RuntimeAsksRecenter();
 
 // The screen in the room (vr/FlatScreen.h): an overlay, which the runtime
 // draws itself into each eye from the head's pose of the moment. Whether the

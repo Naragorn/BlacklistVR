@@ -1,6 +1,6 @@
 # Status
 
-As of 2026-12-02, 17:00. "Measured" means a harness run named here shows it (the runs
+As of 2026-12-02, 18:30. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
 **Seen in a headset seven times** (the player, Pimax Dream Air). 2026-11-27, 20:21: a
@@ -62,6 +62,78 @@ does not answer Open, 1: the build with the factor 1 (444a0b7) was not built unt
 
 The work runs on the Windows installation now (docs/harness.md, "On Windows"); the runs
 of the morning were made on Linux.
+
+## The port on the Chasms VR Framework (started 2026-12-02)
+
+The player asked for the full VR port (hands, a body, guns in the hand) on the Chasms
+VR Framework, against the study's advice to play first person first
+(docs/study-chasms-vr-framework.md). It is a second runtime beside SteamVR, chosen
+with `[VR] Runtime=Chasm`; the default is unchanged and the seated mod stays as it is.
+How it is built: docs/architecture.md, "The framework's runtime in SteamVR's place".
+
+| Stage | What | State |
+| --- | --- | --- |
+| 0 | The framework's runtime shows the game's two pictures | built; measured on the emulated headset at the start screen (below) |
+| 1 | First person with the runtime's body and hands, Sam hidden | the flag is sent with `[VR] FirstPerson`; nothing of it measured, Sam not hidden |
+| 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | not started |
+| 3 | The game's own gun models, a rig a weapon, collision | not started |
+
+**Measured** (run `win-chasm`, 2026-12-02, 17:50, Windows, the framework's runtime at
+commit `ec7ea6f` on its emulated headset, 2064x2208 an eye at 120 Hz, no SteamVR):
+
+| What | Value |
+| --- | --- |
+| The plugin finds the runtime and reads the headset from it | 4.7 s into the plugin's log |
+| The runtime's textures, asked for in the pictures' size | 2460x2288 an eye, generation 1, at once |
+| From the first picture to "the runtime takes the eyes' pictures" | 14 ms |
+| The game's pictures the runtime counts | 117 to 120 a second |
+| The runtime's own work a frame | 0.1 to 0.3 ms on the CPU |
+| The start screen's plane in the headset's left eye: its middle, its width (shares of the eye's width) | 0.6031, 0.6062 |
+| The same in the plugin's own dump of the eye's part of its picture | 0.6035, 0.6070 |
+| Up and down: its middle, its height (shares of the eye's height), headset against dump | 0.4470, 0.3396 against 0.4474, 0.3403 |
+| The right eye | the left's mirror in both: 0.3969 and 0.3965 |
+
+So the pictures arrive, at the headset's rate. And the runtime cuts the headset's field
+of view out of the whole picture just where the plugin's own arithmetic has the eye's
+part of it: the two agree to a thousandth of the picture. The plane's middle in the left
+eye is 0.016 right of straight ahead (tangent), which is what a plane 2 m ahead is for
+an eye 32 mm left of the head's middle. The pictures: `chasm/captures/*.png` in the run's
+folder (both eyes as a headset would show them) beside `eye-00-pair.png` (the plugin's
+own dump).
+
+**Not measured, not seen:**
+
+- The world. The run stood at the start screen (no key posted). A run into the mission
+  is due; it waited for another session's measurements on this PC.
+- A real headset, and SteamVR's or any other real OpenXR runtime.
+- That the runtime's body and hands stand where the game's world is: the mapping sent
+  with every picture is tested as arithmetic (`tests/ChasmSpaceTest.cpp`) and not seen.
+- One eye a tick (AER), the runtime's own recenter, a change of the frame's size while
+  it runs, a runtime that ends while the game runs (the plugin then stops waiting for
+  its frames; read, and the log's last lines of `win-chasm` show the notice).
+- The floor: the framework wants the eyes' height over the feet, the figure's place is
+  its middle, and where its feet are is not known. Not sent.
+
+**What it does not do yet:**
+
+- Menus, films and the HUD go with the head, inside the eyes' pictures: the runtime
+  has no overlays for the screen in the room and the HUD's layer. The framework's own
+  way is a HUD texture it shows as a panel; not built.
+- The plugin does not start the runtime. `rustvr-play.exe` has to run before the
+  game, or the game runs flat (the log says why).
+- Nothing of the controllers reaches the game. The runtime only publishes what the
+  player's hands ask for; the adapter has to turn that into the game's input.
+- Sam is drawn as always. With `[VR] FirstPerson` the runtime's body would stand in
+  him.
+
+**For the first look in a headset** (the player's to start; it needs SteamVR or another
+OpenXR runtime):
+
+1. The framework's own test range, to judge its hands and guns:
+   `D:\Modding\BlacklistVR-deps\chasms-vr-framework\target\release\rustvr-play.exe`.
+2. If it ends at once: the OpenXR Toolkit's layer is installed on this PC and ends the
+   runtime on the emulated headset (measured). Switch it off in its companion app and
+   try again. Whether it also does so on SteamVR is not tried.
 
 ## Works (measured)
 

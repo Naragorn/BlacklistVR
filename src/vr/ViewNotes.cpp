@@ -38,4 +38,29 @@ void NoteFrustum(SInt32 width, SInt32 height, const CentredFrustum& rendered, co
 	         left.vMin, left.vMax, right.uMin, right.uMax, right.vMin, right.vMax);
 }
 
+void NoteHeadPose(bool valid, UInt32 tick) {
+	static bool s_said = false, s_valid = false;
+	if (s_said && s_valid == valid) {
+		return;
+	}
+	s_said = true;
+	s_valid = valid;
+	BLVR_LOG(valid ? "VR: the runtime gives a head pose (tick %u)"
+	               : "VR: the runtime gives no valid head pose (tick %u) - the picture stays where the game's camera looks "
+	                 "until the headset is tracked",
+	         tick);
+}
+
+void NoteInterfaceWay(HudWay way, bool screen, UInt32 tick) {
+	static HudWay s_way = HudWay::AsDrawn;
+	if (way == s_way || screen) {
+		return;
+	}
+	s_way = way;
+	BLVR_LOG(way == HudWay::InRoom     ? "VR: the interface over the world is drawn on its layer in the room (tick %u)"
+	         : way == HudWay::WithHead ? "VR: the interface over the world goes with the head (tick %u)"
+	                                   : "VR: the interface over the world stays where the game draws it (tick %u)",
+	         tick);
+}
+
 }  // namespace blvr::vr

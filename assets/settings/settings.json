@@ -48,6 +48,20 @@
       "visibility": "menu"
     },
     {
+      "id": "VR.Runtime",
+      "type": "choice",
+      "default": "OpenVR",
+      "choices": [
+        { "value": "OpenVR", "label": "@VR.Runtime.OpenVR" },
+        { "value": "Chasm", "label": "@VR.Runtime.Chasm" }
+      ],
+      "label": "@VR.Runtime",
+      "description": "@VR.Runtime.description",
+      "page": "view",
+      "apply": "restart",
+      "visibility": "editor"
+    },
+    {
       "id": "VR.RenderScale",
       "type": "float",
       "default": 1.0,
