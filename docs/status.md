@@ -1,6 +1,6 @@
 # Status
 
-As of 2026-11-30, 09:30. "Measured" means a harness run named here shows it (the runs
+As of 2026-12-02, 17:00. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
 **Seen in a headset seven times** (the player, Pimax Dream Air). 2026-11-27, 20:21: a
@@ -234,6 +234,23 @@ of the morning were made on Linux.
   Not looked at: tight places, cover, climbing, takedowns - which kinds of camera
   they are is not known, and a kind not met counts by the Fusion Fix's reading. With
   the camera high above the figure, nearer also means looking down more steeply.
+- **First person, roughly - works as built, not good to play** (`[VR] FirstPerson`,
+  the key F8; the rough option B of docs/spec-first-person.md; `win-fp` against
+  `win-fp-off`, the same mission, keys, pad script and head). The key reaches the
+  plugin and switches the setting as the menu would (the log: key 77h, then
+  "VR.FirstPerson set to 1"); from the next tick the view stands on the figure's
+  place, 0.5 m up and 0.15 m ahead along the camera's heading, at rest, walking,
+  standing and aiming, and the aim's trace from there strikes where it is told
+  (17700, -1820 for 17702, -1820). 71 to 72 ticks a second in both runs.
+  **What the pictures show:** at rest in a crouch the view is clear but for the
+  figure's shoulder along the lower edge; with the head turned 15 degrees the rifle
+  on the figure's back crosses the picture; walking, standing and aiming the back of
+  the figure's helmet fills up to half of it - the head is some 0.4 m ahead of the
+  figure's place there (docs/engine.md). A number cannot put the view at the head
+  in every stance. Not offered in the game's menu for that reason.
+  Not measured: the key switching it off again (the run ended a second before the
+  second press), a press in a directed shot, alternate-eye rendering, crouching by
+  the player's own key. Not seen in a headset, and not worth seeing as it is.
 - **The settings in the game's own menu** (`win-fusionfix-menu`, beside the Fusion Fix
   built from its source): the pause menu's Settings end with "Plugins", which lists
   the Fusion Fix and BlacklistVR; BlacklistVR has the pages View, Aiming, HUD and
@@ -391,9 +408,12 @@ of the morning were made on Linux.
    pass (9) - the play tests log the card's times now.
 2. **First person?** A draft for the decision is docs/spec-first-person.md: not as a
    port; perhaps as a view to switch to. The player chose its option A, the view
-   nearer to the figure (above); the first-person toggle is not built.
+   nearer to the figure (above). The rough first-person toggle is built and does
+   not answer the question (above): the view has to stand at the head's own place.
+   Next for it: the head's bone (the executable names one, docs/engine.md) and the
+   head's mesh out of the eyes' pictures - then the twenty minutes in the headset.
    A full VR port on the Chasms VR Framework (hands, physical guns): studied in
-   docs/study-chasms-vr-framework.md - not recommended before the toggle has been played.
+   docs/study-chasms-vr-framework.md - not before a first person that can be played.
 3. **The settings menu for the player**: it needs the Fusion Fix built from its
    source in the player's game in place of the Fusion Mod of 2024 - the player's
    step to take - or a release of the Fusion Fix with the "Plugins" entry (none yet:

@@ -14,6 +14,8 @@ Sister project and source of much of the method: `../OBVR` (Oblivion VR).
 - `docs/status.md` - what works, what is open, what comes next.
 - `docs/spec-first-person.md` - a draft for a decision: whether the mod should go first
   person, with what was read about the game and about other mods.
+- `docs/study-chasms-vr-framework.md` - a study: a full VR port (hands, physical guns)
+  on the Chasms VR Framework, what an adapter needs and what is here already.
 - `src/game/Sites.h` - the address authority: every code site of the game, its pattern
   and its two sources. `src/game/EngineLayout.h` - every object offset, with its source.
 

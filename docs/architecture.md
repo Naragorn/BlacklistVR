@@ -120,6 +120,24 @@ over 0.4 s; into a directed shot it is back at once, where the game cuts itself.
 Nearer only, never nearer than 70 cm behind the figure unless the game's camera is, and
 a camera more than 8 m from the figure is left alone.
 
+### From the figure's head - built roughly, not good to play
+
+`[VR] FirstPerson` (the key F8 switches it; `vr/ViewBase.h`, HeadView) puts the view
+on the figure's place, raised by a number to where its eyes should be and a hand
+ahead along the camera's heading. The heading stays the camera's. It holds while the
+camera follows the figure, as the nearer view does, and is there and back at once:
+two metres glided over in a moment would be a ride. The shot's line and the
+interface's marks go by the same place.
+
+It was built to find out whether first person is worth having
+(docs/spec-first-person.md), and the pictures say this way does not show it: the
+body leans, so the head is up to 0.4 m ahead of the figure's place walking and aiming
+and not ahead at all at rest - the view stands behind the helmet or beside it, with
+the rifle on the figure's back across the picture (docs/status.md). No number puts
+that right. The view has to stand at the head's own place, from its bone, with the
+head's mesh out of the eyes' pictures. Until then the setting is in the file and on
+the key, not in the game's menu.
+
 ## Aiming where the head looks
 
 `vr/GazeAim.h`, `vr/GazeHooks.cpp`, `[VR] HeadAim` (on). The aim is where the head

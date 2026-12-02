@@ -343,6 +343,21 @@ set again a second after the map was opened.
   at rest after the entry, 2.2 m walking, 1.96 m standing, 1.34 m aiming. In the
   entry the figure's place does not move while the body climbs the fence 3 to 4 m
   from the camera: the actor's place is not where an animated body is drawn.
+- **The figure's body is not drawn on its place's axis, and it leans.** Measured
+  (`win-fp-cal`, the view a metre behind the place and 0.6 m above it, the head's
+  middle read off the left eye's picture against the picture's own horizon): the
+  head's middle is 0.51 m above the place and 0.05 m beside it standing after a
+  walk, 0.43 m and 0.08 m aiming, 0.39 m and 0.22 m at rest in a crouch after the
+  entry. Ahead of the place (`win-fp`, the view 0.15 m ahead of it, the helmet's
+  width in the picture): some 0.4 m walking, standing and aiming, not ahead at rest.
+- **The aim's trace does not strike the player's figure.** Measured (`win-fp`,
+  aiming, the view behind the figure's head): the trace from there went through the
+  head and struck the ground 5.5 m on, at the yaw and pitch it was told (17700,
+  -1820 for 17702, -1820).
+- **The executable names a head bone** (read, strings and their references; nothing
+  of it run): `HeadBone` and `HeadBone_Local`, both used by the function at
+  `0x009668D0`, and a member `m_vRawHeadLocation`. Where a pawn's bones are kept and
+  how the function finds the head is not read.
 - **A shot goes to what the camera's aim trace struck, when it struck something.**
   Once in the camera's tick, after the aim rotation is worked out, `0x00D8EF50`
   (`AimTrace`, on the camera object) traces a line from the camera's place along the

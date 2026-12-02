@@ -1,7 +1,11 @@
 # Spec: should BlacklistVR go first person?
 
 Draft for a decision, 2026-11-28. Decided 2026-11-29: option A, which is built
-(`[VR] CameraDistance`, `CameraHeight`; docs/status.md). The rest is not. The player's question: would a
+(`[VR] CameraDistance`, `CameraHeight`; docs/status.md). On 2026-12-02 the rough B of
+"The cheapest way to find out" was built too (`[VR] FirstPerson`) and measured in the
+harness: following the figure's place only is not enough, the head leans up to 0.4 m
+away from it and stands in the picture (docs/status.md). The toggle to play with needs
+the head's own place first. The player's question: would a
 first-person "full VR" mode make sense, and would it be fun - given how much of the game
 happens in third person (takedowns, cover, climbing)?
 

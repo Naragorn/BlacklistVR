@@ -156,7 +156,20 @@ inline game::Vector ViewBase(const game::Vector& camera, float heading, const ga
 // The figure's PLACE, not its head: it does not swing with the body's
 // animation (Luke Ross on Elden Ring's head: it "bobs up and down like there's
 // no tomorrow"), and where the head's bone is, is not read yet. The price: the
-// height is a number ([VR] FirstPersonHeight), right for one stance.
+// height is a number ([VR] FirstPersonHeight), right for one stance, and the
+// body is not drawn on its place's axis. MEASURED (run win-fp-cal, the view a
+// metre behind the place and 0.6 m above it, the head's middle read off the
+// left eye's picture): 0.51 m above the place and 0.05 m beside it standing
+// after a walk, 0.43 m and 0.08 m aiming, 0.39 m and 0.22 m at rest in a
+// crouch after the mission's entry. The eyes are some centimetres above the
+// head's middle; 0.5 m is between the two stances one walks and aims in.
+//
+// NOT GOOD ENOUGH TO PLAY, and no number makes it so. MEASURED (run win-fp
+// against win-fp-off): the body leans. Walking, standing and aiming, the head
+// is some 0.4 m AHEAD of the figure's place - a hand ahead of the place the
+// view stood behind the head, and the back of the helmet filled half the
+// picture; at rest in a crouch the head is not ahead at all. What it takes is
+// the head's own place, from its bone (docs/status.md, Open).
 //
 // Only while the game's camera is the one that follows the figure
 // (FollowsFigure): a shot the game directs is seen from the game's camera, and
@@ -164,7 +177,7 @@ inline game::Vector ViewBase(const game::Vector& camera, float heading, const ga
 // glided over in a moment would be a ride.
 struct HeadView {
 	bool on = false;       // the player switched to it
-	float height = 0.6f;   // metres above the figure's place
+	float height = 0.5f;   // metres above the figure's place
 	float ahead = 0.15f;   // metres ahead of that along the camera's heading; behind: negative
 };
 

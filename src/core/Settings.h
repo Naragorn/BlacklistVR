@@ -57,9 +57,11 @@ struct Settings {
 	// FirstPersonKey (which writes FirstPerson). FirstPersonHeight: metres
 	// from the figure's place up to its eyes. FirstPersonAhead: metres ahead
 	// of that along the camera's heading (negative: behind the head).
+	// The key is not F10: that is Windows' key for a window's menu, and a
+	// window takes the keyboard for it until the next key.
 	bool firstPerson = false;
-	char firstPersonKey[16] = "F10";
-	float firstPersonHeight = 0.6f;
+	char firstPersonKey[16] = "F8";
+	float firstPersonHeight = 0.5f;
 	float firstPersonAhead = 0.15f;
 	// 1: the game's interface - the HUD, the menus - is drawn on a plane in
 	// the room, straight ahead of the head (vr/HudPlacement.h). 0: where the
