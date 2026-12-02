@@ -280,6 +280,30 @@ enum class Site : UInt32 {
 	// instruction (probe/PadGate.h). MEASURED: run win-pad-sticks.
 	PadGate,                   // 0x01AF28FD / 0x01ACB26D
 
+	// void HideActorForViewport(AActor*, UViewport*) and its counterpart that
+	// shows the actor again: cdecl, called, not hooked. Each takes the actor's
+	// render node (actor+30Ch) and the viewport's specifics (viewport+538h)
+	// and queues a command for the renderer (queue 0, through 0x00A2ECA0)
+	// whose function (0x00A2F870 / 0x00CDB850: specifics, node, bool) adds
+	// the viewport's key (specifics+4) to a list in the node (data +104h,
+	// count +108h; no duplicates) or takes it out. A null node or viewport:
+	// nothing. The renderer's gather of a view's nodes (0x01745620) skips a
+	// node whose list holds the view's key (0x01745796: the view's options
+	// +2D0h, which SubmitView's options builder copies from the viewport's
+	// specifics, 0x00666366 / 0x00666C84).
+	// READ: the disassembly of both executables (the patterns below hold the
+	// offsets as their own bytes and match once in each), Ghidra's decompile
+	// of 0x00A2F870 and of 0x01745620, 2026-12-02. Second source: the game's
+	// own use - 0x00DA6B10(pawn, bool), its switch to a first-person actor,
+	// calls these two for the pawn, its weapons and their attachments with
+	// the pawn's viewport (decompile, artifacts/decompile/0x00da6b10.c); and
+	// the two functions differ in the one byte of the flag they queue.
+	// MEASURED (run win-chasm-mission, 2026-12-02): the pawn hidden for the
+	// player's viewport is gone from both eyes' pictures, and two ticks on its
+	// node's list holds one entry, the viewport's key.
+	HideActorForViewport,      // 0x00A2F930 / 0x00CDB910
+	ShowActorForViewport,      // 0x00A2F970 / 0x00CDB950
+
 	Count
 };
 
@@ -364,6 +388,12 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"CoveredScenes", "88 9E 2C 05 00 00 8B 4D F4 64 89 0D 00 00 00 00 59 5F 5E 5B 8B E5 5D", 0, 1, 0, nullptr, 0},
 	{"PadGate", "83 3C 85 ? ? ? ? 00 0F 84 ? ? 00 00 83 3D ? ? ? ? 00 0F 84 ? ? 00 00 8D 8D ? ? ? ? 51 8B D0 66 0F EF C0 52", 0, 1,
 	 0, nullptr, 0},
+	{"HideActorForViewport",
+	 "55 8B EC 51 8B 45 08 8B 80 0C 03 00 00 89 45 FC 85 C0 74 28 8B 45 0C 85 C0 74 21 8D 4D 0B 51 8D 55 FC 52 05 38 05 00 00 50 68 ? ? ? ? 6A 00 C6 45 0B 01 E8",
+	 0, 1, 0, nullptr, 0},
+	{"ShowActorForViewport",
+	 "55 8B EC 51 8B 45 08 8B 80 0C 03 00 00 89 45 FC 85 C0 74 28 8B 45 0C 85 C0 74 21 8D 4D 0B 51 8D 55 FC 52 05 38 05 00 00 50 68 ? ? ? ? 6A 00 C6 45 0B 00 E8",
+	 0, 1, 0, nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole

@@ -19,6 +19,8 @@
 #include "vr/EyeDumps.h"
 #include "vr/EyeFrame.h"
 #include "vr/EyeProjection.h"
+#include "vr/FigureHide.h"
+#include "vr/FigureHideGame.h"
 #include "vr/FlatScreen.h"
 #include "vr/FrameHooks.h"
 #include "vr/GazeHooks.h"
@@ -374,6 +376,8 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 	EyeScene().viewport = g.viewport;
 	const UInt64 started = TickClock();
 	BeginTick();
+	UpdateFigureHide(FigureUnwanted(g_settings.firstPerson, g_settings.firstPersonFigure, CameraFollowsFigure()), g.viewActor,
+	                 g.viewport, g.tick);
 	UInt64 mark = TickClock();
 	g_times.wait.Add(mark - started);
 	// Whether a view's picture comes a render late follows from the game's
@@ -979,6 +983,7 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		BLVR_LOG("VR: the threading tap is missing - the runtime is not started, the game runs flat");
 		return;
 	}
+	InstallFigureHide(image, sites);
 	InstallGazeHooks(sites, settings, {&MainViewport, &Reference, &ViewActor, &MenuOnScreen, &StageStands, &StageShareNow});
 	InstallFrameHooks(image, sites, settings, &EnsureRuntime);
 }

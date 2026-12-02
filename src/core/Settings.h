@@ -63,6 +63,9 @@ struct Settings {
 	// The key is not F10: that is Windows' key for a window's menu, and a
 	// window takes the keyboard for it until the next key.
 	bool firstPerson = false;
+	// In first person: 0 - the figure is not drawn in the eyes' pictures
+	// (vr/FigureHide.h); 1 - it is, and its head is in the way.
+	bool firstPersonFigure = false;
 	char firstPersonKey[16] = "F8";
 	float firstPersonHeight = 0.5f;
 	float firstPersonAhead = 0.15f;

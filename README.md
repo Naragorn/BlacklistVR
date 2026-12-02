@@ -53,6 +53,7 @@ To remove it, delete the three files. Without a headset the game runs as before.
 | `WorldUnitsPerMetre` | how large the world feels |
 | `CameraDistance`, `CameraHeight` | where the picture is taken from: the share of the game camera's distance behind Sam that you keep (1.0 the game's own, 0.5 halfway to him, 0.3 the nearest), and metres up or down |
 | `FirstPerson`, `FirstPersonKey` | unfinished, not good to play yet: a view from near Sam's head while you walk and aim (default off; F8 switches it in the game). The view does not stand at his head yet, so his head and rifle get in the way. Scenes the game directs keep the game's camera |
+| `FirstPersonFigure` | `0`: Sam is not drawn in first person. `1`: he is, and his head is in the way |
 | `FirstPersonHeight`, `FirstPersonAhead` | where that view stands: metres from the middle of Sam's body up, and metres ahead of there |
 
 ### In the game's own menu

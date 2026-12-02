@@ -88,6 +88,23 @@ constexpr SInt32 kModeBorderless = 2;
 // copies them out as the view; 0x00664A10 reads them the same way).
 constexpr UInt32 kActorLocation = 0x9C;          // FVector
 constexpr UInt32 kActorRotation = 0xA8;          // FRotator
+// The actor's node in the renderer's scene (an l3d node). READ: 0x00A2F937
+// (HideActorForViewport), 0x00A69356 (the function that hides a section of
+// the actor's mesh), 0x00A37A4F (the actor's "hidden" worked out for it).
+constexpr UInt32 kActorRenderNode = 0x30C;
+// In that node, the viewports it is not drawn for: the array's data and its
+// count, each entry a viewport's key (kSpecificsKey). READ: 0x00A2F883
+// (written, through 0x00A2F5B0 and 0x00A2EAF0), 0x01745796 and 0x017457AC
+// (the renderer's gather reads the count and the data). MEASURED: run
+// win-chasm-mission - after a hide the count is 1 and the entry the key.
+constexpr UInt32 kNodeHiddenFor = 0x104;
+constexpr UInt32 kNodeHiddenForCount = 0x108;
+// UViewport: its "specifics" for the renderer, and in them the viewport's
+// key in such lists (its own post-processing options object, made with the
+// specifics at 0x00A2F600). READ: 0x00A2F953 (add eax, 538h), 0x00666366;
+// 0x00A2F87F (specifics+4), 0x00A2F6AC (where it is stored).
+constexpr UInt32 kViewportSpecifics = 0x538;
+constexpr UInt32 kSpecificsKey = 0x4;
 
 // --- The player controller's view direction ---------------------------------
 // Where the player's look input ends up, engine units (65536 to the turn).

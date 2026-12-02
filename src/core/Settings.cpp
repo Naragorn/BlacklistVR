@@ -107,6 +107,7 @@ void LoadSettings(Settings& out) {
 	out.cameraDistance = ReadPositive(path, "VR", "CameraDistance", out.cameraDistance);
 	out.cameraHeight = ReadFloat(path, "VR", "CameraHeight", out.cameraHeight);
 	out.firstPerson = ReadBool(path, "VR", "FirstPerson", out.firstPerson);
+	out.firstPersonFigure = ReadBool(path, "VR", "FirstPersonFigure", out.firstPersonFigure);
 	ReadText(path, "VR", "FirstPersonKey", out.firstPersonKey, sizeof(out.firstPersonKey));
 	out.firstPersonHeight = ReadFloat(path, "VR", "FirstPersonHeight", out.firstPersonHeight);
 	out.firstPersonAhead = ReadFloat(path, "VR", "FirstPersonAhead", out.firstPersonAhead);

@@ -354,10 +354,46 @@ set again a second after the map was opened.
   aiming, the view behind the figure's head): the trace from there went through the
   head and struck the ground 5.5 m on, at the yaw and pitch it was told (17700,
   -1820 for 17702, -1820).
-- **The executable names a head bone** (read, strings and their references; nothing
-  of it run): `HeadBone` and `HeadBone_Local`, both used by the function at
-  `0x009668D0`, and a member `m_vRawHeadLocation`. Where a pawn's bones are kept and
-  how the function finds the head is not read.
+- **The executable names a head bone, but not where a bone is looked up** (read,
+  2026-12-02; corrected the same day): `HeadBone` and `HeadBone_Local` at
+  `0x009668D0` belong to a function that describes a structure's properties
+  (`sBoneRotationComponent`: HeadBone, NeckBone, UBackBone, LBackBone), not to a
+  lookup. A lookup by name exists elsewhere: `0x00B35930` fills fifteen bone indices
+  (at its object's +430h) from the mesh instance at +1F0h, with names from a table
+  that holds "Head", "Neck", "REye" and "LEye" (through `0x0095AAD0`, `0x0094E080`).
+  Where the bones' matrices go to the renderer is not read. No function or string
+  for scaling a bone was found.
+- **The game can leave an actor out of ONE viewport's views** (read, 2026-12-02;
+  `game/Sites.h`, HideActorForViewport; nothing of it measured yet).
+  - `0x00A2F930(actor, viewport)` hides, `0x00A2F970` shows again (cdecl). Each queues
+    a command for the renderer; its function `0x00A2F870` adds the viewport's key to
+    a list in the actor's render node, or takes it out (`game/EngineLayout.h`:
+    kActorRenderNode, kNodeHiddenFor, kViewportSpecifics, kSpecificsKey).
+  - The renderer's gather of a view's nodes (`0x01745620`, the test at `0x01745796`)
+    skips a node whose list holds the view's key - before the main lists, the four
+    shadow cascades' lists and the list of skeletal shadow casters. So the figure's
+    shadow most likely goes with it in that viewport (derived, not seen).
+  - The state lives in the render node and stays until it is taken out. It is not
+    read from the actor each frame. A node built anew starts with an empty list
+    (derived).
+  - The game uses it itself: `0x00DA6B10(pawn, bool)` hides the pawn, its three
+    inventory weapons (`0x00D9FEE0`) and their attachments for the pawn's viewport and
+    shows a first-person actor in their place (the pawn's +1510h, else +1508h) - its
+    own switch to first person, for which part of the game is not read. Three more
+    functions call the show function (`0x00E1D290`, `0x01473DF0`, `0x00F00EA0`), and
+    the camera's fade of a near figure (`0x00D3A470`) uses the pair when split screen
+    is on and the actor's hidden flag otherwise.
+  - Views into render targets have viewports of their own (`0x00664A10`) and keep the
+    figure (derived).
+- **Other ways to hide, read and not used.** The actor's hidden flags (actor +68h:
+  400h bHidden, 200000h bHideSam; `AActor::SetHidden` `0x008BA530`, the console's
+  `HIDE_SAM` at `0x00D01A2A`) hide in every view, and the pawn's own SetHidden
+  (`0x00C726C0`) also tells a manager and flips a pawn flag - game logic of unknown
+  reach. A mesh's sections can be hidden one by one (`0x00A69350(actor, material
+  index, hide)`, node +F4h a bit a section; the game's `UESEQJobShowSection` and
+  `UESEQJobShowSectionByMaterial` use it), in every view; whether Sam's head or
+  helmet is a section of its own is not known - a run that logs the mesh's material
+  names would say.
 - **A shot goes to what the camera's aim trace struck, when it struck something.**
   Once in the camera's tick, after the aim rotation is worked out, `0x00D8EF50`
   (`AimTrace`, on the camera object) traces a line from the camera's place along the

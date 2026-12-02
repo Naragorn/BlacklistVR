@@ -160,6 +160,16 @@
       "visibility": "editor"
     },
     {
+      "id": "VR.FirstPersonFigure",
+      "type": "bool",
+      "default": 0,
+      "label": "@VR.FirstPersonFigure",
+      "description": "@VR.FirstPersonFigure.description",
+      "page": "view",
+      "apply": "live",
+      "visibility": "editor"
+    },
+    {
       "id": "VR.FirstPersonHeight",
       "type": "float",
       "default": 0.5,

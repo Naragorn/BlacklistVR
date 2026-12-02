@@ -107,6 +107,7 @@ inline const Entry kEntries[] = {
 	{"VR.CameraHeight", Kind::Number, BLVR_SETTING(cameraHeight), -0.5f, 0.5f, 0.05f, "m", true, true, "view", nullptr, 0, false},
 	// Not in the game's menu: the view does not stand at the head yet (vr/ViewBase.h, HeadView).
 	{"VR.FirstPerson", Kind::Bool, BLVR_SETTING(firstPerson), 0, 0, 0, nullptr, true, false, "view", nullptr, 0, false},
+	{"VR.FirstPersonFigure", Kind::Bool, BLVR_SETTING(firstPersonFigure), 0, 0, 0, nullptr, true, false, "view", nullptr, 0, false},
 	{"VR.FirstPersonHeight", Kind::Number, BLVR_SETTING(firstPersonHeight), 0.0f, 1.2f, 0.05f, "m", true, false, "view", nullptr, 0, false},
 	{"VR.FirstPersonAhead", Kind::Number, BLVR_SETTING(firstPersonAhead), -1.0f, 1.0f, 0.05f, "m", true, false, "view", nullptr, 0, false},
 	{"VR.FirstPersonKey", Kind::Text, BLVR_SETTING(firstPersonKey), 0, 0, 0, nullptr, false, false, "view", nullptr, 0, false},

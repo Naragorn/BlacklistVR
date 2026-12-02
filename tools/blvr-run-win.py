@@ -337,7 +337,9 @@ class Run:
             data = str(self.chasm_dir / "runtime")
             os.makedirs(data, exist_ok=True)
             Path(data, "settings.toml").write_text(logic.chasm_runtime_settings(self.args.sound), encoding="utf-8")
-        program, arguments = logic.chasm_command(release, str(self.chasm_dir), self.args.chasm_script, headset)
+        # (The emulated headset runs in its own folder: the script by its full path.)
+        script = os.path.abspath(self.args.chasm_script) if self.args.chasm_script else ""
+        program, arguments = logic.chasm_command(release, str(self.chasm_dir), script, headset)
         env = logic.chasm_environment(dict(os.environ), logic.chasm_link(self.args.slot), data,
                                       [] if headset else logic.chasm_layer_switches(openxr_layer_manifests()))
         _pid, self.chasm_process = win.launch(program, arguments, str(self.chasm_dir), env,
