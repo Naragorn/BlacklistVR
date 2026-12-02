@@ -392,6 +392,8 @@ of the morning were made on Linux.
 2. **First person?** A draft for the decision is docs/spec-first-person.md: not as a
    port; perhaps as a view to switch to. The player chose its option A, the view
    nearer to the figure (above); the first-person toggle is not built.
+   A full VR port on the Chasms VR Framework (hands, physical guns): studied in
+   docs/study-chasms-vr-framework.md - not recommended before the toggle has been played.
 3. **The settings menu for the player**: it needs the Fusion Fix built from its
    source in the player's game in place of the Fusion Mod of 2024 - the player's
    step to take - or a release of the Fusion Fix with the "Plugins" entry (none yet:
