@@ -494,13 +494,25 @@ set again a second after the map was opened.
   closed it; the left stick's press took the camera's mode from 10 to 2 (crouching, by
   the binding - the figure's pose was not read); the right stick's press (reload)
   showed nothing a run could read. The others are read only.
-- **The left trigger given without a pad does not make the game aim.** Its key D3h
-  through `CauseInputEvent` and its axis E8h through `JoyAxis` with 1.0 every tick,
-  held 4.8 s (`win-chasm-gun`, 2026-12-02): the camera stays at rest (kind 4, mode 0;
-  runs of 20:32 and 20:42) or in its walking state (kind 2, mode 10; runs of 21:00
+- **The input update lets go of keys nobody holds.** The viewport's input update
+  (`0x01AF2880`) keeps a table of 256 marks on its stack, "this key is a pad's or the
+  mouse's": the pad's dispatcher (`0x01AF2790`, which sends C8h..D7h as presses and
+  releases by the pad's buttons against the input's key-down bytes at +3434h) sets
+  them, and only runs with a pad there. The update ends with a loop over the keys 0
+  to FEh (`0x01AF3A20` to `0x01AF3A99`): a key without a mark whose byte at +3434h is
+  set and that `GetKeyState` says is up gets a release through the viewport's virtual
+  +78h, `CauseInputEvent`. Read in the decompiles of both functions. So a pad key
+  given through `CauseInputEvent` without a pad is up again within the tick.
+  Measured (`win-chasm-gun-trace`, 2026-12-02, 21:35): with the right trigger's key
+  given for a shot the game's own release of D2h comes through the hook in every tick
+  (16 ms apart) until the plugin's own release. Measured with the left trigger's key
+  D3h and its axis E8h held 4.7 s: the camera stays at rest (kind 4, mode 0;
+  `win-chasm-gun` of 20:32 and 20:42) or in its walking state (kind 2, mode 10; 21:00
   and 21:13), where a stand-in pad's left trigger takes it to mode 11 within 0.1 s
-  (`win-closer-state`). The right trigger's key alone, given the same way, fires.
-  Why the left one does nothing is not known.
+  (`win-closer-state`); with the game's release kept from it the camera goes to mode
+  11 0.22 s after the key and back to mode 10 0.32 s after its release (21:35). A
+  press alone does its work without that - a shot, the pause menu, the stick's press.
+  Whether the axis E8h is needed for the aim beside the key is not measured.
 - **The camera leaves its rest about 1.4 s after the stick is pushed** (kind 4, mode 0
   to kind 2, mode 10: 1.40 s and 1.43 s in `win-chasm-hands`, 1.39 s in
   `win-chasm-gun` of 21:00). A push of 1.0 s walked the figure 154 units and left the

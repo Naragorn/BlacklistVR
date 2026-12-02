@@ -25,5 +25,10 @@ SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure);
 // The line of the gun in the player's hand, as a pose in the plugin's
 // tracking space (vr/HandGun.h, GunAimPose). False while the hand holds none.
 bool GunAimNow(Pose& pose);
+// Whether a key event of the game's own is kept from it: its release of a pad
+// key the hands hold (vr/HandInput.h, KeepsDown).
+bool HandsKeepDown(int key, int action);
+// Whether the gun's line is being kept through a shot in this tick.
+bool GunShotNow();
 
 }  // namespace blvr::vr

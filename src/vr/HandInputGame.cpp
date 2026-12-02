@@ -214,4 +214,8 @@ bool GunAimNow(Pose& pose) {
 	return true;
 }
 
+bool GunShotNow() { return g_steady.Holding(); }
+
+bool HandsKeepDown(int key, int action) { return KeepsDown(g_last.down, key, action, game::kInputActionRelease); }
+
 }  // namespace blvr::vr

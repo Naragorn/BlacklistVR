@@ -229,6 +229,42 @@ void Steady() {
 	Check(!gunKeys.Busy(), "no gun any more: not busy");
 }
 
+bool Near(const game::Vector& a, float x, float y, float z) {
+	return std::fabs(a.x - x) < 0.01f && std::fabs(a.y - y) < 0.01f && std::fabs(a.z - z) < 0.01f;
+}
+
+void Trace() {
+	std::printf("Where the aim's trace starts\n");
+	const game::Vector base{1000.0f, 2000.0f, 300.0f};
+	Pose head;
+	Pose sight;
+	sight.position = {0.15f, -0.25f, -0.40f};  // 15 cm to the right, 25 below, 40 ahead of the reference
+	Check(Near(TraceStart(base, 0.0f, false, sight, head, 100.0f), 1000.0f, 2000.0f, 300.0f), "no gun aims: the view's place");
+	Check(Near(TraceStart(base, 0.0f, true, sight, head, 100.0f), 1040.0f, 2015.0f, 275.0f),
+	      "a gun aims: its sight - ahead is the engine's x, right its y, up its z");
+	Check(Near(TraceStart(base, 1.57079633f, true, sight, head, 100.0f), 985.0f, 2040.0f, 275.0f),
+	      "the view turned a quarter: the sight's place turns with it");
+	Check(Near(TraceStart(base, 0.0f, true, sight, head, 50.0f), 1020.0f, 2007.5f, 287.5f), "another scale of the world");
+	Check(Near(TraceStart(base, 0.0f, true, sight, head, 0.0f), 1000.0f, 2000.0f, 300.0f), "no scale: the view's place");
+	head.position = {0.0f, 0.1f, 0.2f};
+	sight.position = {0.15f, -0.15f, -0.20f};
+	Check(Near(TraceStart(base, 0.0f, true, sight, head, 100.0f), 1020.0f, 2015.0f, 285.0f),
+	      "the head leant: the sight is where it is in the room, not by the head");
+	sight.position = {0.0f, 0.1f, 0.2f - kGunReach};
+	Check(Near(TraceStart(base, 0.0f, true, sight, head, 100.0f), 1000.0f + (kGunReach - 0.2f) * 100.0f, 2000.0f, 310.0f),
+	      "at arm's length and more from the head, still within reach: the sight");
+	sight.position = {0.0f, 0.1f, 0.2f - kGunReach - 0.01f};
+	Check(Near(TraceStart(base, 0.0f, true, sight, head, 100.0f), 1000.0f, 2000.0f, 300.0f),
+	      "further from the head than a hand reaches: not a gun in a hand - the view's place");
+	sight.position = {NAN, 0.0f, 0.0f};
+	Check(Near(TraceStart(base, 0.0f, true, sight, head, 100.0f), 1000.0f, 2000.0f, 300.0f), "not a number: the view's place");
+
+	Check(Near(DistanceFromLine({10.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}), 0.0f), "a point on a line is 0 from it");
+	Check(Near(DistanceFromLine({10.0f, 3.0f, 4.0f}, {0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}), 5.0f), "3 beside and 4 above: 5");
+	Check(Near(DistanceFromLine({10.0f, 3.0f, 4.0f}, {0.0f, 0.0f, 0.0f}, {7.0f, 0.0f, 0.0f}), 5.0f), "a direction of any length");
+	Check(Near(DistanceFromLine({1.0f, 2.0f, 2.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}), 3.0f), "no direction: from the line's start");
+}
+
 void Wanted() {
 	std::printf("Which gun the runtime's hands get\n");
 	Check(GunWanted(chasm::kStateInGame | chasm::kStatePlayerRig) == chasm::kGunPistol, "the runtime's own body in the game: the pistol");
@@ -246,6 +282,7 @@ int main() {
 	Keys();
 	Aim();
 	Steady();
+	Trace();
 	Wanted();
 	std::printf("%s\n", g_failed == 0 ? "all checks passed" : "CHECKS FAILED");
 	return g_failed == 0 ? 0 : 1;

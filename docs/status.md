@@ -75,7 +75,7 @@ How it is built: docs/architecture.md, "The framework's runtime in SteamVR's pla
 | --- | --- | --- |
 | 0 | The framework's runtime shows the game's two pictures | built; measured on the emulated headset at the start screen (below) |
 | 1 | First person with the runtime's body and hands, Sam hidden | measured on the emulated headset in the mission (below): Sam and what he carries are gone, the runtime's body and hands are drawn; menus, films and the HUD are the runtime's panels. Open: where the body stands against the ground, a real headset |
-| 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | the controllers reach the game as a gamepad, measured on the emulated headset in the mission (below): walking, turning, the menu in both views, shots in third person; a pistol in the hand in first person that fires the game's gun along its own line (below). Open: the pistol is not drawn, the game does not aim with it, its rounds are not the game's. Not started: back to third person for what the game animates |
+| 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | the controllers reach the game as a gamepad, measured on the emulated headset in the mission (below): walking, turning, the menu in both views, shots in third person; a pistol in the hand in first person that fires the game's gun along its own line (below). The game aims with the sight at the eye, and a shot's trace starts at the pistol's sight. Open: the pistol is not drawn, its rounds are not the game's. Not started: back to third person for what the game animates |
 | 3 | The game's own gun models, a rig a weapon, collision | not started |
 
 **Measured** (run `win-chasm`, 2026-12-02, 17:50, Windows, the framework's runtime at
@@ -206,23 +206,46 @@ person was the pad's A and no shot (the last row of the table above).
 | The trigger three times; once with the gun 30 degrees to the right; once with the sight at the eye | five shots counted, the runtime's magazine from 15 to 10; five presses of the pad's right trigger of 83 to 100 ms; the game's magazine from 19 to 14 | the log; `first-person-before-the-gun.png`, `after-the-gun.png` |
 | The gun 30 degrees to the right, the head straight | the game is told yaw 23136 to 23150 between the shots, its camera stays at 17667: 5469 to 5483 units, 30.0 to 30.1 degrees | the log |
 | At each shot | the game is told the line of before it, 0.00 to 0.32 degrees up; the runtime's own was up to 1.4 degrees above it in the same tick and 8.2 to 9.5 degrees up when the game's trigger was up again, 109 to 125 ms later | the log |
-| The sight at the right eye for 4.8 s, a shot within | the pad's left trigger down for 4.77 s, as key D3h and axis E8h, through the shot (without the wait of 250 ms it came up for 51 ms at the shot, run of 20:22). **The game does not aim**: its camera stays in mode 10 | the log |
+| The sight at the right eye for 4.8 s, a shot within | the pad's left trigger down for 4.77 s, as key D3h and axis E8h, through the shot (without the wait of 250 ms it came up for 51 ms at the shot, run of 20:22). The game did not aim: its camera stayed in mode 10. With the key kept down against the game's own release (below) it aims | the log |
 | F8: third person | "the runtime's hands get no gun"; the game is told where the head looks again | the log |
 
 No shot was counted when the pistol was registered or taken, and none without a pull.
+
+Two things put right after that run (runs `win-chasm-gun-trace` of 21:26, before, and
+21:35, after; the same script):
+
+| | Before (21:26, and 21:13 for the aim) | After (21:35) |
+| --- | --- | --- |
+| The sight at the eye: the pad's left trigger held 4.7 s | the camera stays in mode 10: the game does not aim | mode 11 0.22 s after the key goes down, mode 10 again 0.32 s after it comes up: the game aims |
+| A key the hands hold | let go by the game in the same tick (read; the log of 21:35 shows the game's release of D2h in every tick of a press) | kept down until the hands let go |
+| Where the aim's trace starts at a shot | at the view's place, 44.5 units from the gun's sight (37.2 with the sight at the eye) | at the gun's sight |
+| How far what it struck lies from the gun's line, four shots from the hip | 22.6, 23.2, 22.0, 16.9 units | 2.0, 0.0, 0.0, 0.0 units |
+| The same with the sight at the eye | 5.3 units | 0.0 units |
+| The game's magazine after the five shots | 14 | 14 |
+
+Why the game did not aim: its input update ends with a loop that lets go of every key
+that is down in its table and that neither a pad of its own nor the keyboard holds
+(docs/engine.md). A press given by the plugin did its work - a shot, the menu - and
+was up again within the tick; a hold never became one. The loop's release comes
+through the plugin's hook on `CauseInputEvent` and is now kept from the game while
+the hands hold the key. The pulses of a press are down for their whole time with it
+(80 ms for a shot, 120 ms otherwise), as a pad's are.
 
 Not measured, not there:
 
 - **The pistol is not drawn.** The runtime draws no gun of a game's, and the game's own
   is hidden with Sam. The hand closes round nothing; the captures show the gun's box
   only because the runtime drew its colliders (`RUSTVR_DEBUG_COMBAT=1`).
-- **Where a bullet goes.** No run read a hit. The game is told a direction; the shot
-  still leaves from where the game's own gun and camera are, not from the muzzle in
-  the hand.
-- **The game does not aim.** A stand-in pad's left trigger takes the camera to mode 11
-  (`win-closer-state`); the same key and axis given without a pad do not, with the
-  camera at rest (kind 4, mode 0; runs of 20:32 and 20:42) and in its walking state
-  (kind 2, mode 10; runs of 21:00 and 21:13). Why is not known yet.
+- **Where a bullet goes** is read from the aim's trace only: the place it struck lies
+  on the gun's line (the table above). That a shot goes to that place is read in the
+  game's code and measured for the head's gaze (docs/engine.md), not for the gun; no
+  run looked at a bullet's mark. The bullet's own path still begins at the game's
+  hidden gun, so a thing between that gun and the place struck stops it.
+- What aiming does to the picture and to the figure in first person: the view's place
+  stays (the figure rises 5 units), more was not looked at. Whether the game should
+  aim all the time a gun is in the hand - its shots from the hip scatter - is open.
+- The other keys held: sprint, the gadget, and a press of 120 ms that the game may
+  now take for a hold where it took it for a tap before. Not run.
 - **The rounds are two counts.** The runtime's magazine holds 15 and fills from its own
   pouches without end; the game's held 19. An empty magazine in the hand fires nothing
   though the game has rounds, and the other way round the trigger clicks in the game.
@@ -232,7 +255,9 @@ Not measured, not there:
   checkpoint. A change of weapon does not change the gun in the hand.
 - What else the game picks by its camera's look (a thing to use, a mark) goes by the
   gun while it is held. Walking with the gun pointed aside. Both not run.
-- The green line in `gun-turned.png`: whose it is was not found out.
+- The green line in the captures after a shot is the game's (it begins near the hand
+  once the trace starts at the sight, `gun-at-the-eye.png` of 21:35); a tracer by
+  its look, not established.
 - The frames in which the gun comes to the hand and leaves it.
 - The tests: `tests/HandGunTest.cpp` was written before `vr/HandGun.h` and its first
   version never ran red (it could not be built without the header). The line kept

@@ -14,6 +14,7 @@
 #include "game/EngineLayout.h"
 #include "game/TickTap.h"
 #include "vr/GazeAim.h"
+#include "vr/HandGun.h"
 #include "vr/HandInputGame.h"
 #include "vr/HudPlacement.h"
 #include "vr/Runtime.h"
@@ -105,6 +106,7 @@ struct GazeTick {
 	bool aims = false;           // the game is told its camera looks where the head looks
 	Pose head;                   // the head, against the recenter reference
 	Pose aim;                    // what the game is told: the head, or the line of the gun in the hand
+	bool byGun = false;          // it is the gun's line
 	void* actor = nullptr;       // the player's camera actor
 	void* camera = nullptr;      // its camera object
 	void* controller = nullptr;  // and the player's controller
@@ -250,6 +252,17 @@ int __fastcall CauseInputEventHook(void* viewport, void*, void* input, int key, 
 	if (!g_sendingHold && g_hold.Swallows(key, action, game::kInputActionRelease)) {
 		return 0;
 	}
+	// A pad key the player's hands hold stays down: the game's input update
+	// lets go of it by itself (vr/HandInput.h, KeepsDown). The hands' own
+	// release does not come through here (GiveKey).
+	if (HandsKeepDown(key, action)) {
+		static UInt32 s_said = 0;
+		if (s_said < 12) {
+			++s_said;
+			BLVR_LOG("Hands: the game lets go of key %02Xh by itself while the hands hold it - kept down", key);
+		}
+		return 0;
+	}
 	g_recenter.OnEvent(g_recenterKey, key, action, game::kInputActionPress);
 	g_firstPersonPressed.OnEvent(g_firstPersonKey, key, action, game::kInputActionPress);
 	// The gamepad's recenter: two buttons together. The press that completes
@@ -350,6 +363,30 @@ void __fastcall CameraTickHook(void* actor, void*) {
 	}
 }
 
+// What the aim's trace did at a shot from the gun in the hand, in the log:
+// where it started and how far what it struck lies from the gun's line and
+// from the same line drawn from the view's place (the first dozen shots).
+void SayGunTrace(const Vector& base, SInt32 heading, const Vector& start) {
+	static bool s_shot = false;
+	static UInt32 s_said = 0;
+	const bool shot = GunShotNow();
+	if (shot == s_shot) {
+		return;
+	}
+	s_shot = shot;
+	if (!shot || s_said >= 12 || !Readable(g.actor, game::kCameraActorAimHit + 0x48)) {
+		return;
+	}
+	++s_said;
+	const EngineAxes gun = AxesInEngine(g.aim, base, game::RotatorUnitsToRadians(heading), g_settings.worldUnitsPerMetre);
+	const Vector struck = Field<Vector>(g.actor, game::kCameraActorAimHit + game::kAimHitLocation);
+	BLVR_LOG("Gun: at the shot the aim's trace started %.1f units from the view's place and %.1f from the gun's sight; it %s at (%.0f %.0f "
+	         "%.0f), %.1f units off the gun's line and %.1f off that line drawn from the view's place",
+	         DistanceFromLine(start, base, Vector{}), DistanceFromLine(start, gun.location, Vector{}),
+	         Field<void*>(g.actor, game::kCameraActorAimHit + game::kAimHitActor) != nullptr ? "struck something" : "struck nothing and ends",
+	         struck.x, struck.y, struck.z, DistanceFromLine(struck, gun.location, gun.forward), DistanceFromLine(struck, base, gun.forward));
+}
+
 // The camera's aim trace (game/Sites.h, AimTrace): inside the camera's tick,
 // along the aim rotation the tick has just worked out from the camera's own
 // state. What it strikes is what a shot strikes, what is marked, what the
@@ -372,11 +409,17 @@ void __fastcall AimTraceHook(void* camera, void*) {
 	// The trace starts at the camera's place. With the view standing nearer to
 	// the figure than the camera (vr/ViewBase.h) it starts where the view
 	// stands, for the length of the call: a line from further back and beside
-	// would strike beside what the reticle is on.
+	// would strike beside what the reticle is on. With a gun in the hand it
+	// starts at the gun's sight (vr/HandGun.h, TraceStart).
 	Vector& place = Field<Vector>(camera, game::kCameraLocation);
 	const Vector own = place;
-	place = ViewBaseFor(own, Field<Rotator>(camera, game::kCameraWorkingRotation).yaw);
+	const SInt32 heading = Field<Rotator>(camera, game::kCameraWorkingRotation).yaw;
+	const Vector base = ViewBaseFor(own, heading);
+	place = TraceStart(base, game::RotatorUnitsToRadians(heading), g.byGun, g.aim, g.head, g_settings.worldUnitsPerMetre);
 	g_aimTrace(camera);
+	if (g.byGun) {
+		SayGunTrace(base, heading, place);
+	}
 	place = own;
 	if (swap) {
 		aim = found;
@@ -697,6 +740,7 @@ void AimAtTickStart(void* viewport) {
 	Pose gun;
 	const bool byGun = GunAimNow(gun);
 	g.aim = byGun ? RelativeTo(gun, referenceYaw, referencePosition) : g.head;
+	g.byGun = byGun;
 	static bool s_byGun = false;
 	if (byGun != s_byGun) {
 		s_byGun = byGun;

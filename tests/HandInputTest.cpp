@@ -171,6 +171,22 @@ void Stick() {
 	Check(AxisGoes(0.5f, 0.0f) && AxisGoes(0.5f, 0.5f), "an axis pushed: sent every tick");
 	Check(AxisGoes(0.0f, 0.5f), "let go: its rest is sent once");
 
+	std::printf("The game's own release of a key the hands hold\n");
+	const UInt32 held = Bit(pad::kLeftTrigger) | Bit(pad::kA);
+	Check(KeepsDown(held, static_cast<int>(pad::kLeftTrigger), 5, 5), "a key the hands hold, released by the game: kept down");
+	Check(KeepsDown(held, static_cast<int>(pad::kA), 5, 5), "another one of them: kept down");
+	Check(!KeepsDown(held, static_cast<int>(pad::kRightTrigger), 5, 5), "a pad key the hands do not hold: the game's release passes");
+	Check(!KeepsDown(held, static_cast<int>(pad::kLeftTrigger), 1, 5), "a press of it: passes");
+	Check(!KeepsDown(held, static_cast<int>(pad::kLeftTrigger), 2, 5), "its repeat: passes");
+	Check(!KeepsDown(0, static_cast<int>(pad::kLeftTrigger), 5, 5), "the hands hold nothing: passes");
+	Check(!KeepsDown(0xFFFFFFFFu, static_cast<int>(pad::kFirst) - 1, 5, 5) &&
+	          !KeepsDown(0xFFFFFFFFu, static_cast<int>(pad::kFirst + pad::kCount), 5, 5) && !KeepsDown(0xFFFFFFFFu, 0x57, 5, 5) &&
+	          !KeepsDown(0xFFFFFFFFu, -1, 5, 5),
+	      "a key that is no pad key: passes, whatever the hands hold");
+	Check(KeepsDown(0xFFFFFFFFu, static_cast<int>(pad::kFirst), 5, 5) &&
+	          KeepsDown(0xFFFFFFFFu, static_cast<int>(pad::kFirst + pad::kCount) - 1, 5, 5),
+	      "the first and the last pad key");
+
 	Check(TriggerAxis(Bit(pad::kLeftTrigger), pad::kLeftTrigger) == 1.0f && TriggerAxis(Bit(pad::kLeftTrigger), pad::kRightTrigger) == 0.0f &&
 	          TriggerAxis(0, pad::kLeftTrigger) == 0.0f,
 	      "a trigger is a key and an axis, as a pad gives both: pulled through while its key is down");

@@ -219,4 +219,42 @@ private:
 	Pose before_;
 };
 
+// How far from the head a gun in a hand can be, in metres. A sight further
+// away is a tracking fault, not where the player aims from.
+constexpr float kGunReach = 1.5f;
+
+// Where the aim's trace of a tick starts (game/Sites.h, AimTrace): at the
+// gun's sight while a gun aims, and at the view's place otherwise. The line
+// from the view's place along the gun's direction runs beside the gun - what
+// it strikes is not what the gun points at, and near things come between.
+// `aim`, `head`: against the recenter reference, as the eyes' pictures are
+// built (vr/VrMath.h, AxesInEngine); `base`, `baseYaw`: the view's place and
+// heading the reference stands for.
+inline game::Vector TraceStart(const game::Vector& base, float baseYaw, bool byGun, const Pose& aim, const Pose& head,
+                               float unitsPerMetre) {
+	if (!byGun || !(unitsPerMetre > 0.0f)) {
+		return base;
+	}
+	const Vec3 from{aim.position.x - head.position.x, aim.position.y - head.position.y, aim.position.z - head.position.z};
+	const float away = std::sqrt(from.x * from.x + from.y * from.y + from.z * from.z);
+	if (!(away <= kGunReach)) {  // also: not a number
+		return base;
+	}
+	return AxesInEngine(aim, base, baseYaw, unitsPerMetre).location;
+}
+
+// How far a point lies from a line through `start` along `direction` (any
+// length; none: from the start). For the log.
+inline float DistanceFromLine(const game::Vector& point, const game::Vector& start, const game::Vector& direction) {
+	const game::Vector to{point.x - start.x, point.y - start.y, point.z - start.z};
+	const float length = std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+	const float whole = std::sqrt(to.x * to.x + to.y * to.y + to.z * to.z);
+	if (!(length > 1e-6f)) {
+		return whole;
+	}
+	const float along = (to.x * direction.x + to.y * direction.y + to.z * direction.z) / length;
+	const float square = whole * whole - along * along;
+	return square > 0.0f ? std::sqrt(square) : 0.0f;
+}
+
 }  // namespace blvr::vr

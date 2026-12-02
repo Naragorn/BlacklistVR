@@ -207,6 +207,20 @@ private:
 // own pad or keys may be moving the figure.
 inline bool AxisGoes(float now, float last) { return now != 0.0f || last != 0.0f; }
 
+// Whether a key event of the game's own is kept from it: the release of a pad
+// key the hands hold down. The game's input update lets go, in the same call,
+// of every key that is down in its table and that neither a pad of its own
+// nor the keyboard holds (READ: the loop at 0x01AF3A20; MEASURED: its release
+// of a key given comes every tick - docs/engine.md) - a
+// key given by the plugin would be up again before the game's logic runs.
+// `down`: the pad's keys as the hands last gave them (PadWish::down).
+inline bool KeepsDown(UInt32 down, int key, int action, int releaseAction) {
+	if (action != releaseAction || key < static_cast<int>(pad::kFirst) || key >= static_cast<int>(pad::kFirst + pad::kCount)) {
+		return false;
+	}
+	return ((down >> (static_cast<UInt32>(key) - pad::kFirst)) & 1u) != 0;
+}
+
 // A trigger's axis for the pad's keys of a tick: pulled through while the
 // trigger's key is down. A pad gives the game both, the key and the axis.
 inline float TriggerAxis(UInt32 down, UInt32 key) { return ((down >> (key - pad::kFirst)) & 1u) != 0 ? 1.0f : 0.0f; }

@@ -380,7 +380,11 @@ seam is `vr/Runtime.h`, which both runtimes stand behind.
   (`vr/HandInputGame.cpp`; the decisions and the table of keys in `vr/HandInput.h`):
   - *Buttons.* An action held is its pad key down as long as it is held; a press is
     the key down for 120 ms. Only what changes goes to the game, as key events
-    through `CauseInputEvent`, past the plugin's own listening.
+    through `CauseInputEvent`, past the plugin's own listening. The game's input
+    update lets go, by itself, of every key that neither its own pad nor the
+    keyboard holds; that release comes through the plugin's hook and is kept from
+    the game while the hands hold the key (`KeepsDown`). Without that a key was up
+    again within the tick: a press did its work, a hold - aiming - did not.
   - *Walking.* The stick goes in as the left stick's two axes (`JoyAxis`), turned by
     how far the head looks to the right of the camera: the framework's push is by
     the head, the game walks by its camera (`MoveDirection`). An axis is given while
@@ -412,17 +416,19 @@ seam is `vr/Runtime.h`, which both runtimes stand behind.
     pictures, the walking direction and the HUD's stage stay with the head. From a
     shot counted until the game's trigger is up again the game is told the line of
     the tick before the shot (`SteadyAim`): the runtime kicks the gun with the shot,
-    and the game fires on the press it gets for it.
+    and the game fires on the press it gets for it. The camera's aim trace, which
+    decides what a shot strikes, starts at the gun's sight for the length of its
+    call (`TraceStart`; without a gun at the view's place, as before).
   - *The sight at the eye* is the framework's "aim down sights", held: the pad's left
     trigger, as its key and its axis, kept down 250 ms over a gap - a shot's kick
-    takes the sight off the eye for a moment.
+    takes the sight off the eye for a moment. The game aims while it is down.
   The gun goes with the runtime's body (third person): the table of objects is
   written empty.
 
 Not there yet, each named in docs/status.md: the laser moves nothing in the game; the
-gun in the hand is not drawn, its rounds are the runtime's own count, and the left
-trigger does not make the game aim; the HUD is one panel, not in pieces; the plugin
-does not start the runtime, which has to run before the game.
+gun in the hand is not drawn and its rounds are the runtime's own count; the HUD is
+one panel, not in pieces; the plugin does not start the runtime, which has to run
+before the game.
 
 ## The settings from outside
 
