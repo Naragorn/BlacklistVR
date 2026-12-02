@@ -278,7 +278,7 @@ hands are in order in all of them.
 | `win-chasm-weapon-hand` of 22:26 and 22:37 | 8 and 8 | 1 and 3 |
 | `win-chasm-eye-order` of 22:57, a capture every 7 s | 29 | 7 |
 | the same run, the plugin's own eye dumps (`[Debug] EyeDumpCount`) | 21 told | 0 |
-| `win-chasm-eye-order` of 23:09, the runtime built with the patch below, to 355 s (third person only) | 14 | 0 |
+| `win-chasm-eye-order` of 23:09, the runtime built with the patch below (third person, first person from 400 s, the pistol drawn) | 29 | 0 |
 
 The plugin hands the pictures over in order (its dumps); the runtime exchanges them when
 it MOVES a picture - it does that when the picture is more than 2 ms late or the head
@@ -289,9 +289,9 @@ each ray - but a picture without depth is drawn as far everywhere, both at the d
 0.99999, the test is less-or-equal, and the second draw takes every pixel. The link
 gives no depth yet, so every moved picture was the other eye's. `chasm/patches/` holds
 the change of one line (the other eye's far points a little farther); the runtime has
-to be built with it (AGENTS.md). Not measured with it: first person, a turning head, a
-real headset - the run of 23:09 was read up to 355 s only, the PC was shut down after
-it. Not reported to the framework's author yet: the player's to decide.
+to be built with it (AGENTS.md). Not measured with it: a turning or walking head, a
+real headset - in the run of 23:09 the head stood still but for one look down. Before
+it 7 of 29 such captures were exchanged. Not reported to the framework's author yet: the player's to decide.
 
 What it means for the pistol's pictures above: in an exchanged capture the pistol lies
 6 to 7 cm beside the runtime's hand, to the left in the left picture and to the right
