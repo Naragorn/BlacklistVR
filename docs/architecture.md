@@ -350,13 +350,31 @@ seam is `vr/Runtime.h`, which both runtimes stand behind.
   reference (`vr/ViewLedger.h`, `MapOf`). The runtime's body and hands need it to stand
   in the world, and with one eye a tick an eye's picture is older than the newest view.
 - **What the runtime is told the game does:** loading (a picture shown flat), in the
-  game, a shot the game directs, and - with `[VR] FirstPerson` while the camera follows
-  the figure - that its own body is wanted.
+  game, a shot the game directs, a menu (only while a screen is handed over, below),
+  and - with `[VR] FirstPerson` while the camera follows the figure - that its own body
+  is wanted.
+- **The game's interface.** The framework has no overlays. It gives a game one HUD
+  texture beside the eyes' pictures and reads its alpha as the picture's coverage. The
+  plugin asks for it in the interface's own size (`HudSizeToAsk`) and copies into it
+  what OpenVR gets as overlays (`NoteInterface`, `CopyInterface`):
+  - *The layer* the HUD is drawn on over the world, with the eyes' pictures in the
+    same slot. Its alpha is its coverage already (`render/LayerBlend.h`). The runtime
+    shows it as one panel in front of the player that follows the head lazily (READ:
+    the framework's `hud.rs`, `place`).
+  - *A screen* - a menu, a film, a loading screen - alone in its slot, and the state
+    says "menu". The runtime then drops the eyes' pictures and shows the screen as a
+    panel in a room of its own, with a laser and its own settings beside it (READ: its
+    `session.rs`). A screen is a copy of the game's frame, whose alpha is whatever the
+    game's blending left; it covers all of its panel, so its alpha is written as one
+    after the copy (`render/OpaqueAlpha.h` - one triangle with a blend state that
+    writes alpha only, the context's state put back). OpenVR's screen says the same
+    with "ignore the texture's alpha". MEASURED: without it the panel is seen through.
+  A screen's tick finishes its submit as a world's tick does (`ShowOnScreen`); the
+  eyes' pictures are not needed for it.
 
-Not there yet, each named in docs/status.md: the runtime has no overlays, so menus and
-the HUD go with the head inside the eyes' pictures (the plugin's fallback); its
-controllers reach nothing in the game; Sam is not hidden; the plugin does not start the
-runtime, which has to run before the game.
+Not there yet, each named in docs/status.md: the laser moves nothing in the game and
+the runtime's controllers reach nothing in it; the HUD is one panel, not in pieces; the
+plugin does not start the runtime, which has to run before the game.
 
 ## The settings from outside
 

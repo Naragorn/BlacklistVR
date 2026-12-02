@@ -27,6 +27,17 @@ bool HeadNow(openvr::HmdMatrix34& head);
 // head's that WaitHead last gave.
 void NoteEye(int eye, void* texture, const EyeBounds& bounds, const openvr::HmdMatrix34* renderedWith);
 
+// The game's interface for the runtime's HUD texture, kept until it is
+// dropped or another is noted: `texture` an ID3D11Texture2D of the game's
+// device, `part` the part of it that is the interface. screen: what covers
+// the game or stands in the world's place (a menu, a film, a loading
+// screen) - the runtime shows it as a panel of its own with a laser, and the
+// eyes' pictures are not handed over meanwhile. Else: the interface's layer
+// over the world. False for no texture.
+bool NoteInterface(void* texture, const EyeBounds& part, bool screen);
+// Drops the screen (true) or the layer (false), if that is what is kept.
+void DropInterface(bool screen);
+
 // Writes the game's state; and where both eyes have a picture, copies them
 // into the runtime's textures and publishes them.
 void Finish(const FrameReport& report, const HeadsetInfo& headset);

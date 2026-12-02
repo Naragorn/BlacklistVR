@@ -17,6 +17,11 @@ struct TextureFacts {
 // False for no texture.
 bool FactsOf(void* texture, TextureFacts& out);
 
+// A reference of the caller's own on a texture, and its end: a texture kept
+// across ticks may be let go by who made it. Null: nothing.
+void Hold(void* texture);
+void LetGo(void* texture);
+
 // The ID3D11Device the texture belongs to, not held: it lives as long as the
 // texture does. Null for no texture.
 void* DeviceOf(void* texture);

@@ -5,6 +5,7 @@
 #include "game/EngineTypes.h"
 #include "vr/ChasmLink.h"
 #include "vr/EyeProjection.h"
+#include "vr/FlatScreen.h"
 #include "vr/Runtime.h"
 #include "vr/VrMath.h"
 
@@ -199,13 +200,18 @@ struct StateInput {
 	bool directed = false;  // a shot the game directs: its camera does not follow the figure
 	bool covered = false;   // a menu, a dialog covers the game
 	bool rig = false;       // the runtime's own body and hands are asked for
+	bool screen = false;    // what covers the game is handed over as a screen (InterfaceGiven)
 };
 
-// A menu is NOT said as one: the runtime would then drop the eyes' pictures
-// and show its own panel (READ: its session.rs keeps the stereo picture only
-// while no game menu is open), and the plugin draws what covers the game into
-// the eyes' pictures itself.
+// A menu is said as one only where its picture is handed over as a screen:
+// the runtime then drops the eyes' pictures and shows that screen as a panel
+// of its own with a laser (READ: its session.rs keeps the stereo picture only
+// while no game menu is open). A menu the plugin draws into the eyes'
+// pictures itself is not said.
 inline UInt32 StateFlags(const StateInput& in) {
+	if (in.screen) {
+		return kStateMenu | (in.world ? kStateInGame : 0u);
+	}
 	if (!in.world) {
 		return kStateLoading;
 	}
@@ -220,9 +226,9 @@ inline UInt32 StateFlags(const StateInput& in) {
 
 // The game's state for the framework: what it is doing and, while the eyes
 // get the world from a known place, where the plugin has the player.
-inline LinkState StateOf(const FrameReport& report, UInt32 recenterSeq) {
+inline LinkState StateOf(const FrameReport& report, UInt32 recenterSeq, bool screen = false) {
 	LinkState state;
-	state.flags = StateFlags({report.world, report.directed, report.covered, report.rig});
+	state.flags = StateFlags({report.world, report.directed, report.covered, report.rig, screen});
 	if (report.world && report.now.known) {
 		const LinkMap map =
 		    MapOf(report.now.base, report.now.baseYaw, report.now.referenceYaw, report.now.referencePosition, report.unitsPerMetre);
@@ -240,14 +246,67 @@ struct EyeGiven {
 	Pose head;
 };
 
+// The game's interface as it goes into the framework's HUD texture: the
+// interface's layer over the world (clear where nothing is drawn), or a
+// screen - what covers the game or stands in the world's place: a menu, a
+// film, a loading screen.
+struct InterfaceGiven {
+	bool given = false;
+	bool screen = false;
+	UInt32 width = 0, height = 0;  // pixels
+};
+
+inline bool Sized(const InterfaceGiven& given) { return given.given && given.width != 0 && given.height != 0; }
+
+// The size the HUD texture is asked for: the interface's own, which is
+// copied into it whole and unscaled. Before one came, the stage's part of
+// the eyes' picture - what the interface is as a rule, so that the textures
+// are not made twice.
+inline void HudSizeToAsk(const InterfaceGiven& given, UInt32 pictureWidth, UInt32 pictureHeight, UInt32& width, UInt32& height) {
+	if (Sized(given)) {
+		width = given.width;
+		height = given.height;
+		return;
+	}
+	const HudRect stage = StageRect(pictureWidth, pictureHeight, 16.0f / 9.0f);
+	width = static_cast<UInt32>(stage.width);
+	height = static_cast<UInt32>(stage.height);
+}
+
+// The format (DXGI_FORMAT) a slot's texture is written as where the plugin
+// draws into it (render/OpaqueAlpha.h): the framework makes its textures
+// typeless, in the family of the format asked for, and a typeless texture has
+// no format of its own to draw with. 0: a family the plugin does not write.
+inline UInt32 WriteFormatOf(UInt32 format) {
+	switch (format) {
+	case 27:  // R8G8B8A8_TYPELESS
+	case 28:  // R8G8B8A8_UNORM
+	case 29:  // R8G8B8A8_UNORM_SRGB
+		return 28;
+	case 87:  // B8G8R8A8_UNORM
+	case 90:  // B8G8R8A8_TYPELESS
+	case 91:  // B8G8R8A8_UNORM_SRGB
+		return 87;
+	default:
+		return 0;
+	}
+}
+
 // What the two pictures of a slot were rendered with, for the framework:
 // each eye's place in tracking space (the head it was rendered with and the
 // eye's place in the head), the field of view of its whole picture, and -
 // for a view of the world from a known place - where it stood in the world.
-inline LinkSubmit SubmitOf(UInt64 frameIndex, const EyeGiven given[2], const HeadsetInfo& headset, const FrameReport& report) {
+// `hud`: the interface that IS in the slot's HUD texture. With a screen there
+// the slot is that screen alone: the eyes' textures were not written.
+inline LinkSubmit SubmitOf(UInt64 frameIndex, const EyeGiven given[2], const HeadsetInfo& headset, const FrameReport& report,
+                           const InterfaceGiven& hud = {}) {
 	LinkSubmit submit;
 	submit.frameIndex = frameIndex;
 	submit.flags = kSlotStereo;
+	if (Sized(hud)) {
+		submit.flags = hud.screen ? (kSlotHud | kSlotMenu) : (kSlotStereo | kSlotHud);
+		submit.hudAspect = static_cast<float>(hud.width) / static_cast<float>(hud.height);
+	}
 	for (int eye = 0; eye < 2; ++eye) {
 		submit.eyePose[eye] = ToLink(Compose(given[eye].head, headset.eyeToHead[eye]));
 		submit.fov[eye] = WholePictureFov(given[eye].bounds, headset.projection[eye]);

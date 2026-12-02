@@ -7,6 +7,7 @@
 
 #include "core/Log.h"
 #include "platform/Paths.h"
+#include "render/EyeTargets.h"
 #include "vr/ReticleDot.h"
 #include "vr/RuntimeChasm.h"
 
@@ -196,17 +197,35 @@ int Show(RoomOverlay& overlay, void* sharedHandle, const EyeBounds& part, const 
 
 }  // namespace
 
-bool ScreenReady() { return Ready(g_screen); }
+// With the framework's runtime the screen and the layer are not overlays
+// placed here: their pictures go into its HUD texture, and it places them
+// (vr/RuntimeChasm.h, NoteInterface). The pictures are taken as textures of
+// the game's device, not by their share handles.
+bool ScreenReady() { return g_kind == RuntimeKind::Chasm ? g_active : Ready(g_screen); }
 
 int ShowScreen(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres) {
+	if (g_kind == RuntimeKind::Chasm) {
+		return chasm::NoteInterface(render::ScreenTexture(), part, true) ? 0 : -1;
+	}
 	return Show(g_screen, sharedHandle, part, inRoom, widthMetres);
 }
 
-void HideScreen() { Hide(g_screen); }
+void HideScreen() {
+	if (g_kind == RuntimeKind::Chasm) {
+		chasm::DropInterface(true);
+		return;
+	}
+	Hide(g_screen);
+}
 
-bool LayerReady() { return Ready(g_layer); }
+bool LayerReady() { return g_kind == RuntimeKind::Chasm ? g_active : Ready(g_layer); }
+
+bool LayerTakesPair() { return g_kind != RuntimeKind::Chasm; }
 
 int ShowLayer(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres, bool sideBySide) {
+	if (g_kind == RuntimeKind::Chasm) {
+		return chasm::NoteInterface(render::LayerTexture(), part, false) ? 0 : -1;
+	}
 	static bool s_sideBySide = false;
 	if (Ready(g_layer) && sideBySide != s_sideBySide) {
 		s_sideBySide = sideBySide;
@@ -217,7 +236,13 @@ int ShowLayer(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, flo
 	return Show(g_layer, sharedHandle, part, inRoom, widthMetres);
 }
 
-void HideLayer() { Hide(g_layer); }
+void HideLayer() {
+	if (g_kind == RuntimeKind::Chasm) {
+		chasm::DropInterface(false);
+		return;
+	}
+	Hide(g_layer);
+}
 
 void ShowDot(bool show, float distance) {
 	if (!show) {
@@ -269,8 +294,8 @@ bool StartRuntime(const char* runtime, const char* library) {
 		BLVR_LOG("VR: [VR] Runtime=%s is neither OpenVR nor Chasm - OpenVR", runtime != nullptr ? runtime : "");
 	}
 	if (kind == RuntimeKind::Chasm) {
-		// No overlays there: what would go to the screen in the room or to the
-		// interface's layer stays in the eyes' pictures (ScreenReady, LayerReady).
+		// No overlays there: the screen's and the layer's pictures go into the
+		// runtime's HUD texture (ShowScreen, ShowLayer).
 		g_active = chasm::Start(g_headset);
 		if (g_active) {
 			g_kind = RuntimeKind::Chasm;

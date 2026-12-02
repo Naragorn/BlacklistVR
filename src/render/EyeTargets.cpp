@@ -416,6 +416,10 @@ void* CaptureScreen(void* swapChainPointer) {
 	return handle;
 }
 
+void* ScreenTexture() { return g_screen; }
+
+void* LayerTexture() { return g_layer; }
+
 bool ScreenTextureSize(UInt32& width, UInt32& height) {
 	if (g_screen == nullptr) {
 		return false;

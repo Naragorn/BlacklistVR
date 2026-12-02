@@ -125,6 +125,9 @@ bool LayerReady();
 // (vr/OpenVRTypes.h, kOverlayFlagSideBySideParallel).
 int ShowLayer(void* sharedHandle, const EyeBounds& part, const Pose& inRoom, float widthMetres, bool sideBySide);
 void HideLayer();
+// Whether the layer may be a picture for each eye, side by side. Chasm: no -
+// its HUD texture is one picture, which the runtime places itself.
+bool LayerTakesPair();
 
 // The plugin's own reticle (vr/ReticleDot.h): a third overlay, fixed to the
 // head, `distance` metres ahead of it. Made at its first showing.

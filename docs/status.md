@@ -74,7 +74,7 @@ How it is built: docs/architecture.md, "The framework's runtime in SteamVR's pla
 | Stage | What | State |
 | --- | --- | --- |
 | 0 | The framework's runtime shows the game's two pictures | built; measured on the emulated headset at the start screen (below) |
-| 1 | First person with the runtime's body and hands, Sam hidden | measured on the emulated headset in the mission (below): Sam and what he carries are gone, the runtime's body and hands are drawn. Open: where the body stands against the ground, the HUD, a real headset |
+| 1 | First person with the runtime's body and hands, Sam hidden | measured on the emulated headset in the mission (below): Sam and what he carries are gone, the runtime's body and hands are drawn; menus, films and the HUD are the runtime's panels. Open: where the body stands against the ground, a real headset |
 | 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | not started |
 | 3 | The game's own gun models, a rig a weapon, collision | not started |
 
@@ -128,6 +128,31 @@ A control run on the stand-in OpenVR runtime (`win-chasm-control`, 18:28): the
 headset is found, stereo is on, the eyes' dump is written - SteamVR's path runs as
 before the second runtime came in.
 
+**The game's interface in the runtime's HUD texture** (runs `win-chasm-hud`,
+2026-12-02, 19:02, 19:11 and 19:18, the same runtime and emulated headset; the
+pictures are `chasm/captures/*.png` in the runs' folders, taken every 7 or 30 s):
+
+| What | 19:02 | 19:11 | 19:18 |
+| --- | --- | --- | --- |
+| The build | the interface handed over | and a screen's tick finishes its submit | and a screen's alpha written as one |
+| The HUD texture | 2460x1384, beside eye textures of 2460x2288 | the same | the same; the runtime made its textures once (generation 1, format 27) |
+| A menu, a film, a loading screen (four stretches: the start, 41 to 58 s, 254 to 266 s, 358 to 363 s) | never handed over: "MISSING in the log" - the run failed | handed over each time | handed over each time |
+| How the runtime shows it | - | a panel in its own room, with its laser and its settings - seen through, the room's grid behind the menu (`07-t0050.png`) | the same panel, opaque (`12-t0360.png`) |
+| The HUD over the world | on the runtime's panel in front of the player (`mission-third-person.png`) | the same (`03-t0021.png`) | the same; third person with Sam behind it (`13-t0390.png`) |
+| The figure's hide (F8, F8 again) | 28 things, drawn again | not in the run (75 s) | 28 things, drawn again |
+
+Why the first run failed: the tick's pictures go to the framework when the submit is
+finished, and only a world's tick finished it. A screen's tick shows its picture where
+the frame is presented and never came there.
+
+Why the panel was seen through: the framework reads the HUD texture's alpha as the
+picture's coverage (read: `session.rs` draws a whole menu "as the game drew it (its
+alpha)"), and a screen is a copy of the game's frame, whose alpha means nothing.
+
+In the run of 19:18 the capture named `mission-third-person` shows first person: the
+harness's own captures every 30 s stop the script's clock for a second each, so the
+scripted ones came 6 s later than in the runs before, after F8.
+
 **Not measured, not seen:**
 
 - A real headset, and SteamVR's or any other real OpenXR runtime.
@@ -146,12 +171,29 @@ before the second runtime came in.
   its frames; read, and the log's last lines of `win-chasm` show the notice).
 - The floor: the framework wants the eyes' height over the feet, the figure's place is
   its middle, and where its feet are is not known. Not sent.
+- The single frames where a screen comes and goes. The state is written before the
+  slot is published, so for one frame the runtime may read "menu" with a slot of the
+  world or the other way round; the captures are seconds apart and show none of it.
+- A HUD texture of another size while the game runs (the interface stayed 2460x1384;
+  the plugin would ask anew and the runtime make its textures again).
+- A device on which the alpha cannot be written (the log would say the panel is seen
+  through), and unordered access views bound with the game's render targets, which
+  the write does not put back - the pictures after four screens show no trace of it.
 
 **What it does not do yet:**
 
-- Menus, films and the HUD go with the head, inside the eyes' pictures: the runtime
-  has no overlays for the screen in the room and the HUD's layer. The framework's own
-  way is a HUD texture it shows as a panel; not built.
+- The laser on a menu's panel moves nothing: the game's cursor is not driven by it.
+  Menus are still worked with the keyboard and the mouse.
+- The runtime's settings open beside every screen, films and loading screens too: the
+  plugin says "menu" for all that covers the game. The framework's way for those is a
+  HUD texture without the menu state.
+- The HUD is one panel that follows the head lazily, with the runtime's size and
+  distance. What it marks in the world - the objective's mark with its distance, the
+  crosshair - no longer stands on what it marks. The framework's way is the HUD in
+  pieces (ammo at the gun, status at the wrist, the rest hidden); the link does not
+  carry that layout yet.
+- A film the game plays inside its interface while the world is drawn is that panel
+  with the world behind it (`09-t0270.png` of 19:18).
 - The plugin does not start the runtime. `rustvr-play.exe` has to run before the
   game, or the game runs flat (the log says why).
 - Nothing of the controllers reaches the game. The runtime only publishes what the

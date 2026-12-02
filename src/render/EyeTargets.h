@@ -30,6 +30,12 @@ void* CaptureScreen(void* swapChain);
 // The size of that picture; false before the first.
 bool ScreenTextureSize(UInt32& width, UInt32& height);
 
+// That picture's ID3D11Texture2D itself, for a runtime that takes pictures
+// on the game's own device (vr/RuntimeChasm.h); null before the first. Made
+// anew when the back buffer changes: who keeps it holds it
+// (render/TextureCopy.h, Hold).
+void* ScreenTexture();
+
 // A small black texture of the swap chain's device: what the eyes get while
 // the screen is shown. Null when it cannot be made.
 void* BlackTexture(void* swapChain);
@@ -67,6 +73,9 @@ void RestoreFrame(int eye, void* swapChain);
 
 // The size of the layer's picture; false before the first.
 bool LayerTextureSize(UInt32& width, UInt32& height);
+
+// The layer's picture's ID3D11Texture2D itself; as ScreenTexture.
+void* LayerTexture();
 
 // The layer's picture as a bitmap: its colours, or its alpha as a grey
 // picture (white: opaque).

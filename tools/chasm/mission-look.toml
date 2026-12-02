@@ -11,7 +11,10 @@
 # Escape at 258, Enter at 268 (docs/harness.md, "Into a mission"), F8 at 392
 # ([VR] FirstPersonKey) and again at 440 (back to third person), --seconds 480.
 # The script's clock stands still while a capture is written (about a second
-# each): the last capture needs the run to go on some 20 s past its time.
+# each): the last capture needs the run to go on some 20 s past its time. The
+# harness's own captures (--shot-every) stop it too: with one every 30 s the
+# capture at 398 came after F8 and shows first person (run win-chasm-hud, 19:18);
+# with one every 60 s it came before.
 
 duration = 0
 

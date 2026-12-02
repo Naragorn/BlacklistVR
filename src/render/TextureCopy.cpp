@@ -20,6 +20,18 @@ bool FactsOf(void* texture, TextureFacts& out) {
 	return true;
 }
 
+void Hold(void* texture) {
+	if (texture != nullptr) {
+		static_cast<ID3D11Texture2D*>(texture)->AddRef();
+	}
+}
+
+void LetGo(void* texture) {
+	if (texture != nullptr) {
+		static_cast<ID3D11Texture2D*>(texture)->Release();
+	}
+}
+
 void* DeviceOf(void* texture) {
 	if (texture == nullptr) {
 		return nullptr;

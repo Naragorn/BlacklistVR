@@ -206,6 +206,9 @@ void ShowOnScreen(void* swapChain) {
 	for (int eye = 0; eye < 2 && black != nullptr; ++eye) {
 		SubmitEye(eye, black, EyeBounds{}, nullptr);
 	}
+	// A runtime that takes a tick's pictures together takes the screen here.
+	FinishSubmit(g.views.Report(false, CameraFollowsFigure(), g_covered, g_settings.firstPerson, g_settings.worldUnitsPerMetre,
+	                            FromMatrix(g.headMatrix)));
 }
 
 // A screen in the room, a film or a loading screen: what the eyes hold is
@@ -632,7 +635,7 @@ void GiveLayer(void* swapChain) {
 	// With marks at their points' depth the layer gets a picture for each eye
 	// (render/LayerStereo.h) - always, marks or none, so that the layer is one
 	// kind of thing for the runtime.
-	const bool pair = g_settings.hudMarkDepth;
+	const bool pair = g_settings.hudMarkDepth && LayerTakesPair();
 	void* picture = nullptr;
 	if (pair) {
 		render::LayerMark marks[render::kLayerMarks];

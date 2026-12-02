@@ -239,6 +239,9 @@ void Flags() {
 	Check(StateFlags({true, false, false, true}) == (kStateInGame | kStatePlayerRig), "the runtime's body and hands asked for");
 	Check(StateFlags({true, true, false, true}) == (kStateInGame | kStateScripted), "not in a shot the game directs");
 	Check(StateFlags({false, false, false, true}) == kStateLoading, "and not without the world");
+	Check(StateFlags({false, false, true, false, true}) == kStateMenu,
+	      "what covers the game handed over as a screen: a menu, and the runtime shows its panel");
+	Check(StateFlags({true, false, true, true, true}) == (kStateInGame | kStateMenu), "over the world: a menu in the game");
 
 	std::printf("A recenter the runtime asks for\n");
 	UInt32 seen = 0;
@@ -301,6 +304,44 @@ void Reports() {
 	report.now.known = false;
 	state = StateOf(report, 5);
 	Check(state.flags == kStateInGame && state.tracking.worldPerMetre == 0.0f, "the world from a place not known yet: no mapping");
+
+	std::printf("The game's interface for the runtime's HUD texture\n");
+	report.now.known = true;
+	const InterfaceGiven none;
+	const InterfaceGiven layer{true, false, 2460, 1384};
+	const InterfaceGiven screen{true, true, 2460, 1384};
+	submit = SubmitOf(44, given, headset, report, none);
+	Check(submit.flags == kSlotStereo && submit.hudAspect == 0.0f, "none in the slot: the two eyes alone");
+	submit = SubmitOf(45, given, headset, report, layer);
+	Check(submit.flags == (kSlotStereo | kSlotHud) && Near(submit.hudAspect, 2460.0f / 1384.0f),
+	      "the interface's layer in the slot: over the two eyes, with its shape");
+	submit = SubmitOf(46, given, headset, report, screen);
+	Check(submit.flags == (kSlotHud | kSlotMenu) && Near(submit.hudAspect, 2460.0f / 1384.0f),
+	      "a screen in the slot: the game's whole picture, and no eyes - theirs are not in it");
+	submit = SubmitOf(47, given, headset, report, InterfaceGiven{true, false, 100, 0});
+	Check(submit.flags == kSlotStereo && submit.hudAspect == 0.0f, "an interface without a size: not said");
+	state = StateOf(report, 6, true);
+	Check((state.flags & kStateMenu) != 0, "the state with a screen handed over: a menu");
+	state = StateOf(report, 6);
+	Check((state.flags & kStateMenu) == 0, "and without: none");
+
+	UInt32 width = 0, height = 0;
+	HudSizeToAsk(none, 2460, 2288, width, height);
+	Check(width == 2460 && height == 1384, "the HUD texture asked for before any interface came: the stage's part of the eyes' picture");
+	HudSizeToAsk(none, 3840, 1080, width, height);
+	Check(width == 1920 && height == 1080, "of a picture wider than the stage: its middle pillar");
+	HudSizeToAsk(InterfaceGiven{true, false, 2986, 3020}, 2986, 3020, width, height);
+	Check(width == 2986 && height == 3020, "an interface given: its own size");
+	HudSizeToAsk(InterfaceGiven{true, true, 0, 0}, 2460, 2288, width, height);
+	Check(width == 2460 && height == 1384, "one given without a size: as none");
+	HudSizeToAsk(none, 0, 0, width, height);
+	Check(width == 0 && height == 0, "no picture's size known: nothing to ask for");
+
+	Check(WriteFormatOf(27) == 28, "a typeless RGBA texture is written as RGBA, eight bits a channel");
+	Check(WriteFormatOf(90) == 87, "a typeless BGRA one as BGRA");
+	Check(WriteFormatOf(28) == 28 && WriteFormatOf(87) == 87, "a format that is one already: itself");
+	Check(WriteFormatOf(29) == 28 && WriteFormatOf(91) == 87, "an sRGB one: its plain member, an alpha is no colour");
+	Check(WriteFormatOf(10) == 0 && WriteFormatOf(0) == 0, "any other: none, nothing is written");
 }
 
 void Ledger() {

@@ -77,6 +77,10 @@ struct LinkMap {
 };
 
 constexpr UInt32 kSlotStereo = 1u << 0;
+constexpr UInt32 kSlotHud = 1u << 1;   // the HUD texture holds the game's interface (premultiplied alpha)
+constexpr UInt32 kSlotMenu = 1u << 2;  // ... the game's whole picture: a menu, a loading screen
+// What is asked for beside the eyes' textures (the protocol's TGT_*).
+constexpr UInt32 kTargetHud = 1u << 1;
 
 struct LinkSubmit {
 	UInt64 frameIndex = 0;
