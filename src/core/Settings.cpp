@@ -108,6 +108,7 @@ void LoadSettings(Settings& out) {
 	out.cameraHeight = ReadFloat(path, "VR", "CameraHeight", out.cameraHeight);
 	out.firstPerson = ReadBool(path, "VR", "FirstPerson", out.firstPerson);
 	out.firstPersonFigure = ReadBool(path, "VR", "FirstPersonFigure", out.firstPersonFigure);
+	out.handWeapon = ReadBool(path, "VR", "HandWeapon", out.handWeapon);
 	ReadText(path, "VR", "FirstPersonKey", out.firstPersonKey, sizeof(out.firstPersonKey));
 	out.firstPersonHeight = ReadFloat(path, "VR", "FirstPersonHeight", out.firstPersonHeight);
 	out.firstPersonAhead = ReadFloat(path, "VR", "FirstPersonAhead", out.firstPersonAhead);
@@ -136,6 +137,11 @@ void LoadSettings(Settings& out) {
 	out.eyeDumpEverySeconds = ReadNumber(path, "Debug", "EyeDumpEverySeconds", out.eyeDumpEverySeconds);
 	out.aimLog = ReadBool(path, "Debug", "AimLog", out.aimLog);
 	out.keyLog = ReadNumber(path, "Debug", "KeyLog", out.keyLog);
+	out.weaponLog = ReadBool(path, "Debug", "WeaponLog", out.weaponLog);
+	out.weaponLift = ReadFloat(path, "Debug", "WeaponLift", out.weaponLift);
+	out.weaponAhead = ReadFloat(path, "Debug", "WeaponAhead", out.weaponAhead);
+	out.weaponRight = ReadFloat(path, "Debug", "WeaponRight", out.weaponRight);
+	out.weaponUp = ReadFloat(path, "Debug", "WeaponUp", out.weaponUp);
 	out.cardTimes = ReadBool(path, "Debug", "CardTimes", out.cardTimes);
 	ReadText(path, "Debug", "EyeDumpOnKey", out.eyeDumpOnKey, sizeof(out.eyeDumpOnKey));
 	ReadText(path, "Debug", "HoldKey", out.holdKey, sizeof(out.holdKey));

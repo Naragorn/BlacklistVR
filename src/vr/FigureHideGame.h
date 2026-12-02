@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/Settings.h"
 #include "core/Types.h"
 #include "game/GameImage.h"
 #include "game/Sites.h"
@@ -12,7 +13,7 @@ namespace blvr::vr {
 
 // Finds the game's two functions. Without them the figure stays drawn in
 // first person, and the log says so.
-void InstallFigureHide(const game::GameImage& image, const game::SiteTable& sites);
+void InstallFigureHide(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings);
 
 // Once a tick, on the game's thread, before the tick's renders. `unwanted`:
 // vr/FigureHide.h, FigureUnwanted. `viewActor`: the actor the player's view

@@ -13,12 +13,16 @@
 #include "core/SettingsApi.h"
 #include "game/EngineLayout.h"
 #include "game/TickTap.h"
+#include "vr/FigureHide.h"
 #include "vr/GazeAim.h"
 #include "vr/HandGun.h"
 #include "vr/HandInputGame.h"
+#include "vr/HandWeapon.h"
+#include "vr/HandWeaponGame.h"
 #include "vr/HudPlacement.h"
 #include "vr/Runtime.h"
 #include "vr/ViewBase.h"
+#include "vr/ViewNotes.h"
 
 namespace blvr::vr {
 namespace {
@@ -107,6 +111,8 @@ struct GazeTick {
 	Pose head;                   // the head, against the recenter reference
 	Pose aim;                    // what the game is told: the head, or the line of the gun in the hand
 	bool byGun = false;          // it is the gun's line
+	bool gunKnown = false;       // the runtime's gun has a pose of its own (vr/HandWeapon.h, GunPose)
+	Pose gun;                    // that pose, against the recenter reference
 	void* actor = nullptr;       // the player's camera actor
 	void* camera = nullptr;      // its camera object
 	void* controller = nullptr;  // and the player's controller
@@ -639,29 +645,34 @@ void SendTestKey(void* viewport, UInt32 key, KeyHold::Step step, const char* how
 	BLVR_LOG("VR: the %s key %02Xh %s", how, key, step == KeyHold::Step::Press ? "goes down" : "comes up");
 }
 
+// With [Debug] AimLog, twice a second: the marks of the tick before, each
+// with how far either eye sees it from the place told (thousandths of the
+// stage).
+void SayMarks() {
+	static DWORD s_said = 0;
+	if (!g_settings.aimLog || g_markCount == 0 || GetTickCount() - s_said < 500) {
+		return;
+	}
+	s_said = GetTickCount();
+	char text[400];
+	int length = 0;
+	for (UInt32 i = 0; i < g_markCount && length < static_cast<int>(sizeof(text)) - 70; ++i) {
+		length += std::snprintf(text + length, sizeof(text) - static_cast<size_t>(length), " (%.3f, %.3f) left %+.1f right %+.1f;",
+		                        g_marks[i].u, g_marks[i].v, g_marks[i].du[0] * 1000.0f, g_marks[i].du[1] * 1000.0f);
+	}
+	BLVR_LOG("Marks: %u on the standing stage in the last tick, at their points' depth -%s", g_markCount, text);
+}
+
 // Head-gaze aiming, at the start of a tick, before the game's logic
 // (game/TickTap.h): whether the gaze aims this tick, and with which head -
 // the pose predicted for now; the picture is rendered later in the tick with
 // the pose the compositor hands out then.
 void AimAtTickStart(void* viewport) {
 	g.aims = false;
+	g.gunKnown = false;
 	g_playersCamera = nullptr;
 	g_reticleOff = false;
-	if (g_settings.aimLog && g_markCount != 0) {
-		// Twice a second: the marks of the tick before, each with how far
-		// either eye sees it from the place told (thousandths of the stage).
-		static DWORD s_said = 0;
-		if (GetTickCount() - s_said >= 500) {
-			s_said = GetTickCount();
-			char text[400];
-			int length = 0;
-			for (UInt32 i = 0; i < g_markCount && length < static_cast<int>(sizeof(text)) - 70; ++i) {
-				length += std::snprintf(text + length, sizeof(text) - static_cast<size_t>(length), " (%.3f, %.3f) left %+.1f right %+.1f;",
-				                        g_marks[i].u, g_marks[i].v, g_marks[i].du[0] * 1000.0f, g_marks[i].du[1] * 1000.0f);
-			}
-			BLVR_LOG("Marks: %u on the standing stage in the last tick, at their points' depth -%s", g_markCount, text);
-		}
-	}
+	SayMarks();
 	g_markCount = 0;
 	g.thread = GetCurrentThreadId();
 	g.viewport = viewport;
@@ -692,27 +703,7 @@ void AimAtTickStart(void* viewport) {
 	UInt32 tapped = 0;
 	const KeyHold::Step tap = g_taps.OnTick(nowMs, tapped);
 	SendTestKey(viewport, tapped, tap, "tapped");
-	// Said for every new camera object, and for every new reason there is
-	// none: where it lies, and whether in one region of memory - a check that
-	// stops at a region's end would refuse one that lies across two
-	// (core/Readable.h).
-	static void* s_camera = nullptr;
-	static const char* s_why = nullptr;
-	if (camera != s_camera || (camera == nullptr && why != s_why)) {
-		s_camera = camera;
-		s_why = why;
-		MEMORY_BASIC_INFORMATION region = {};
-		const bool known = camera != nullptr && VirtualQuery(camera, &region, sizeof(region)) != 0;
-		const UInt32 left = known ? reinterpret_cast<UInt32>(region.BaseAddress) + static_cast<UInt32>(region.RegionSize) -
-		                                reinterpret_cast<UInt32>(camera)
-		                          : 0;
-		if (camera == nullptr) {
-			BLVR_LOG("VR: no camera object of the player's - %s", why);
-		} else {
-			BLVR_LOG("VR: the player's camera object is %p - %s", camera,
-			         left >= game::kCameraObjectSize ? "in one region of memory" : "across two regions of memory");
-		}
-	}
+	NoteCameraObject(camera, why);
 	openvr::HmdMatrix34 head;
 	GazeState state;
 	state.wanted = g_settings.headAim && g_cameraRotation != nullptr;
@@ -747,6 +738,14 @@ void AimAtTickStart(void* viewport) {
 		BLVR_LOG(byGun ? "VR: a gun is in the hand - the game is told its camera looks along the gun"
 		               : "VR: no gun in the hand - the game is told its camera looks where the head looks");
 	}
+	// The gun's own pose, in the hand or in its holster, for the game's
+	// weapon drawn there (vr/HandWeapon.h).
+	chasm::LinkGun gunState;
+	Pose own;
+	g.gunKnown = RuntimeGun(gunState) && GunPose(gunState, own);
+	if (g.gunKnown) {
+		g.gun = RelativeTo(own, referenceYaw, referencePosition);
+	}
 	g.actor = g_getActorCamera(controller);
 	g.camera = camera;
 	g.controller = controller;
@@ -754,6 +753,22 @@ void AimAtTickStart(void* viewport) {
 	if (g_settings.aimLog) {
 		LogGaze(controller, camera);
 	}
+}
+
+// The gun in the player's hand or holster, as its own origin and axes in the
+// engine's space, on the view's place as the tick starts with it: for the
+// game's weapon drawn there (vr/HandWeaponGame.h). False while the runtime
+// has no such gun and while the gaze does not aim.
+bool GunAxesNow(EngineAxes& axes, float& unitsPerMetre) {
+	if (!g.aims || !g.gunKnown || g.camera == nullptr) {
+		return false;
+	}
+	// On the place the eyes' views are built on (vr/Director.cpp).
+	const SInt32 heading = Field<Rotator>(g.camera, game::kCameraWorkingRotation).yaw;
+	const Vector base = ViewBaseFor(Field<Vector>(g.camera, game::kCameraLocation), heading);
+	unitsPerMetre = g_settings.worldUnitsPerMetre;
+	axes = AxesInEngine(g.gun, base, game::RotatorUnitsToRadians(heading), unitsPerMetre);
+	return true;
 }
 
 // The tick's start (game/TickTap.h): head-gaze aiming, then what the
@@ -765,7 +780,14 @@ void GazeAtTickStart(void* viewport) {
 	if (viewport == nullptr || viewport != g_host.mainViewport()) {
 		return;  // another viewport's input update: not the player's tick
 	}
+	if (g_host.tickStarts != nullptr) {
+		g_host.tickStarts();
+	}
 	AimAtTickStart(viewport);
+	EngineAxes gun;
+	float unitsPerMetre = 0.0f;
+	const bool gunKnown = GunAxesNow(gun, unitsPerMetre);
+	HandWeaponAtTickStart(FigureUnwanted(g_settings.firstPerson, g_settings.firstPersonFigure, g_follows), gunKnown, gun, unitsPerMetre);
 	if (g_turnOwed != 0) {
 		BLVR_LOG("Hands: a turn of %d of the engine's units was not taken - the camera took no look step in that tick", g_turnOwed);
 	}

@@ -54,6 +54,7 @@ To remove it, delete the three files. Without a headset the game runs as before.
 | `CameraDistance`, `CameraHeight` | where the picture is taken from: the share of the game camera's distance behind Sam that you keep (1.0 the game's own, 0.5 halfway to him, 0.3 the nearest), and metres up or down |
 | `FirstPerson`, `FirstPersonKey` | unfinished, not good to play yet: a view from near Sam's head while you walk and aim (default off; F8 switches it in the game). Sam is not drawn. The view stands at a fixed height over the middle of his body, not at his head. Scenes the game directs keep the game's camera |
 | `FirstPersonFigure` | `0`: Sam, his weapons and his gear are not drawn in first person. `1`: they are, and his head is in the way |
+| `HandWeapon` | with `Runtime=Chasm` in first person: `1` draws the weapon Sam holds in your hand, and in the holster at your right hip while you hold none. `0`: it is not drawn. Nothing with OpenVR |
 | `FirstPersonHeight`, `FirstPersonAhead` | where that view stands: metres from the middle of Sam's body up, and metres ahead of there |
 
 ### In the game's own menu

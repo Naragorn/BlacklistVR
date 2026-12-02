@@ -1,7 +1,8 @@
 # The emulated headset's script for a run into the mission with the gun in the hand
 # (rustvr-xrsim; the framework's docs/XRSIM.md): in first person the right hand takes the
 # pistol from the holster at the right hip, fires three times, turns the gun 30 degrees
-# to the right and fires, lifts its sight to the eye and fires.
+# to the right and fires, lifts its sight to the eye and fires. Before that the head
+# looks down at the holster once.
 #
 #   tools\blvr-run-win.py --chasm <release folder> --chasm-script tools\chasm\mission-gun.toml ...
 #
@@ -38,8 +39,28 @@ left = { stick = [0, 1] }
 t = 405.51
 left = { stick = [0, 0] }
 
+# A look down at the right hip: the game's pistol hangs there, where the runtime has
+# its gun in the holster ([VR] HandWeapon).
+[[key]]
+t = 410.6
+head = { yaw = 0, pitch = 0 }
+[[key]]
+t = 411.2
+head = { yaw = 25, pitch = -65 }
+
 [[capture]]
-t = 413
+t = 412
+name = "pistol-in-the-holster"
+
+[[key]]
+t = 412.3
+head = { yaw = 25, pitch = -65 }
+[[key]]
+t = 412.9
+head = { yaw = 0, pitch = 0 }
+
+[[capture]]
+t = 413.5
 name = "first-person-before-the-gun"
 
 # To the holster, close the hand, lift the gun before the body.

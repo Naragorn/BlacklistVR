@@ -14,6 +14,16 @@ namespace blvr::vr {
 // every new pair: the mission's, a film's and the hub's cameras differ.
 void NoteViewClasses(void* controller, void* viewActor, const game::GameImage& image, UInt32 tick);
 
+// The player's camera object, for every new one, and for every new reason
+// (`why`) there is none: where it lies, and whether in one region of memory -
+// a check that stops at a region's end would refuse one that lies across two
+// (core/Readable.h).
+void NoteCameraObject(void* camera, const char* why);
+
+// Whether a render presents the view of the render before it
+// (vr/StereoPlan.h, ViewsBehind), whenever that changes.
+void NoteViewsBehind(UInt32 behind, int antialiasing, bool setByDebug);
+
 // What the eyes are rendered with, once for every frame size.
 void NoteFrustum(SInt32 width, SInt32 height, const CentredFrustum& rendered, const HeadsetInfo& headset);
 

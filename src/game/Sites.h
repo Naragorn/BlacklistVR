@@ -304,6 +304,34 @@ enum class Site : UInt32 {
 	HideActorForViewport,      // 0x00A2F930 / 0x00CDB910
 	ShowActorForViewport,      // 0x00A2F970 / 0x00CDB950
 
+	// void AttachedRoot(float out[10], parentBoneInTheWorld*, float
+	// rootTurn[4], float offset[3], float scale): cdecl, the caller cleans.
+	// Works out where the root bone of a model stands that hangs on a bone of
+	// another model: a quaternion, a place and a scale, from the parent's
+	// bone in the world and the attach's offset. A weapon in the figure's
+	// hand is such a model; its evaluation (0x00967B60) then writes the
+	// weapon actor's place from that root. READ: the disassembly (the
+	// arguments at [ebx+8] .. [ebx+18h], the result copied to [ebx+8]) and
+	// the decompiles of 0x01CE0390, 0x01CE04A0 (the lazy update of a bone,
+	// which calls it for bone 0 of an attached model) and 0x00967B60,
+	// 2026-12-02; the pattern matches once in each executable.
+	// MEASURED (runs win-chasm-weapon-hand, 2026-12-02, the DirectX 11
+	// executable): for the weapon in the player's hand it is called five
+	// times a tick in the mission, from 0x01D7FD6B (twice), 0x01D8228E and
+	// 0x009785D9 (twice), all of them between the tick's start and its
+	// renders and none on the game's thread; the place it gives is the place
+	// the weapon's actor then has, to a tenth of a unit, and its quaternion
+	// the actor's rotation (vr/HandWeapon.h, QuatOfAxes: 99 pairs). A root
+	// written into its result is the actor's place and rotation in the same
+	// tick, and the weapon is drawn there. The call from 0x009785D9 already
+	// gets from the game the root the earlier ones were given - it works from
+	// what they left; not read how. In a film or at a level's start the
+	// weapon hangs on bone 0 and one call comes from 0x01CE054D on the
+	// game's thread. Detoured on the Chasm runtime with [VR] HandWeapon, and
+	// with [Debug] WeaponLog or WeaponLift (vr/HandWeaponGame.cpp). The
+	// DirectX 9 executable: its pattern only, no run.
+	AttachedRoot,              // 0x01CE0390 / 0x01CB8EA0
+
 	Count
 };
 
@@ -394,6 +422,9 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"ShowActorForViewport",
 	 "55 8B EC 51 8B 45 08 8B 80 0C 03 00 00 89 45 FC 85 C0 74 28 8B 45 0C 85 C0 74 21 8D 4D 0B 51 8D 55 FC 52 05 38 05 00 00 50 68 ? ? ? ? 6A 00 C6 45 0B 00 E8",
 	 0, 1, 0, nullptr, 0},
+	{"AttachedRoot",
+	 "83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC 83 EC 7C A1 ? ? ? ? 33 C5 89 45 FC 8B 43 10 D9 00 8B 4B 0C D9 5D C0 56 D9 40 04 8B 73 08 D9 5D C4 8D 55 90 D9 40 08 D9 5D C8 D9 40 0C 8B 43 14",
+	 -6, 1, 0, nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole
@@ -439,6 +470,8 @@ inline constexpr UInt8 kWorldToViewportEntry[5] = {0x55, 0x8B, 0xEC, 0x8B, 0xC1}
 inline constexpr UInt8 kReticlePlaceEntry[6] = {0x55, 0x8B, 0xEC, 0x56, 0x8B, 0xF1};
 //   CoveredScenes:  mov [esi+52Ch], bl
 inline constexpr UInt8 kCoveredScenesSite[6] = {0x88, 0x9E, 0x2C, 0x05, 0x00, 0x00};
+//   AttachedRoot:   push ebx; mov ebx, esp; sub esp, 8 (as SubmitView)
+inline constexpr UInt8 kAttachedRootEntry[6] = {0x53, 0x8B, 0xDC, 0x83, 0xEC, 0x08};
 //   InputUpdateKeys: cmp dword ptr [esi+84Ch], 0
 inline constexpr UInt8 kInputUpdateKeysSite[7] = {0x83, 0xBE, 0x4C, 0x08, 0x00, 0x00, 0x00};
 //   ThreadingRead:  cmp dword ptr [ebp-4], 0; setne cl

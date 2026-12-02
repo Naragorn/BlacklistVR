@@ -7,6 +7,8 @@
 #include "game/EngineLayout.h"
 #include "game/Rtti.h"
 #include "vr/FigureHide.h"
+#include "vr/HandWeapon.h"
+#include "vr/HandWeaponGame.h"
 
 namespace blvr::vr {
 namespace {
@@ -134,7 +136,12 @@ void CheckHide(UInt32 tick) {
 // carried a tick ago and does not any more back in them.
 void Hide(const FigureOrder& order, bool first, UInt32 tick) {
 	g_hide(order.figure, order.viewport);
-	const FigureParts parts = PartsOf(GameMemory{}, reinterpret_cast<UInt32>(order.figure));
+	// The weapon in the hand stays in the pictures where it is to be drawn
+	// (vr/HandWeaponGame.h); taken into the hand it is shown again below, as
+	// a thing no longer among the hidden.
+	const UInt32 pawn = reinterpret_cast<UInt32>(order.figure);
+	const FigureParts parts =
+	    HandWeaponShown() ? Without(PartsOf(GameMemory{}, pawn), InHandParts(GameMemory{}, pawn)) : PartsOf(GameMemory{}, pawn);
 	Each(parts, g_hide, order.viewport);
 	Each(Dropped(g_parts, parts), g_show, order.viewport);
 	if (first) {
@@ -165,8 +172,9 @@ void Show(const FigureOrder& order, UInt32 tick) {
 
 }  // namespace
 
-void InstallFigureHide(const game::GameImage& image, const game::SiteTable& sites) {
+void InstallFigureHide(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings) {
 	g_image = image;
+	InstallHandWeapon(image, sites, settings);
 	g_hide = reinterpret_cast<ActorViewportFn>(sites.Get(game::Site::HideActorForViewport));
 	g_show = reinterpret_cast<ActorViewportFn>(sites.Get(game::Site::ShowActorForViewport));
 	if (g_hide == nullptr || g_show == nullptr) {
@@ -179,6 +187,7 @@ void UpdateFigureHide(bool unwanted, void* viewActor, void* viewport, UInt32 tic
 	if (g_hide == nullptr) {
 		return;
 	}
+	UpdateHandWeapon(FigureOf(viewActor), tick);
 	const FigureOrder order = PlanFigure(g_hidden, unwanted, FigureOf(viewActor), viewport);
 	static FigureStep s_last = FigureStep::Nothing;
 	if (order.step == FigureStep::Hide) {

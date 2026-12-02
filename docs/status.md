@@ -75,7 +75,7 @@ How it is built: docs/architecture.md, "The framework's runtime in SteamVR's pla
 | --- | --- | --- |
 | 0 | The framework's runtime shows the game's two pictures | built; measured on the emulated headset at the start screen (below) |
 | 1 | First person with the runtime's body and hands, Sam hidden | measured on the emulated headset in the mission (below): Sam and what he carries are gone, the runtime's body and hands are drawn; menus, films and the HUD are the runtime's panels. Open: where the body stands against the ground, a real headset |
-| 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | the controllers reach the game as a gamepad, measured on the emulated headset in the mission (below): walking, turning, the menu in both views, shots in third person; a pistol in the hand in first person that fires the game's gun along its own line (below). The game aims with the sight at the eye, and a shot's trace starts at the pistol's sight. Open: the pistol is not drawn, its rounds are not the game's. Not started: back to third person for what the game animates |
+| 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | the controllers reach the game as a gamepad, measured on the emulated headset in the mission (below): walking, turning, the menu in both views, shots in third person; a pistol in the hand in first person that fires the game's gun along its own line (below). The game aims with the sight at the eye, and a shot's trace starts at the pistol's sight. The game's own pistol is drawn in the hand and in the holster (below). Open: its rounds are not the game's, its fit in the hand is judged from pictures only. Not started: back to third person for what the game animates |
 | 3 | The game's own gun models, a rig a weapon, collision | not started |
 
 **Measured** (run `win-chasm`, 2026-12-02, 17:50, Windows, the framework's runtime at
@@ -231,11 +231,62 @@ through the plugin's hook on `CauseInputEvent` and is now kept from the game whi
 the hands hold the key. The pulses of a press are down for their whole time with it
 (80 ms for a shot, 120 ms otherwise), as a pad's are.
 
+**The game's pistol at the hand** (runs `win-chasm-weapon-probe` of 21:49 and
+`win-chasm-weapon-hand` of 22:02, 22:14, 22:26 and 22:37, 2026-12-02; the emulated
+headset, the script `tools/chasm/mission-gun.toml`, `[Debug] WeaponLog=1`; the numbers
+are the run of 22:37's where no other is named). The runtime draws no gun, and the
+game's was hidden with Sam: the hand closed round nothing. Now the weapon Sam holds is
+drawn where the runtime's gun is (docs/architecture.md, "The weapon drawn";
+`[VR] HandWeapon`).
+
+| | Before (21:35, commit 3f0ce9a) | After (22:37) |
+| --- | --- | --- |
+| In first person, the pistol in the holster | nothing drawn | the game's pistol hangs at the right hip in both eyes, inside the box the runtime draws for its gun (`pistol-in-the-holster.png`) |
+| The pistol in the hand | nothing drawn; the hand closed round the box alone | the pistol with its silencer, sight and laser stands upright in the runtime's fist, the barrel ahead (`gun-drawn.png`, `gun-turned.png`) |
+| What the figure's hide leaves out | 28 objects | 22: the weapon in the hand and five things on it are drawn |
+| The root the game is given for the weapon | the game's own, at Sam's hand | the gun's, in all five calls of a tick (each of the 31 seconds the log looked at in first person; none in the 69 with the figure drawn) |
+| The weapon's actor with the gun held level ahead | - | pitch 0, yaw 17667, roll 0; the camera's yaw is 17667 |
+| The same with the gun 30 degrees to the right | - | yaw 23137 to 23149: 5470 to 5482 units, 30.0 to 30.1 degrees |
+| Five shots, the sight at the eye | five counted, the game aims (mode 11) | the same: five counted, mode 11 from 428.7 to 433.6 |
+
+How it came there, run by run: with the weapon left out of the hide and its root lifted
+40 units the pistol stood above the hand's place in both eyes (21:49) - the detour
+moves what is drawn. The log of 22:02 gave the layout's second source, the quaternion's
+convention and the threads (docs/engine.md, "The weapon in the figure's hand"), and
+showed the first build's mistake: it asked for the gun's pose inside the detour and
+refused any thread but the game's, and every call came from another - the root was put
+in a handful of ticks. Since 22:14 the root is reckoned at the tick's start and handed
+over.
+
+One fault found on the way and put right (22:26 before, 22:37 after): at the switch
+back to third person the log had "Figure: drawn again" (tick 45546) before "the one in
+the hand is the game's to place" (the next tick's start) - Sam was drawn in a tick
+whose start had put his pistol at the runtime's gun. The settings were taken at the
+tick's renders; they are taken at its start now, and the log of 22:37 has both lines
+in one tick (45640), the weapon's first. No picture of that tick was taken in either
+run.
+
 Not measured, not there:
 
-- **The pistol is not drawn.** The runtime draws no gun of a game's, and the game's own
-  is hidden with Sam. The hand closes round nothing; the captures show the gun's box
-  only because the runtime drew its colliders (`RUSTVR_DEBUG_COMBAT=1`).
+- **The pistol's fit in the hand** is judged from the captures on the emulated headset:
+  the grip lies in the fist, the pistol stands in the upper part of the gun's box. The
+  model's root is taken to be at the grip of the gun the link registers (derived, not
+  measured); a real headset will say how far off that is.
+- **The frames at the changes**: taking the gun, putting it back, first person on and
+  off. The order of what the plugin does is in the log; no frame was looked at. The
+  hide reaches the renderer some ticks after it is asked - how many is not measured
+  (the hold of four ticks rests on the list seen two ticks on).
+- **Walking with the pistol.** The root is reckoned on where the view stands at the
+  tick's start; the eyes are rendered on where it stands at the tick's end. Walking,
+  the pistol should trail the hand by a tick's way - about 3 cm at a run. Not run.
+- **Which weapon.** The weapon drawn is whatever Sam holds; with the rifle chosen in
+  the game the rifle stands at the pistol's place. With nothing in his hand nothing is
+  drawn. A film that takes the weapon from his hand: not run.
+- A bullet's path and the muzzle's flash: whether they start at the moved weapon is
+  not looked at.
+- The DirectX 9 executable: the site's pattern matches there, no run.
+- `Director.cpp` stands at its 1000 lines and `GazeHooks.cpp` at 946: the next change
+  to either has to split it.
 - **Where a bullet goes** is read from the aim's trace only: the place it struck lies
   on the gun's line (the table above). That a shot goes to that place is read in the
   game's code and measured for the head's gaze (docs/engine.md), not for the gun; no
@@ -255,10 +306,8 @@ Not measured, not there:
   checkpoint. A change of weapon does not change the gun in the hand.
 - What else the game picks by its camera's look (a thing to use, a mark) goes by the
   gun while it is held. Walking with the gun pointed aside. Both not run.
-- The green line in the captures after a shot is the game's (it begins near the hand
-  once the trace starts at the sight, `gun-at-the-eye.png` of 21:35); a tracer by
-  its look, not established.
-- The frames in which the gun comes to the hand and leaves it.
+- The green line in the captures is the pistol's laser: it starts at the weapon and
+  goes with it (`gun-turned.png` of 22:37).
 - The tests: `tests/HandGunTest.cpp` was written before `vr/HandGun.h` and its first
   version never ran red (it could not be built without the header). The line kept
   through a shot ran red against a stub that kept nothing (4 checks), then green.
@@ -307,8 +356,8 @@ Not measured, not there:
   with the world behind it (`09-t0270.png` of 19:18).
 - The plugin does not start the runtime. `rustvr-play.exe` has to run before the
   game, or the game runs flat (the log says why).
-- The gun in the hand is a first step ("The gun in the hand" above): not drawn, no
-  aim of the game's, rounds of its own. In third person the controllers play the game
+- The gun in the hand is a first step ("The gun in the hand" above): rounds of its
+  own, one weapon. In third person the controllers play the game
   as a gamepad does, without a button for aiming, cover, marking and executing.
 - Sam has no shadow in first person, and the runtime's body casts none: the game
   knows nothing of it.

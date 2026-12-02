@@ -29,6 +29,7 @@
 #include "vr/HudPlacement.h"
 #include "vr/Runtime.h"
 #include "vr/SceneFov.h"
+#include "vr/SettingsTurn.h"
 #include "vr/StereoPlan.h"
 #include "vr/TickTimes.h"
 #include "vr/ViewLedger.h"
@@ -72,6 +73,7 @@ DWORD g_startTick = 0;
 // Presents can come from another thread than the game's (a loading screen):
 // one frame's work at a time.
 CRITICAL_SECTION g_lock;
+SettingsTurn g_settingsTurn;
 
 struct TickState {
 	bool inTick = false;
@@ -219,15 +221,25 @@ void EndStretch() {
 	g.worldTicks = 0;
 }
 
+// Settings changed from a menu or an editor, taken when vr/SettingsTurn.h says.
+void TakeSettings(bool take) {
+	if (take && settings::TakeChange(g_settings)) {
+		UpdateGazeSettings(g_settings);
+		BLVR_LOG("VR: changed settings taken (tick %u)", g.tick);
+	}
+}
+
+void TickStarts() {
+	EnterCriticalSection(&g_lock);
+	TakeSettings(g_settingsTurn.AtStart());
+	LeaveCriticalSection(&g_lock);
+}
+
 void BeginTick() {
 	openvr::HmdMatrix34 head;
 	g.headValid = WaitPoses(head);
 	NoteHeadPose(g.headValid, g.tick);
-	// A setting changed from a menu or an editor (core/SettingsApi.h).
-	if (settings::TakeChange(g_settings)) {
-		UpdateGazeSettings(g_settings);
-		BLVR_LOG("VR: changed settings taken (tick %u)", g.tick);
-	}
+	TakeSettings(g_settingsTurn.AtRenders());
 	// The recenter key, as the game itself got it (vr/GazeHooks.h), or the
 	// menu's recenter, or the runtime's own.
 	const bool recenterKey = TakeRecenter(), recenterAsked = settings::TakeRecenterAsked();
@@ -384,18 +396,10 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 	                 g.viewport, g.tick);
 	UInt64 mark = TickClock();
 	g_times.wait.Add(mark - started);
-	// Whether a view's picture comes a render late follows from the game's
-	// antialiasing in force (vr/StereoPlan.h).
+	// A view's picture comes a render late with some antialiasing (vr/StereoPlan.h).
 	const UInt32 behind = g_settings.viewsBehind >= 0 ? static_cast<UInt32>(g_settings.viewsBehind != 0)
 	                                                  : ViewsBehind(AppliedAntialiasing());
-	static UInt32 s_behind = 2;
-	if (behind != s_behind) {
-		s_behind = behind;
-		BLVR_LOG("VR: a render presents %s (the game's antialiasing is %d%s)",
-		         behind != 0 ? "the view of the render before it - a tick is the two eyes and a flush"
-		                     : "the view it submits - a tick is the two eyes",
-		         AppliedAntialiasing(), g_settings.viewsBehind >= 0 ? "; set by [Debug] ViewsBehind" : "");
-	}
+	NoteViewsBehind(behind, AppliedAntialiasing(), g_settings.viewsBehind >= 0);
 	const TickPlan plan =
 	    g.screen ? PlanScreen() : PlanTick(g_mode, g.tick, behind, g.pictureCurrent[0] && g.pictureCurrent[1]);
 	if (g_settings.cardTimes && g.swapChain != nullptr) {
@@ -987,9 +991,9 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		BLVR_LOG("VR: the threading tap is missing - the runtime is not started, the game runs flat");
 		return;
 	}
-	InstallFigureHide(image, sites);
+	InstallFigureHide(image, sites, settings);
 	InstallHandInput(sites);
-	InstallGazeHooks(sites, settings, {&MainViewport, &Reference, &ViewActor, &MenuOnScreen, &StageStands, &StageShareNow});
+	InstallGazeHooks(sites, settings, {&TickStarts, &MainViewport, &Reference, &ViewActor, &MenuOnScreen, &StageStands, &StageShareNow});
 	InstallFrameHooks(image, sites, settings, &EnsureRuntime);
 }
 

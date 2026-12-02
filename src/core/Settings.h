@@ -66,6 +66,11 @@ struct Settings {
 	// In first person: 0 - the figure is not drawn in the eyes' pictures
 	// (vr/FigureHide.h); 1 - it is, and its head is in the way.
 	bool firstPersonFigure = false;
+	// On the Chasm runtime, whose hands hold a gun the runtime does not draw:
+	// 1 draws the weapon Sam has in his hand where that gun is, in the hand
+	// or in its holster, in first person (vr/HandWeapon.h). 0: it is hidden
+	// with him. Nothing with OpenVR.
+	bool handWeapon = true;
 	char firstPersonKey[16] = "F8";
 	float firstPersonHeight = 0.5f;
 	float firstPersonAhead = 0.15f;
@@ -179,6 +184,22 @@ struct Settings {
 	// axes left out) are written to the log: which keys reach the game, and
 	// as what. 0: none.
 	UInt32 keyLog = 0;
+	// A reconnaissance for the game's weapon at the player's hand
+	// (vr/HandWeaponGame.h). WeaponLog: once a second what the game holds
+	// about the weapon in the figure's hand and how often its place was
+	// worked out. WeaponLift: that weapon is drawn in first person, this many
+	// of the engine's units above where the game puts it. 0: not.
+	bool weaponLog = false;
+	float weaponLift = 0.0f;
+	// For [VR] HandWeapon: where the weapon model's root stands from the
+	// runtime's gun's own origin, metres along the gun's axes. The defaults
+	// are the grip of the gun the link registers (chasm/src/gun.rs): the game
+	// hangs the weapon's root into the figure's hand, so it is taken to be
+	// at the grip. DERIVED; in the pictures of run win-chasm-weapon-hand the
+	// grip lies in the runtime's fist.
+	float weaponAhead = -0.0275f;
+	float weaponRight = 0.0f;
+	float weaponUp = -0.04f;
 	// With FrameTimes: the graphics card's time for a tick's renders too
 	// (render/GpuSpan.h). A switch of its own: it hands the command buffer to
 	// the card twice a tick, which the game otherwise does not.

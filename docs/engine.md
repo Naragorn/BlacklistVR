@@ -561,6 +561,46 @@ The rotation's sense is **read for pitch and yaw** (the direction above) and
 **unverified for roll**: `vr/VrMath.h` assumes Unreal's rotation matrix (a positive roll
 is clockwise as the viewer sees it). To be settled with a tilted head in the harness.
 
+## The weapon in the figure's hand
+
+A weapon the figure carries is an actor (`ABasicWeapon`) with an animation model of
+its own (`CSCAnimModel`), and that model hangs on a bone of the figure's model: the
+model's attach record (model +AF8h) holds the mode (1: attached), the parent's model,
+the bone's index in it and an offset. The pawn's +4B8h is the item in the hand; its
+inventory (+1410h) holds the three weapons (+50h) and the chosen slot (+32h, from 1).
+What is on a weapon - silencer, sight, laser - are actors too (`AWeaponUpgrade`),
+placed from the weapon. Offsets in `game/EngineLayout.h`.
+
+- **Where its root comes from.** The root bone of an attached model is worked out by
+  one function (`AttachedRoot`, `game/Sites.h`, 0x01CE0390): from the parent's bone in
+  the world and the attach's offset to a quaternion, a place and a scale. The model's
+  evaluation (0x00967B60) then writes the weapon actor's place and rotation from that
+  root, and the skinned mesh is drawn from the bones under it. Read in the
+  disassembly and the decompiles.
+- **Measured** (runs `win-chasm-weapon-hand`, 2026-12-02, the mission, DirectX 11): the
+  pistol in the hand is the inventory's slot 2 and hangs on the figure's model at bone
+  29, offset (6.07 -2.87 -0.10); the other two weapons at bones 55 and 60. The place
+  `AttachedRoot` gives for it is the place the weapon's actor has, to a tenth of a
+  unit. Its quaternion is x, y, z, w of the matrix whose columns are the actor's
+  forward, right and up: 99 pairs of root and actor rotation agree, a standing weapon
+  to four places (pitch -2600 yaw 26884 roll 773 with -0.1296 -0.0007 0.9537 0.2715).
+  With the figure aiming the actor's yaw is the camera's (17555 against 17667) and its
+  pitch near none: the barrel lies along the model's x.
+- **Who asks, and when.** Five calls a tick for the weapon in the hand, from three
+  places (0x01D7FD6B twice, 0x01D8228E, 0x009785D9 twice), all after the tick's start
+  and before its renders, **none on the game's thread** - the models are worked out by
+  other threads. The first two places get the place at the figure's hand; the last
+  gets what the earlier ones were given (a root written into their result comes back
+  as the game's own answer there). Not read how. While a film plays or a level starts
+  the weapon hangs on bone 0 with no offset, and one call comes from 0x01CE054D on
+  the game's thread.
+- **A root written into the result is taken**: the weapon's actor has that place and
+  that rotation in the same tick, the weapon is drawn there, and what is on it comes
+  with it - the laser's line starts at the weapon (the captures of the same runs).
+- Not known: the DirectX 9 executable beyond its pattern; whether a shot's bullet and
+  its flash start at the weapon's actor (they would then start at the moved weapon);
+  what else reads the hand's bone for the weapon.
+
 ## Units
 
 Unverified: 100 world units to the metre. Derived from the near plane (2) and the far

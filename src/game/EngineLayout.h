@@ -128,6 +128,40 @@ constexpr UInt32 kInventoryItems = 0x38;         // the data; the count 4 on
 constexpr UInt32 kItemKind = 0x28;
 constexpr UInt32 kItemActors = 0x2C;             // the data; the count 4 on
 
+// --- The weapon in the hand --------------------------------------------------
+// READ in the disassembly and Ghidra's decompiles, 2026-12-02. MEASURED with
+// [Debug] WeaponLog (runs win-chasm-weapon-hand, 2026-12-02, the DirectX 11
+// executable): the pawn's item in the hand is an ABasicWeapon and the one in
+// the inventory's slot 2, with both chosen-slot bytes 2; its model hangs in
+// mode 1 on a model that is the one found the same way from the pawn, at
+// bone 29 with the offset (6.07 -2.87 -0.10) - the other two weapons at bones
+// 55 and 60; the address of that offset is what AttachedRoot is handed for
+// it. The draw type and the base are in the log only (2 and none for the
+// three weapons, 8 for what is on them). Not checked in the DirectX 9
+// executable.
+// The item in the pawn's hand: set in 0x00DAA800(pawn; add, item), cleared
+// there and in 0x00CBF190.
+constexpr UInt32 kPawnItemInHand = 0x4B8;
+// The inventory's chosen slot, a byte, counted from 1, and a second beside it
+// (0x00D34450, 0x00DB5430).
+constexpr UInt32 kInventorySelected = 0x32;
+constexpr UInt32 kActorDrawType = 0x30;          // a byte
+constexpr UInt32 kActorBase = 0x168;             // SetBase, 0x0091F320
+// The actor's animation model (CSCAnimModel, vtable 0x029F7ED4): the actor's
+// +1F0h is an object whose +C0h is the model. Its evaluation (0x00967B60)
+// writes the actor's place and direction from bone 0 of the model's bones in
+// the world (+AC8h; 30h a bone: quaternion +0, place +10h, scale +1Ch) while
+// the model hangs on another (its +AF8h: mode +28h, 1 for attached; the
+// parent's model +2Ch; the bone's index in it +30h; an offset of three floats
+// +34h, whose address the game hands to AttachedRoot - game/Sites.h).
+constexpr UInt32 kActorAnim = 0x1F0;
+constexpr UInt32 kAnimModel = 0xC0;
+constexpr UInt32 kModelAttach = 0xAF8;
+constexpr UInt32 kAttachMode = 0x28;
+constexpr UInt32 kAttachParent = 0x2C;
+constexpr UInt32 kAttachBone = 0x30;
+constexpr UInt32 kAttachOffset = 0x34;
+
 // --- The player controller's view direction ---------------------------------
 // Where the player's look input ends up, engine units (65536 to the turn).
 // MEASURED with the camera probe (run win-camera-probe, 2026-11-27, the

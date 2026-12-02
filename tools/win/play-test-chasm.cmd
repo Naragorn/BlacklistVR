@@ -17,8 +17,8 @@ rem panel in front of you that follows the head; the laser on a menu moves nothi
 rem The controllers play the game as a gamepad: the left stick walks, the right turns,
 rem its press crouches, the menu button pauses, B goes back. The right trigger shoots.
 rem In first person a pistol hangs at your right hip: reach down, close the grip, and
-rem the trigger fires the game's gun along the pistol's line. The pistol is not drawn
-rem yet, and an empty hand's trigger is "use".
+rem the trigger fires the game's gun along the pistol's line. The pistol you see is
+rem the game's own, drawn in your hand. An empty hand's trigger is "use".
 setlocal
 if "%~1"=="" (
 	echo usage: %~nx0 ^<the framework's target\release folder^> [options of tools\blvr-run-win.py]

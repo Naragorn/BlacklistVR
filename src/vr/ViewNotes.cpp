@@ -1,6 +1,10 @@
 #include "vr/ViewNotes.h"
 
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
 #include "core/Log.h"
+#include "game/EngineLayout.h"
 #include "game/Rtti.h"
 
 namespace blvr::vr {
@@ -19,6 +23,39 @@ void NoteViewClasses(void* controller, void* viewActor, const game::GameImage& i
 	const char* actorName = game::ClassNameOf(viewActor, image.base, image.end);
 	BLVR_LOG("VR: the view's controller is %s, its view actor %s (tick %u)",
 	         controllerName != nullptr ? controllerName : "(unknown)", actorName != nullptr ? actorName : "(unknown)", tick);
+}
+
+void NoteCameraObject(void* camera, const char* why) {
+	static void* s_camera = nullptr;
+	static const char* s_why = nullptr;
+	if (camera == s_camera && (camera != nullptr || why == s_why)) {
+		return;
+	}
+	s_camera = camera;
+	s_why = why;
+	if (camera == nullptr) {
+		BLVR_LOG("VR: no camera object of the player's - %s", why);
+		return;
+	}
+	MEMORY_BASIC_INFORMATION region = {};
+	const bool known = VirtualQuery(camera, &region, sizeof(region)) != 0;
+	const UInt32 left =
+	    known ? reinterpret_cast<UInt32>(region.BaseAddress) + static_cast<UInt32>(region.RegionSize) - reinterpret_cast<UInt32>(camera)
+	          : 0;
+	BLVR_LOG("VR: the player's camera object is %p - %s", camera,
+	         left >= game::kCameraObjectSize ? "in one region of memory" : "across two regions of memory");
+}
+
+void NoteViewsBehind(UInt32 behind, int antialiasing, bool setByDebug) {
+	static UInt32 s_behind = 2;
+	if (behind == s_behind) {
+		return;
+	}
+	s_behind = behind;
+	BLVR_LOG("VR: a render presents %s (the game's antialiasing is %d%s)",
+	         behind != 0 ? "the view of the render before it - a tick is the two eyes and a flush"
+	                     : "the view it submits - a tick is the two eyes",
+	         antialiasing, setByDebug ? "; set by [Debug] ViewsBehind" : "");
 }
 
 void NoteFrustum(SInt32 width, SInt32 height, const CentredFrustum& rendered, const HeadsetInfo& headset) {

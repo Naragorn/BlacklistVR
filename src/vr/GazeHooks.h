@@ -22,6 +22,8 @@ namespace blvr::vr {
 
 // What the hooks ask of the director.
 struct GazeHost {
+	// Called first at the start of the player's tick, on the game's thread.
+	void (*tickStarts)() = nullptr;
 	// The player's viewport, or null.
 	void* (*mainViewport)() = nullptr;
 	// The recenter reference - its heading (radians) and place - and whether

@@ -422,13 +422,36 @@ seam is `vr/Runtime.h`, which both runtimes stand behind.
   - *The sight at the eye* is the framework's "aim down sights", held: the pad's left
     trigger, as its key and its axis, kept down 250 ms over a gap - a shot's kick
     takes the sight off the eye for a moment. The game aims while it is down.
+  - *The weapon drawn* (`vr/HandWeapon.h`, `vr/HandWeaponGame.cpp`, `[VR] HandWeapon`,
+    1 by default, this runtime only). The runtime draws no gun, so the game draws its
+    own there: the weapon Sam has in his hand, with what is on it, is left out of the
+    figure's hide, and the root of its model is put where the runtime's gun is - in
+    the hand or in the holster at the hip. The game works that root out in one
+    function (docs/engine.md, "The weapon in the figure's hand"), which is detoured:
+    for the model of the weapon in the hand its result is replaced. The game calls it
+    from threads of its own, so the root is not reckoned there. At the tick's start
+    the game's thread takes the gun's own pose from the runtime, puts it into the
+    engine's space on the place the eyes' views stand on (as the aim's trace does),
+    turns its axes into the game's quaternion and hands that over under a lock.
+    The model's root is taken to be at the gun's grip (`[Debug] WeaponAhead`,
+    `WeaponRight`, `WeaponUp`). When the runtime no longer gives a gun the weapon is
+    hidden with the figure again at once and its root stays put four ticks more: the
+    hide reaches the renderer later, and in between the weapon would show in Sam's
+    hand (`WeaponAtHand`). With the figure drawn nothing is put anywhere.
   The gun goes with the runtime's body (third person): the table of objects is
   written empty.
+- **One tick, one set of settings** (`vr/SettingsTurn.h`). Settings changed from a
+  menu, an editor or the plugin's own key are taken at the tick's start, before
+  anything of the tick is decided - the weapon's root is decided there, the figure's
+  hide and the view's place at the renders, and they have to agree. Taken at the
+  renders, as before, the switch back to third person drew Sam in a tick whose start
+  had still put his pistol at the runtime's gun (measured, docs/status.md). Where no
+  tick start comes the renders take them.
 
 Not there yet, each named in docs/status.md: the laser moves nothing in the game; the
-gun in the hand is not drawn and its rounds are the runtime's own count; the HUD is
-one panel, not in pieces; the plugin does not start the runtime, which has to run
-before the game.
+gun's rounds are the runtime's own count, and the weapon drawn is whatever Sam holds;
+the HUD is one panel, not in pieces; the plugin does not start the runtime, which has
+to run before the game.
 
 ## The settings from outside
 
@@ -441,7 +464,7 @@ its texts (`ASISETTINGS_TEXT`/`en`, `de`) and the two ways through the plugin's 
 value set is written to its own line of BlacklistVR.ini - the rest of the file stays,
 its comments too (the specification's "updating in place", which it allows; a full
 write in its reference form would replace the file's own comments) - and taken by the
-game's thread at its next tick. A setting that needs a new start says so in the
+game's thread at the start of its next tick (`vr/SettingsTurn.h`). A setting that needs a new start says so in the
 description and keeps the session's value until then. Not done: the specification's
 other places for the file when the game's folder cannot be written.
 

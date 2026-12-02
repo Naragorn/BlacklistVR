@@ -95,11 +95,17 @@ python tools/blvr-run-win.py --name win-chasm --chasm D:\Modding\BlacklistVR-dep
   Without it the head stands still at 1.7 m. `tools/chasm/` has four for a run into
   the mission: `mission-look.toml` (the head and a hand, for the pictures),
   `mission-hands.toml` and `mission-hands-head.toml` (sticks, triggers and buttons,
-  for what reaches the game) and `mission-gun.toml` (the pistol drawn from the hip
-  and fired; its head says which keys the run needs).
+  for what reaches the game) and `mission-gun.toml` (a look down at the pistol in
+  its holster, then the pistol drawn from the hip and fired; its head says which keys
+  the run needs).
 - The runtime gets the environment of the shell the run is started from. With
   `RUSTVR_DEBUG_COMBAT=1` set there it draws its colliders over the picture - the
-  only way to see the gun in the hand, which nothing draws yet.
+  runtime's own gun as a box, beside which the game's weapon drawn there
+  (`[VR] HandWeapon`) can be judged.
+- `--ini Debug.WeaponLog=1` writes once a second, while a weapon is in the figure's
+  hand, what the game holds about it, who asked for its root and where the plugin
+  put it. `Debug.WeaponLift=40` draws the weapon in first person that many units
+  above the game's own place - the first trial of the detour, kept for a check.
 - The PC's implicit OpenXR API layers are switched off for the runtime's process, by
   the switch each layer's manifest names. Measured 2026-12-02: with the OpenXR
   Toolkit's layer in, `rustvr-play` ends with an access violation at address 0 in its
