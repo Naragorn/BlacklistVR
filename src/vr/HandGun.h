@@ -1,0 +1,222 @@
+#pragma once
+
+#include <cmath>
+
+#include "core/Types.h"
+#include "vr/ChasmLink.h"
+#include "vr/HandInput.h"
+#include "vr/VrMath.h"
+
+namespace blvr::vr {
+
+// The gun in the player's hand, as the game's shots. Pure decisions; the
+// caller is vr/HandInputGame.cpp.
+//
+// With its own body in the world the Chasms VR Framework's runtime keeps the
+// trigger for its own hands: a gun is an object the game registers with it,
+// the hand draws it from a holster, and the runtime counts its shots (READ:
+// the protocol's world.rs, "a weapon's `shots` counter going up means one
+// round was fired from its muzzle"; its rig/weapon.rs). The link registers a
+// pistol while that body is wanted and gives its state back (vr/ChasmLink.h,
+// LinkGun). Here that state becomes what the game is played with: a press of
+// the pad's right trigger for a shot counted, a press of its right stick -
+// the game's reload - when a magazine is seated, and the gun's line for the
+// aim in the head's place.
+
+// Which gun the runtime's hands get, by the state the runtime is told
+// (vr/ChasmSpace.h, StateFlags): the pistol while its own body is wanted.
+// None otherwise - an object of the game's alone makes the runtime draw its
+// body and keep the trigger (READ: its session.rs, rig_active), which the
+// game's own figure must not get.
+inline UInt32 GunWanted(UInt32 stateFlags) {
+	return (stateFlags & chasm::kStatePlayerRig) != 0 ? chasm::kGunPistol : chasm::kGunNone;
+}
+
+// How many shots may wait for their press of the trigger. More than that at
+// once is not the player's finger (the framework's own range takes four).
+constexpr UInt32 kShotsWaiting = 4;
+
+// The shots new in a tick. A count seen first, a gun registered anew and a
+// count that fell are where the plugin starts: what was fired before is not
+// fired later.
+class ShotLedger {
+public:
+	UInt32 Step(const chasm::LinkGun* gun) {
+		if (gun == nullptr) {
+			known_ = false;
+			return 0;
+		}
+		const bool counts = known_ && gun->generation == generation_ && gun->shots >= seen_;
+		const UInt32 fresh = counts ? gun->shots - seen_ : 0;
+		known_ = true;
+		generation_ = gun->generation;
+		seen_ = gun->shots;
+		return fresh < kShotsWaiting ? fresh : kShotsWaiting;
+	}
+
+private:
+	bool known_ = false;
+	UInt32 generation_ = 0;
+	UInt32 seen_ = 0;
+};
+
+// The game's trigger for the shots counted: down for a shot, then up long
+// enough for the game to see it let go before the next. The game's pistol
+// fires once a press (MEASURED: six presses, six rounds; docs/engine.md).
+constexpr UInt32 kShotDownMs = 80;
+constexpr UInt32 kShotGapMs = 80;
+
+class ShotKeys {
+public:
+	// `nowMs`: any clock that only wraps. True while the trigger is down.
+	bool Update(UInt32 fresh, UInt32 nowMs) {
+		waiting_ = waiting_ + fresh < kShotsWaiting ? waiting_ + fresh : kShotsWaiting;
+		if (down_ && nowMs - since_ >= kShotDownMs) {
+			down_ = false;
+			since_ = nowMs;
+		} else if (!down_ && waiting_ != 0 && (!pressed_ || nowMs - since_ >= kShotGapMs)) {
+			down_ = true;
+			pressed_ = true;
+			since_ = nowMs;
+			--waiting_;
+		}
+		if (!down_ && waiting_ == 0 && pressed_ && nowMs - since_ >= kShotGapMs) {
+			pressed_ = false;  // long let go: the next shot's press comes at once
+		}
+		return down_;
+	}
+	void Forget() { *this = ShotKeys(); }
+	// Down, or a shot waits for its press.
+	bool Busy() const { return down_ || waiting_ != 0; }
+
+private:
+	UInt32 waiting_ = 0;
+	bool down_ = false;
+	bool pressed_ = false;  // a press was made and the gap after it is not over
+	UInt32 since_ = 0;      // when the trigger last went down or came up
+};
+
+// A magazine seated: the rounds in the gun's magazine rose. The first count
+// seen and a gun registered anew are a start, not a reload.
+class ReloadWatch {
+public:
+	bool Step(const chasm::LinkGun* gun) {
+		if (gun == nullptr) {
+			known_ = false;
+			return false;
+		}
+		const bool seated = known_ && gun->generation == generation_ && gun->rounds > rounds_;
+		known_ = true;
+		generation_ = gun->generation;
+		rounds_ = gun->rounds;
+		return seated;
+	}
+
+private:
+	bool known_ = false;
+	UInt32 generation_ = 0;
+	UInt32 rounds_ = 0;
+};
+
+inline UInt32 GunKeyBit(UInt32 key) { return 1u << (key - pad::kFirst); }
+
+// The pad's keys the gun holds down in a tick, as bits like PadWish's: the
+// right trigger for a shot, the right stick's press for a magazine seated.
+// `gun`: null while the runtime has none in its world - everything is up.
+class GunKeys {
+public:
+	UInt32 Update(const chasm::LinkGun* gun, UInt32 nowMs) {
+		const UInt32 fresh = shots_.Step(gun);
+		const bool seated = reload_.Step(gun);
+		if (gun == nullptr) {
+			trigger_.Forget();
+			reloading_ = false;
+			return 0;
+		}
+		if (seated) {
+			reloading_ = true;
+			reloadBegan_ = nowMs;
+		}
+		if (reloading_ && nowMs - reloadBegan_ >= kPulseMs) {
+			reloading_ = false;
+		}
+		return (trigger_.Update(fresh, nowMs) ? GunKeyBit(pad::kRightTrigger) : 0) |
+		       (reloading_ ? GunKeyBit(pad::kRightStick) : 0);
+	}
+	// The game's trigger is down for a shot, or a shot waits for its press.
+	bool Busy() const { return trigger_.Busy(); }
+
+private:
+	ShotLedger shots_;
+	ReloadWatch reload_;
+	ShotKeys trigger_;
+	bool reloading_ = false;
+	UInt32 reloadBegan_ = 0;
+};
+
+// The gun's line as a pose in the plugin's tracking space, for the aim in
+// the head's place (vr/GazeAim.h, GazeRotation): at the sight, looking along
+// the barrel, level across - a gun held askew does not tilt the aim. False
+// while no gun is in the hand (the framework says so with its line, READ:
+// its mechanics.rs sets INT_WEAPON only for a gun held by its grip) or the
+// line is no direction. The framework's space is the plugin's with z turned
+// round (vr/ChasmSpace.h).
+inline bool GunAimPose(const chasm::LinkHands& hands, Pose& out) {
+	if ((hands.flags & chasm::kHandsWeapon) == 0) {
+		return false;
+	}
+	const Vec3 along{hands.aimDir[0], hands.aimDir[1], -hands.aimDir[2]};
+	const float length = std::sqrt(along.x * along.x + along.y * along.y + along.z * along.z);
+	if (!(length > 1e-4f) || !std::isfinite(length)) {
+		return false;
+	}
+	Pose pose;
+	pose.back = along * (-1.0f / length);
+	// Level across: at right angles to the room's up and to the line.
+	Vec3 right{pose.back.z, 0.0f, -pose.back.x};
+	const float across = std::sqrt(right.x * right.x + right.z * right.z);
+	right = across > 1e-4f ? right * (1.0f / across) : Vec3{1.0f, 0.0f, 0.0f};
+	pose.right = right;
+	pose.up = {pose.back.y * right.z - pose.back.z * right.y, pose.back.z * right.x - pose.back.x * right.z,
+	           pose.back.x * right.y - pose.back.y * right.x};
+	pose.position = {hands.sightOrigin[0], hands.sightOrigin[1], -hands.sightOrigin[2]};
+	out = pose;
+	return true;
+}
+
+// The gun's line for the game through a shot. The runtime kicks the gun with
+// the shot it counts; the game fires on the trigger's press the plugin gives
+// it for that count - in the same tick at the earliest, with the line it is
+// told then. From the count's rise until that trigger is up again the game is
+// told the line of the tick before the rise: where the gun pointed when the
+// shot broke.
+class SteadyAim {
+public:
+	// `busy`: GunKeys::Busy as the last tick left it.
+	Pose Step(const Pose& line, UInt32 shots, UInt32 generation, bool busy) {
+		const bool same = known_ && generation == generation_;
+		if (same && shots > shots_) {
+			holding_ = true;
+		} else if (!same || shots < shots_ || !busy) {
+			holding_ = false;
+		}
+		known_ = true;
+		generation_ = generation;
+		shots_ = shots;
+		if (!holding_) {
+			before_ = line;
+		}
+		return before_;
+	}
+	bool Holding() const { return holding_; }
+	void Forget() { *this = SteadyAim(); }
+
+private:
+	bool known_ = false;
+	bool holding_ = false;
+	UInt32 generation_ = 0;
+	UInt32 shots_ = 0;
+	Pose before_;
+};
+
+}  // namespace blvr::vr

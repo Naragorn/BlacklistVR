@@ -15,8 +15,10 @@ rem switches first person, where the runtime's own body and hands stand in for S
 rem Menus, films and loading screens are a panel in the runtime's own room, the HUD a
 rem panel in front of you that follows the head; the laser on a menu moves nothing yet.
 rem The controllers play the game as a gamepad: the left stick walks, the right turns,
-rem its press crouches, the menu button pauses, B goes back. The right trigger shoots
-rem in third person only - in first person the hands are empty and it is "use".
+rem its press crouches, the menu button pauses, B goes back. The right trigger shoots.
+rem In first person a pistol hangs at your right hip: reach down, close the grip, and
+rem the trigger fires the game's gun along the pistol's line. The pistol is not drawn
+rem yet, and an empty hand's trigger is "use".
 setlocal
 if "%~1"=="" (
 	echo usage: %~nx0 ^<the framework's target\release folder^> [options of tools\blvr-run-win.py]

@@ -459,6 +459,9 @@ set again a second after the map was opened.
   (imported by ordinal 2 from `XINPUT1_3.dll`), then `JoyAxis` (`0x008BE2E0`: viewport,
   input, key, value, seconds) for the keys E0h, E1h (left stick), E2h, E9h (right
   stick; E9h up and down, negated) and E3h, E8h (triggers) - not `CauseInputEvent`.
+  The left trigger is E8h (measured: the stand-in pad's left trigger pulled through,
+  the game got E8h with 1.0 a tick, `win-closer-state`), which leaves E3h for the
+  right (derived).
   Only for a pad that DirectInput has listed as an XInput device (`0x01AF24E0`); read
   in the decompiles. Measured: a stand-in `xinput1_3.dll` alone is never asked
   (`win-shot` of 22:54); it is asked once three things of the game's say that pad 0
@@ -491,6 +494,17 @@ set again a second after the map was opened.
   closed it; the left stick's press took the camera's mode from 10 to 2 (crouching, by
   the binding - the figure's pose was not read); the right stick's press (reload)
   showed nothing a run could read. The others are read only.
+- **The left trigger given without a pad does not make the game aim.** Its key D3h
+  through `CauseInputEvent` and its axis E8h through `JoyAxis` with 1.0 every tick,
+  held 4.8 s (`win-chasm-gun`, 2026-12-02): the camera stays at rest (kind 4, mode 0;
+  runs of 20:32 and 20:42) or in its walking state (kind 2, mode 10; runs of 21:00
+  and 21:13), where a stand-in pad's left trigger takes it to mode 11 within 0.1 s
+  (`win-closer-state`). The right trigger's key alone, given the same way, fires.
+  Why the left one does nothing is not known.
+- **The camera leaves its rest about 1.4 s after the stick is pushed** (kind 4, mode 0
+  to kind 2, mode 10: 1.40 s and 1.43 s in `win-chasm-hands`, 1.39 s in
+  `win-chasm-gun` of 21:00). A push of 1.0 s walked the figure 154 units and left the
+  camera at rest (`win-chasm-gun` of 20:51).
 - **The stick's axes are taken without a pad there.** `JoyAxis` called at the tick's
   start for E1h with 1.0 walked the figure 693 units in 3.0 s along the camera's
   heading, and 409 units in 2.0 s; in those runs the game's own input update sent no

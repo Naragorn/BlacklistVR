@@ -8,6 +8,7 @@
 #include "render/OpaqueAlpha.h"
 #include "render/TextureCopy.h"
 #include "vr/ChasmSpace.h"
+#include "vr/HandGun.h"
 
 namespace blvr::vr::chasm {
 namespace {
@@ -39,6 +40,7 @@ struct EyeNote {
 	EyeGiven given;
 };
 float g_turnApplied = 0.0f;  // the runtime's turning the game has answered for (NoteTurnApplied)
+UInt32 g_gunAsked = kGunNone;  // the gun the runtime's hands were last asked to get (vr/HandGun.h, GunWanted)
 
 EyeNote g_eyes[2];
 bool g_noted = false;  // an eye was handed over since the last Finish
@@ -78,7 +80,8 @@ bool LoadLink() {
 	                   Resolve(g_api.frame, "blvr_chasm_frame") && Resolve(g_api.request, "blvr_chasm_request") &&
 	                   Resolve(g_api.attach, "blvr_chasm_attach") && Resolve(g_api.begin, "blvr_chasm_begin") &&
 	                   Resolve(g_api.submit, "blvr_chasm_submit") && Resolve(g_api.state, "blvr_chasm_state") &&
-	                   Resolve(g_api.close, "blvr_chasm_close") && Resolve(g_api.hands, "blvr_chasm_hands");
+	                   Resolve(g_api.close, "blvr_chasm_close") && Resolve(g_api.hands, "blvr_chasm_hands") &&
+	                   Resolve(g_api.gun, "blvr_chasm_gun") && Resolve(g_api.gunState, "blvr_chasm_gun_state");
 	if (!whole) {
 		return false;
 	}
@@ -301,6 +304,8 @@ bool Hands(LinkHands& hands, float& turnTotal) {
 
 void NoteTurnApplied(float total) { g_turnApplied = total; }
 
+bool Gun(LinkGun& gun) { return g_api.gunState != nullptr && g_gunAsked != kGunNone && g_api.gunState(&gun) != 0; }
+
 bool NoteInterface(void* texture, const EyeBounds& part, bool screen) {
 	render::TextureFacts facts;
 	if (!render::FactsOf(texture, facts)) {
@@ -339,6 +344,14 @@ void Finish(const FrameReport& report, const HeadsetInfo& headset) {
 	// for a game whose state it reads, and holds the game for gone without it.
 	LinkState state = StateOf(report, g_recenterSeen, shown.screen);
 	state.tracking.appliedTurn = g_turnApplied;
+	// The gun comes and goes with the runtime's own body, in the same tick
+	// as the state that asks for that body or sends it away.
+	if (const UInt32 gun = GunWanted(state.flags); gun != g_gunAsked) {
+		g_gunAsked = gun;
+		g_api.gun(gun);
+		BLVR_LOG(gun != kGunNone ? "Chasm: the runtime's hands get a pistol, in the holster at the right hip"
+		                         : "Chasm: the runtime's hands get no gun - its own body is not in the game");
+	}
 	g_api.state(&state);
 	if (!pictures) {
 		return;

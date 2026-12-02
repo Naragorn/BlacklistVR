@@ -12,7 +12,9 @@
 //!   as the protocol's `GameState` and `SlotInfo`;
 //! * what the player's hands ask for ([`Hands`]: the sticks, the actions, the gun's line) goes
 //!   to the plugin as the runtime's frame has it. Which of the game's keys an action is, is the
-//!   plugin's to say.
+//!   plugin's to say;
+//! * the gun the plugin asks for is registered as an object of the runtime's world (`gun.rs`),
+//!   and its state - in which hand, how many shots - goes back to the plugin.
 //!
 //! Where the view stands in the game's world is the plugin's own doing (its view base and its
 //! recenter reference), so the mapping it reports is the one it applied, written here directly and
@@ -29,15 +31,19 @@ use rustvr_adapter::{Adapter, AdapterConfig};
 use rustvr_gpu::Gpu;
 use rustvr_protocol::link::Link;
 use rustvr_protocol::{
-    DEFAULT_MAPPING, Fov, GameState, Pose, RtFrame, SlotInfo, SlotMap, TargetRequest, TrackingControl, TrackingState, set_name,
+    DEFAULT_MAPPING, Fov, GameState, ObjectStates, Pose, RtFrame, SlotInfo, SlotMap, TargetRequest, TrackingControl, TrackingState,
+    set_name,
 };
 use windows::Win32::Graphics::Direct3D11::ID3D11Device;
 use windows::core::Interface;
 
+mod gun;
 mod log;
 
+pub use gun::{GUN_NONE, GUN_PISTOL, GunState};
+
 /// Changes whenever a structure or a function below does: the plugin refuses another.
-pub const ABI: u32 = 2;
+pub const ABI: u32 = 3;
 
 /// The runtime's frame, as [`blvr_chasm_frame`] gives it.
 #[repr(C)]
@@ -209,6 +215,12 @@ struct Chasm {
     state: Box<GameState>,
     state_frame: u64,
     last_index: u64,
+    /// The gun the plugin asks for, the one the runtime was last given with the connection it
+    /// was given on, and how often one was given.
+    gun_wanted: u32,
+    gun_written: Option<(u32, u32)>,
+    gun_generation: u32,
+    objects: Box<ObjectStates>,
 }
 
 // The link is shared memory read through atomics; the adapter's device is the game's, used where
@@ -277,6 +289,10 @@ pub unsafe extern "C" fn blvr_chasm_open(name: *const c_char, log: Option<unsafe
         state: bytemuck::allocation::zeroed_box(),
         state_frame: 0,
         last_index: 0,
+        gun_wanted: GUN_NONE,
+        gun_written: None,
+        gun_generation: 0,
+        objects: bytemuck::allocation::zeroed_box(),
     };
     *CHASM.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(chasm);
     1
@@ -300,6 +316,7 @@ pub unsafe extern "C" fn blvr_chasm_frame(wait_ms: u32, out: *mut Frame) -> i32 
             }
             None => bare_frame(chasm, wait_ms).map(|rt| frame_of(&rt, false)),
         };
+        keep_gun(chasm);
         match frame {
             Some(frame) => {
                 unsafe { out.write(frame) };
@@ -333,6 +350,63 @@ pub unsafe extern "C" fn blvr_chasm_hands(out: *mut Hands) -> i32 {
 }
 
 /// Before there is an adapter: the runtime writes its frames whether a game is connected or not.
+/// Gives the runtime the gun that is wanted where it does not have it: asked for anew, or the
+/// runtime started anew. Every frame; nothing while the runtime has what is wanted.
+fn keep_gun(chasm: &mut Chasm) {
+    let Some(adapter) = chasm.adapter.as_ref().filter(|adapter| adapter.connected()) else { return };
+    let connections = adapter.connections();
+    if !gun::needs_writing(chasm.gun_wanted, chasm.gun_written, connections) {
+        return;
+    }
+    let generation = chasm.gun_generation.wrapping_add(1).max(1);
+    if adapter.write_objects(&gun::table_of(chasm.gun_wanted, generation)) {
+        chasm.gun_written = Some((chasm.gun_wanted, connections));
+        chasm.gun_generation = generation;
+        tracing::info!(
+            "blvr_chasm: the runtime's world has {} of the game's (registration {generation})",
+            if chasm.gun_wanted == GUN_PISTOL { "a pistol in the right hip holster and its magazines" } else { "no object" }
+        );
+    }
+}
+
+/// Which gun the runtime's hands get: `GUN_NONE` or `GUN_PISTOL`. An object of the game's makes
+/// the runtime draw its own body and keep the trigger for its own hands, so a gun is asked for
+/// only while that body is wanted. Asked for anew it lies in its holster again, full.
+#[unsafe(no_mangle)]
+pub extern "C" fn blvr_chasm_gun(kind: u32) {
+    with((), |chasm| {
+        chasm.gun_wanted = if kind == GUN_PISTOL { GUN_PISTOL } else { GUN_NONE };
+        keep_gun(chasm);
+    })
+}
+
+/// The gun as the runtime has it now. 0 while it has none of this game's.
+///
+/// # Safety
+/// `out` points to a [`GunState`] to write.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn blvr_chasm_gun_state(out: *mut GunState) -> i32 {
+    if out.is_null() {
+        return 0;
+    }
+    with(0, |chasm| {
+        let Some(adapter) = chasm.adapter.as_ref() else { return 0 };
+        if !matches!(chasm.gun_written, Some((GUN_PISTOL, on)) if on == adapter.connections()) {
+            return 0;
+        }
+        if !adapter.read_object_states(&mut chasm.objects) {
+            return 0;
+        }
+        match gun::state_of(&chasm.objects, chasm.gun_generation) {
+            Some(state) => {
+                unsafe { out.write(state) };
+                1
+            }
+            None => 0,
+        }
+    })
+}
+
 fn bare_frame(chasm: &mut Chasm, wait_ms: u32) -> Option<RtFrame> {
     let deadline = Instant::now() + Duration::from_millis(wait_ms as u64);
     loop {

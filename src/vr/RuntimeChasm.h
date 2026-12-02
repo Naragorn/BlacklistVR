@@ -50,5 +50,8 @@ bool TakeRecenter();
 bool Hands(LinkHands& hands, float& turnTotal);
 // The turning answered for: goes out with the game's state.
 void NoteTurnApplied(float total);
+// The gun as the runtime has it now. False while it has none of the game's -
+// none asked for, or not arrived yet.
+bool Gun(LinkGun& gun);
 
 }  // namespace blvr::vr::chasm

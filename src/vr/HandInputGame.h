@@ -2,6 +2,7 @@
 
 #include "core/Types.h"
 #include "game/Sites.h"
+#include "vr/VrMath.h"
 
 namespace blvr::vr {
 
@@ -20,5 +21,9 @@ void InstallHandInput(const game::SiteTable& sites);
 // turn the camera owes the runtime in this tick, the engine's units to the
 // right (0: none).
 SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure);
+
+// The line of the gun in the player's hand, as a pose in the plugin's
+// tracking space (vr/HandGun.h, GunAimPose). False while the hand holds none.
+bool GunAimNow(Pose& pose);
 
 }  // namespace blvr::vr

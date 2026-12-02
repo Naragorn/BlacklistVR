@@ -103,7 +103,8 @@ AxisSeen g_axes[256];
 // it is the game's thread's.
 struct GazeTick {
 	bool aims = false;           // the game is told its camera looks where the head looks
-	Pose head;                   // the head it is told, against the recenter reference
+	Pose head;                   // the head, against the recenter reference
+	Pose aim;                    // what the game is told: the head, or the line of the gun in the hand
 	void* actor = nullptr;       // the player's camera actor
 	void* camera = nullptr;      // its camera object
 	void* controller = nullptr;  // and the player's controller
@@ -297,7 +298,7 @@ void __fastcall JoyAxisHook(void* viewport, void*, void* input, int key, float v
 Rotator* __fastcall CameraRotationHook(void* actor, void*, Rotator* out) {
 	Rotator* answer = g_cameraRotation(actor, out);
 	if (out != nullptr && GazeAnswers(g.aims, g.walkQuestions, actor, g.actor, GetCurrentThreadId(), g.thread)) {
-		*out = GazeRotation(*out, g.head);
+		*out = GazeRotation(*out, g.aim);
 	}
 	return answer;
 }
@@ -334,10 +335,10 @@ void __fastcall CameraTickHook(void* actor, void*) {
 	}
 	const Rotator own = Field<Rotator>(camera, game::kCameraWorkingRotation);
 	g_ownHeading = own.yaw;
-	g_gazePut = GazeRotation(own, g.head);
+	g_gazePut = GazeRotation(own, g.aim);
 	if (!g_settings.gazeSkipsAim) {
 		g_ownAim = Field<Rotator>(camera, game::kCameraAimRotation);
-		g_aimPut = GazeRotation(g_ownAim, g.head);
+		g_aimPut = GazeRotation(g_ownAim, g.aim);
 		Field<Rotator>(camera, game::kCameraAimRotation) = g_aimPut;
 		g_aimHeldIn = camera;
 	}
@@ -366,7 +367,7 @@ void __fastcall AimTraceHook(void* camera, void*) {
 	const Rotator found = aim;
 	const bool swap = !AimHoldsGaze(camera == g_aimHeldIn, found, g_aimPut);
 	if (swap) {
-		aim = GazeRotation(found, g.head);
+		aim = GazeRotation(found, g.aim);
 	}
 	// The trace starts at the camera's place. With the view standing nearer to
 	// the figure than the camera (vr/ViewBase.h) it starts where the view
@@ -530,7 +531,7 @@ void LogGaze(void* controller, void* camera) {
 	}
 	s_last = now;
 	const Rotator own = Field<Rotator>(camera, game::kCameraRotation);
-	const Rotator told = GazeRotation(own, g.head);
+	const Rotator told = GazeRotation(own, g.aim);
 	const Vector place = Field<Vector>(camera, game::kCameraLocation);
 	const Vector view = ViewBaseFor(place, Field<Rotator>(camera, game::kCameraWorkingRotation).yaw);
 	void* figure = g_host.viewActor != nullptr ? g_host.viewActor() : nullptr;
@@ -691,6 +692,17 @@ void AimAtTickStart(void* viewport) {
 		return;  // the aim and the mouse are the game's
 	}
 	g.head = RelativeTo(FromMatrix(head), referenceYaw, referencePosition);
+	// A gun in the player's hand aims, not the head (vr/HandGun.h): its line
+	// against the same reference.
+	Pose gun;
+	const bool byGun = GunAimNow(gun);
+	g.aim = byGun ? RelativeTo(gun, referenceYaw, referencePosition) : g.head;
+	static bool s_byGun = false;
+	if (byGun != s_byGun) {
+		s_byGun = byGun;
+		BLVR_LOG(byGun ? "VR: a gun is in the hand - the game is told its camera looks along the gun"
+		               : "VR: no gun in the hand - the game is told its camera looks where the head looks");
+	}
 	g.actor = g_getActorCamera(controller);
 	g.camera = camera;
 	g.controller = controller;

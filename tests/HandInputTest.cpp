@@ -75,9 +75,9 @@ void Keys() {
 	wish = keys.Update(&hands, 0.0f, 3200);
 	Check(wish.down == Bit(pad::kLeftStick), "the count wrapped: a press all the same");
 
-	hands.held = Held(act::kFire) | Held(act::kAimDownSights);
+	hands.held = Held(act::kFire) | Held(act::kJump);
 	wish = keys.Update(&hands, 0.0f, 4000);
-	Check(wish.down == (Bit(pad::kRightTrigger) | Bit(pad::kLeftTrigger)), "held: down");
+	Check(wish.down == (Bit(pad::kRightTrigger) | Bit(pad::kA)), "held: down");
 	hands.held = Held(act::kFire);
 	wish = keys.Update(&hands, 0.0f, 4010);
 	Check(wish.down == Bit(pad::kRightTrigger), "let go: up, the other stays");
@@ -95,6 +95,34 @@ void Keys() {
 	wish = keys.Update(&hands, 0.0f, 5300);
 	Check(wish.down == 0, "both over: up");
 
+	std::printf("The aim's key over a gap\n");
+	Check(ReleaseDelayMs(act::kAimDownSights) == kAimReleaseMs && ReleaseDelayMs(act::kFire) == 0 && ReleaseDelayMs(act::kJump) == 0 &&
+	          ReleaseDelayMs(-1) == 0,
+	      "only the aim's key waits before it comes up");
+	hands.held = Held(act::kAimDownSights);
+	wish = keys.Update(&hands, 0.0f, 6000);
+	Check(wish.down == Bit(pad::kLeftTrigger), "the sight at the eye: the left trigger");
+	hands.held = 0;
+	wish = keys.Update(&hands, 0.0f, 6030);
+	Check(wish.down == Bit(pad::kLeftTrigger), "the sight off the eye for a moment - a shot's kick: still down");
+	hands.held = Held(act::kAimDownSights);
+	wish = keys.Update(&hands, 0.0f, 6080);
+	hands.held = 0;
+	wish = keys.Update(&hands, 0.0f, 6080 + kAimReleaseMs - 1);
+	Check(wish.down == Bit(pad::kLeftTrigger), "back and off again: the wait counts from when it was last there");
+	wish = keys.Update(&hands, 0.0f, 6080 + kAimReleaseMs);
+	Check(wish.down == 0, "off for the whole wait: up");
+	wish = keys.Update(&hands, 0.0f, 6080 + 3 * kAimReleaseMs);
+	Check(wish.down == 0, "and stays up");
+	hands.held = Held(act::kAimDownSights);
+	keys.Update(&hands, 0.0f, 7000);
+	wish = keys.Update(nullptr, 0.0f, 7010);
+	Check(wish.down == 0, "no hands any more: up at once");
+	hands.held = 0;
+	wish = keys.Update(&hands, 0.0f, 7020);
+	Check(wish.down == 0, "and not down again when the hands are back");
+
+	std::printf("The pad's keys of a tick, on\n");
 	hands.presses[act::kMelee] = 1;
 	wish = keys.Update(&hands, 0.0f, 0xFFFFFFF0u);
 	Check(wish.down == Bit(pad::kX), "a pulse begun just before the clock wraps");
@@ -142,6 +170,10 @@ void Stick() {
 	Check(!AxisGoes(0.0f, 0.0f), "an axis at rest that was at rest: not sent, the game's own input stands");
 	Check(AxisGoes(0.5f, 0.0f) && AxisGoes(0.5f, 0.5f), "an axis pushed: sent every tick");
 	Check(AxisGoes(0.0f, 0.5f), "let go: its rest is sent once");
+
+	Check(TriggerAxis(Bit(pad::kLeftTrigger), pad::kLeftTrigger) == 1.0f && TriggerAxis(Bit(pad::kLeftTrigger), pad::kRightTrigger) == 0.0f &&
+	          TriggerAxis(0, pad::kLeftTrigger) == 0.0f,
+	      "a trigger is a key and an axis, as a pad gives both: pulled through while its key is down");
 }
 
 void Changes() {

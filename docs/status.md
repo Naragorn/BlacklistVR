@@ -75,7 +75,7 @@ How it is built: docs/architecture.md, "The framework's runtime in SteamVR's pla
 | --- | --- | --- |
 | 0 | The framework's runtime shows the game's two pictures | built; measured on the emulated headset at the start screen (below) |
 | 1 | First person with the runtime's body and hands, Sam hidden | measured on the emulated headset in the mission (below): Sam and what he carries are gone, the runtime's body and hands are drawn; menus, films and the HUD are the runtime's panels. Open: where the body stands against the ground, a real headset |
-| 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | the controllers reach the game as a gamepad, measured on the emulated headset in the mission (below): walking, turning, the menu in both views, shots in third person. Not started: a shot in first person and a gun in the hand, back to third person for what the game animates |
+| 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | the controllers reach the game as a gamepad, measured on the emulated headset in the mission (below): walking, turning, the menu in both views, shots in third person; a pistol in the hand in first person that fires the game's gun along its own line (below). Open: the pistol is not drawn, the game does not aim with it, its rounds are not the game's. Not started: back to third person for what the game animates |
 | 3 | The game's own gun models, a rig a weapon, collision | not started |
 
 **Measured** (run `win-chasm`, 2026-12-02, 17:50, Windows, the framework's runtime at
@@ -192,6 +192,52 @@ that says it came after them). The test for
 `vr/HandInput.h` was written before the header and never ran red - it could not be
 built without it.
 
+**The gun in the hand** (runs `win-chasm-gun`, 2026-12-02, 20:22 to 21:13, the emulated
+headset's script `tools/chasm/mission-gun.toml`; no gamepad at the PC; the numbers are
+the run of 21:13's where no other is named). In first person the runtime's right hand
+takes a pistol from the holster at the right hip, and its shots are the game's
+(docs/architecture.md, "The gun in the hand"). Before: the right trigger in first
+person was the pad's A and no shot (the last row of the table above).
+
+| What the emulated right hand did | What the runtime and the game did | Read from |
+| --- | --- | --- |
+| F8: first person | the pistol is registered 0.01 s after the figure is hidden: "in its holster (registration 1, 15 round(s))" | the log |
+| To the right hip, the grip closed | "in the right hand"; from then the game is told the gun's line | the log |
+| The trigger three times; once with the gun 30 degrees to the right; once with the sight at the eye | five shots counted, the runtime's magazine from 15 to 10; five presses of the pad's right trigger of 83 to 100 ms; the game's magazine from 19 to 14 | the log; `first-person-before-the-gun.png`, `after-the-gun.png` |
+| The gun 30 degrees to the right, the head straight | the game is told yaw 23136 to 23150 between the shots, its camera stays at 17667: 5469 to 5483 units, 30.0 to 30.1 degrees | the log |
+| At each shot | the game is told the line of before it, 0.00 to 0.32 degrees up; the runtime's own was up to 1.4 degrees above it in the same tick and 8.2 to 9.5 degrees up when the game's trigger was up again, 109 to 125 ms later | the log |
+| The sight at the right eye for 4.8 s, a shot within | the pad's left trigger down for 4.77 s, as key D3h and axis E8h, through the shot (without the wait of 250 ms it came up for 51 ms at the shot, run of 20:22). **The game does not aim**: its camera stays in mode 10 | the log |
+| F8: third person | "the runtime's hands get no gun"; the game is told where the head looks again | the log |
+
+No shot was counted when the pistol was registered or taken, and none without a pull.
+
+Not measured, not there:
+
+- **The pistol is not drawn.** The runtime draws no gun of a game's, and the game's own
+  is hidden with Sam. The hand closes round nothing; the captures show the gun's box
+  only because the runtime drew its colliders (`RUSTVR_DEBUG_COMBAT=1`).
+- **Where a bullet goes.** No run read a hit. The game is told a direction; the shot
+  still leaves from where the game's own gun and camera are, not from the muzzle in
+  the hand.
+- **The game does not aim.** A stand-in pad's left trigger takes the camera to mode 11
+  (`win-closer-state`); the same key and axis given without a pad do not, with the
+  camera at rest (kind 4, mode 0; runs of 20:32 and 20:42) and in its walking state
+  (kind 2, mode 10; runs of 21:00 and 21:13). Why is not known yet.
+- **The rounds are two counts.** The runtime's magazine holds 15 and fills from its own
+  pouches without end; the game's held 19. An empty magazine in the hand fires nothing
+  though the game has rounds, and the other way round the trigger clicks in the game.
+- A reload: a magazine seated is a press of the game's reload key in the unit test
+  only; the script seats none.
+- Which of the game's weapons fires is whatever Sam holds - the pistol at this
+  checkpoint. A change of weapon does not change the gun in the hand.
+- What else the game picks by its camera's look (a thing to use, a mark) goes by the
+  gun while it is held. Walking with the gun pointed aside. Both not run.
+- The green line in `gun-turned.png`: whose it is was not found out.
+- The frames in which the gun comes to the hand and leaves it.
+- The tests: `tests/HandGunTest.cpp` was written before `vr/HandGun.h` and its first
+  version never ran red (it could not be built without the header). The line kept
+  through a shot ran red against a stub that kept nothing (4 checks), then green.
+
 **Not measured, not seen:**
 
 - A real headset, and SteamVR's or any other real OpenXR runtime.
@@ -236,11 +282,9 @@ built without it.
   with the world behind it (`09-t0270.png` of 19:18).
 - The plugin does not start the runtime. `rustvr-play.exe` has to run before the
   game, or the game runs flat (the log says why).
-- No shot in first person. With its own body in the world the framework keeps the
-  trigger for its own hands and guns, and the game's gun is no object of the
-  runtime's yet: it is hidden with Sam, and nothing fires it. In third person the
-  controllers play the game as a gamepad does, without a button for aiming, cover,
-  marking and executing.
+- The gun in the hand is a first step ("The gun in the hand" above): not drawn, no
+  aim of the game's, rounds of its own. In third person the controllers play the game
+  as a gamepad does, without a button for aiming, cover, marking and executing.
 - Sam has no shadow in first person, and the runtime's body casts none: the game
   knows nothing of it.
 - The view stands 0.5 m over the middle of Sam's body and 0.15 m ahead, by two

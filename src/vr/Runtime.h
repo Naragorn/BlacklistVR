@@ -83,6 +83,9 @@ bool RuntimeActive();
 bool RuntimeHands(chasm::LinkHands& hands, float& turnTotal);
 // The turning the game has answered for, told to the runtime with its state.
 void NoteTurnApplied(float total);
+// The gun the runtime's hands have (vr/HandGun.h). False with OpenVR, and
+// while the framework's runtime has no gun of the game's in its world.
+bool RuntimeGun(chasm::LinkGun& gun);
 RuntimeKind ActiveRuntime();
 const HeadsetInfo& Headset();
 

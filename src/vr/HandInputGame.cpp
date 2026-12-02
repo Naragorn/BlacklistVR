@@ -8,6 +8,7 @@
 #include "core/Log.h"
 #include "game/EngineLayout.h"
 #include "vr/GazeHooks.h"
+#include "vr/HandGun.h"
 #include "vr/HandInput.h"
 #include "vr/Runtime.h"
 
@@ -23,6 +24,8 @@ using JoyAxisFn = void(__thiscall*)(void* viewport, void* input, int key, float 
 JoyAxisFn g_joyAxis = nullptr;
 
 HandKeys g_keys;
+GunKeys g_gun;
+SteadyAim g_steady;
 TurnLedger g_turn;
 PadWish g_last;
 DWORD g_lastTick = 0;
@@ -64,19 +67,56 @@ void SayWalk(const PadWish& wish, void* figure) {
 	         heading);
 }
 
-// The left stick's axes, as the game's input update hands a pad's on: every
-// tick while pushed, and its rest once.
-void GiveStick(void* viewport, const PadWish& wish, float seconds) {
+// The gun's account in the log: when the runtime has it, where it is, and
+// every shot it counts (the first few dozen).
+void SayGun(const chasm::LinkGun* gun) {
+	static bool s_there = false;
+	static UInt32 s_where = 0, s_shots = 0, s_rounds = 0, s_said = 0;
+	if ((gun != nullptr) != s_there) {
+		s_there = gun != nullptr;
+		s_where = ~0u;
+		s_shots = gun != nullptr ? gun->shots : 0;
+		s_rounds = gun != nullptr ? gun->rounds : 0;
+		BLVR_LOG(s_there ? "Gun: the runtime has the game's pistol in its world" : "Gun: the runtime has no gun of the game's");
+	}
+	if (gun == nullptr) {
+		return;
+	}
+	const UInt32 where = gun->flags & (chasm::kGunHeldLeft | chasm::kGunHeldRight | chasm::kGunHolstered);
+	if (where != s_where) {
+		s_where = where;
+		BLVR_LOG("Gun: %s (registration %u, %u round(s) in its magazine)",
+		         (where & chasm::kGunHeldRight) != 0  ? "in the right hand"
+		         : (where & chasm::kGunHeldLeft) != 0 ? "in the left hand"
+		         : (where & chasm::kGunHolstered) != 0 ? "in its holster"
+		                                              : "in no hand and no holster",
+		         gun->generation, gun->rounds);
+	}
+	if ((gun->shots != s_shots || gun->rounds != s_rounds) && s_said < 60) {
+		++s_said;
+		BLVR_LOG("Gun: the runtime counts %u shot(s), %u round(s) in the magazine (before: %u, %u)", gun->shots, gun->rounds, s_shots,
+		         s_rounds);
+	}
+	s_shots = gun->shots;
+	s_rounds = gun->rounds;
+}
+
+// The left stick's axes and the triggers', as the game's input update hands a
+// pad's on: every tick while pushed, and its rest once.
+void GiveAxes(void* viewport, const PadWish& wish, float seconds) {
 	void* input = Field<void*>(viewport, game::kViewportInput);
 	if (g_joyAxis == nullptr || input == nullptr) {
 		return;
 	}
-	if (AxisGoes(wish.strafe, g_last.strafe)) {
-		g_joyAxis(viewport, input, static_cast<int>(pad::kLeftStickX), wish.strafe, seconds);
-	}
-	if (AxisGoes(wish.forward, g_last.forward)) {
-		g_joyAxis(viewport, input, static_cast<int>(pad::kLeftStickY), wish.forward, seconds);
-	}
+	const auto give = [&](UInt32 key, float now, float last) {
+		if (AxisGoes(now, last)) {
+			g_joyAxis(viewport, input, static_cast<int>(key), now, seconds);
+		}
+	};
+	give(pad::kLeftStickX, wish.strafe, g_last.strafe);
+	give(pad::kLeftStickY, wish.forward, g_last.forward);
+	give(pad::kLeftTriggerAxis, TriggerAxis(wish.down, pad::kLeftTrigger), TriggerAxis(g_last.down, pad::kLeftTrigger));
+	give(pad::kRightTriggerAxis, TriggerAxis(wish.down, pad::kRightTrigger), TriggerAxis(g_last.down, pad::kRightTrigger));
 }
 
 }  // namespace
@@ -101,14 +141,20 @@ SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure) {
 	const DWORD now = GetTickCount();
 	const float seconds = g_lastTick != 0 ? static_cast<float>(now - g_lastTick) / 1000.0f : 0.0f;
 	g_lastTick = now;
-	const PadWish wish = g_keys.Update(given ? &hands : nullptr, headRight, now);
+	PadWish wish = g_keys.Update(given ? &hands : nullptr, headRight, now);
+	// The gun in the hand: a shot the runtime counts is the game's trigger,
+	// a magazine seated its reload (vr/HandGun.h).
+	chasm::LinkGun gun;
+	const bool armed = given && RuntimeGun(gun);
+	wish.down |= g_gun.Update(armed ? &gun : nullptr, now);
+	SayGun(armed ? &gun : nullptr);
 	KeyChange changes[pad::kCount];
 	const UInt32 count = KeyChanges(g_last.down, wish.down, changes);
 	for (UInt32 i = 0; i < count; ++i) {
 		GiveKey(viewport, changes[i].key, changes[i].down);
 	}
 	SayKeys(changes, count);
-	GiveStick(viewport, wish, seconds > 0.1f ? 0.1f : seconds);
+	GiveAxes(viewport, wish, seconds > 0.1f ? 0.1f : seconds);
 	SayWalk(wish, figure);
 	g_last = wish;
 	if (!given) {
@@ -118,6 +164,54 @@ SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure) {
 	const SInt32 turn = g_turn.Step(turnTotal);
 	NoteTurnApplied(g_turn.Applied());
 	return turn;
+}
+
+namespace {
+
+// How far a line points upwards, in degrees.
+float DegreesUp(const Pose& line) { return std::asin(-line.back.y) * 57.29578f; }
+
+// What keeping the line through a shot does, in the log: the line kept and
+// the runtime's own when a shot is counted, and the runtime's own when the
+// kept one is let go (the first dozen shots).
+void SaySteady(bool holding, const Pose& kept, const Pose& own) {
+	static bool s_holding = false;
+	static UInt32 s_said = 0, s_began = 0;
+	if (holding == s_holding) {
+		return;
+	}
+	s_holding = holding;
+	if (s_said >= 24) {
+		return;
+	}
+	++s_said;
+	if (holding) {
+		s_began = GetTickCount();
+		BLVR_LOG("Gun: a shot - the game is told the gun's line of before it, %.2f degrees up; the runtime's is at %.2f now", DegreesUp(kept),
+		         DegreesUp(own));
+	} else {
+		BLVR_LOG("Gun: the game's trigger is up after %u ms - the gun's line as it is again, %.2f degrees up", GetTickCount() - s_began,
+		         DegreesUp(own));
+	}
+}
+
+}  // namespace
+
+bool GunAimNow(Pose& pose) {
+	chasm::LinkHands hands;
+	float turnTotal = 0.0f;
+	Pose line;
+	if (!RuntimeHands(hands, turnTotal) || !GunAimPose(hands, line)) {
+		g_steady.Forget();
+		SaySteady(false, line, line);
+		return false;
+	}
+	// Through a shot the line of before it (vr/HandGun.h, SteadyAim). Without
+	// the gun's own state there is no count to go by: the line as it is.
+	chasm::LinkGun gun;
+	pose = RuntimeGun(gun) ? g_steady.Step(line, gun.shots, gun.generation, g_gun.Busy()) : line;
+	SaySteady(g_steady.Holding(), pose, line);
+	return true;
 }
 
 }  // namespace blvr::vr

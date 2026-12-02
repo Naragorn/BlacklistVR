@@ -34,6 +34,11 @@ constexpr UInt32 kA = 0xC8, kB = 0xC9, kX = 0xCA, kY = 0xCB, kLeftShoulder = 0xC
                  kStart = 0xCF, kLeftStick = 0xD0, kRightStick = 0xD1, kRightTrigger = 0xD2, kLeftTrigger = 0xD3, kUp = 0xD4,
                  kRight = 0xD5, kDown = 0xD6, kLeft = 0xD7;
 constexpr UInt32 kLeftStickX = 0xE0, kLeftStickY = 0xE1;
+// The triggers as axes, which a pad gives beside their keys (READ: the
+// game's input update, docs/engine.md). The left one is E8h (MEASURED: the
+// stand-in pad's left trigger pulled, the game got E8h - run
+// win-closer-state), which leaves E3h for the right (DERIVED).
+constexpr UInt32 kLeftTriggerAxis = 0xE8, kRightTriggerAxis = 0xE3;
 }  // namespace pad
 
 // The pad's key for an action, 0 for none. What the game does with each
@@ -101,6 +106,14 @@ inline bool IsHeld(int action) {
 	}
 }
 
+// How long a held action's key stays down after the hand stops holding it.
+// Only the aim's: the framework says "the sight is at the eye" from where the
+// gun is, and a shot's kick takes it off the eye for a few frames (MEASURED:
+// 50 ms, docs/status.md) - the game's aim would end and begin again.
+constexpr UInt32 kAimReleaseMs = 250;
+
+inline UInt32 ReleaseDelayMs(int action) { return action == act::kAimDownSights ? kAimReleaseMs : 0; }
+
 // How long a press holds its key down (the framework's own adapter kit holds
 // one 0.12 s for a game that asks its keys' state; READ: its actions.rs).
 constexpr UInt32 kPulseMs = 120;
@@ -124,8 +137,9 @@ public:
 		PadWish wish;
 		if (hands == nullptr) {
 			known_ = false;
-			for (bool& pulsing : pulsing_) {
-				pulsing = false;
+			for (UInt32 index = 0; index < pad::kCount; ++index) {
+				pulsing_[index] = false;
+				lingering_[index] = false;
 			}
 			return wish;
 		}
@@ -140,6 +154,12 @@ public:
 			if (IsHeld(action)) {
 				if ((hands->held >> action) & 1u) {
 					wish.down |= 1u << index;
+					lingering_[index] = ReleaseDelayMs(action) != 0;
+					heldLast_[index] = nowMs;
+				} else if (lingering_[index] && nowMs - heldLast_[index] < ReleaseDelayMs(action)) {
+					wish.down |= 1u << index;
+				} else if (ReleaseDelayMs(action) != 0) {
+					lingering_[index] = false;
 				}
 			} else if (pressed) {
 				pulsing_[index] = true;
@@ -178,12 +198,18 @@ private:
 	UInt16 seen_[act::kCount] = {};
 	bool pulsing_[pad::kCount] = {};
 	UInt32 pulseBegan_[pad::kCount] = {};
+	bool lingering_[pad::kCount] = {};  // a key that waits before it comes up was held (ReleaseDelayMs)
+	UInt32 heldLast_[pad::kCount] = {};
 };
 
 // Whether an axis is given to the game this tick: while it is pushed, and
 // once more when it is let go. An axis at rest is left alone - the player's
 // own pad or keys may be moving the figure.
 inline bool AxisGoes(float now, float last) { return now != 0.0f || last != 0.0f; }
+
+// A trigger's axis for the pad's keys of a tick: pulled through while the
+// trigger's key is down. A pad gives the game both, the key and the axis.
+inline float TriggerAxis(UInt32 down, UInt32 key) { return ((down >> (key - pad::kFirst)) & 1u) != 0 ? 1.0f : 0.0f; }
 
 // The key events between one tick's pad and the next: those that come up
 // first, then those that go down, each in the keys' order.

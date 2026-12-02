@@ -393,12 +393,36 @@ seam is `vr/Runtime.h`, which both runtimes stand behind.
   With its own body in the world (first person) the framework keeps the trigger and
   the gun's buttons for its own hands and guns (READ: `mechanics.rs`, `rig_mode`).
   The game then gets walking, turning, crouching, the menu and - from an empty hand's
-  trigger - "use", and no shot: for that the gun has to be an object of the runtime's
-  that the hand holds.
+  trigger - "use". A shot comes from a gun the hand holds:
+- **The gun in the hand.** While the runtime's own body is wanted, the link registers
+  a pistol with the runtime as an object of the game's, in the holster at the right
+  hip, and a magazine template with it (`chasm/src/gun.rs`; `blvr_chasm_gun`, the
+  link's ABI is 3). The pistol is described by hand - no model and no rig of the
+  game's is extracted - and the runtime draws none of it (READ: its
+  `held_objects.rs`). The hand draws it with the grip; the runtime counts its shots
+  and gives its state back (`blvr_chasm_gun_state`). The plugin makes the game's
+  input of that (`vr/HandGun.h`, called from `vr/HandInputGame.cpp`):
+  - *A shot.* Every shot the runtime counts is a press of the pad's right trigger,
+    80 ms down and 80 ms up before the next; at most four wait. A count seen first,
+    a gun registered anew and a count that fell fire nothing.
+  - *A magazine seated* (the rounds in the gun rose) is a press of the pad's right
+    stick, the game's reload.
+  - *The aim.* While a gun is in the hand the game is told its camera looks along the
+    gun's line, level across, in the head's place (`GazeTick.aim`). The eyes'
+    pictures, the walking direction and the HUD's stage stay with the head. From a
+    shot counted until the game's trigger is up again the game is told the line of
+    the tick before the shot (`SteadyAim`): the runtime kicks the gun with the shot,
+    and the game fires on the press it gets for it.
+  - *The sight at the eye* is the framework's "aim down sights", held: the pad's left
+    trigger, as its key and its axis, kept down 250 ms over a gap - a shot's kick
+    takes the sight off the eye for a moment.
+  The gun goes with the runtime's body (third person): the table of objects is
+  written empty.
 
-Not there yet, each named in docs/status.md: the laser moves nothing in the game; no
-shot in first person, no gun in the hand; the HUD is one panel, not in pieces; the
-plugin does not start the runtime, which has to run before the game.
+Not there yet, each named in docs/status.md: the laser moves nothing in the game; the
+gun in the hand is not drawn, its rounds are the runtime's own count, and the left
+trigger does not make the game aim; the HUD is one panel, not in pieces; the plugin
+does not start the runtime, which has to run before the game.
 
 ## The settings from outside
 

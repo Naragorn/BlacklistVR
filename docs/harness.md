@@ -92,10 +92,14 @@ python tools/blvr-run-win.py --name win-chasm --chasm D:\Modding\BlacklistVR-dep
   `chasm/captures/NN-name.png` is what both eyes of a headset would show, `_raw.png`
   what the runtime submitted, `.toml` the numbers.
 - `--chasm-script FILE` moves the head and the hands (the framework's script format).
-  Without it the head stands still at 1.7 m. `tools/chasm/` has three for a run into
+  Without it the head stands still at 1.7 m. `tools/chasm/` has four for a run into
   the mission: `mission-look.toml` (the head and a hand, for the pictures),
   `mission-hands.toml` and `mission-hands-head.toml` (sticks, triggers and buttons,
-  for what reaches the game).
+  for what reaches the game) and `mission-gun.toml` (the pistol drawn from the hip
+  and fired; its head says which keys the run needs).
+- The runtime gets the environment of the shell the run is started from. With
+  `RUSTVR_DEBUG_COMBAT=1` set there it draws its colliders over the picture - the
+  only way to see the gun in the hand, which nothing draws yet.
 - The PC's implicit OpenXR API layers are switched off for the runtime's process, by
   the switch each layer's manifest names. Measured 2026-12-02: with the OpenXR
   Toolkit's layer in, `rustvr-play` ends with an access violation at address 0 in its

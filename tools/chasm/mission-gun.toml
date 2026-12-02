@@ -1,0 +1,171 @@
+# The emulated headset's script for a run into the mission with the gun in the hand
+# (rustvr-xrsim; the framework's docs/XRSIM.md): in first person the right hand takes the
+# pistol from the holster at the right hip, fires three times, turns the gun 30 degrees
+# to the right and fires, lifts its sight to the eye and fires.
+#
+#   tools\blvr-run-win.py --chasm <release folder> --chasm-script tools\chasm\mission-gun.toml ...
+#
+# The keys into the mission as for mission-look.toml, F8 at 400 (first person: it falls
+# at about 410 of the script's clock, and the pistol is registered then) and F8 again at
+# 432 (third person: the pistol goes), --seconds 470. With RUSTVR_DEBUG_COMBAT=1 in the
+# environment the runtime draws its colliders over the picture - the gun's box among
+# them, which nothing else shows: the runtime draws no gun of a game's.
+#
+# A hand's place is [right, up, forward] in metres from the head. The holster's zone is
+# 13 cm round a point 19 cm to the right of the eyes and 55 cm below them (READ: the
+# framework's rig/zones.rs, for eyes at 1.70 m).
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+
+# A few steps forward first, still in third person: after the mission's entry the
+# game's camera rests behind the figure (kind 4, mode 0) and goes to its walking state
+# (kind 2, mode 10) about 1.4 s after the stick is pushed (MEASURED: runs
+# win-chasm-hands). In its rest the left trigger made the game aim in no run.
+[[key]]
+t = 403
+left = { stick = [0, 0] }
+[[key]]
+t = 403.01
+left = { stick = [0, 1] }
+[[key]]
+t = 405.5
+left = { stick = [0, 1] }
+[[key]]
+t = 405.51
+left = { stick = [0, 0] }
+
+[[capture]]
+t = 413
+name = "first-person-before-the-gun"
+
+# To the holster, close the hand, lift the gun before the body.
+[[key]]
+t = 414
+right = { pos = [0.2, -0.55, 0.25], yaw = 0, pitch = 0, squeeze = 0, trigger = 0 }
+[[key]]
+t = 415
+right = { pos = [0.19, -0.55, 0.0] }
+[[key]]
+t = 415.5
+right = { squeeze = 0 }
+[[key]]
+t = 415.52
+right = { squeeze = 1 }
+[[key]]
+t = 416.5
+right = { pos = [0.19, -0.55, 0.0] }
+[[key]]
+t = 417.5
+right = { pos = [0.15, -0.25, 0.40] }
+
+[[capture]]
+t = 418.2
+name = "gun-drawn"
+
+# Three shots.
+[[key]]
+t = 419
+right = { trigger = 0 }
+[[key]]
+t = 419.02
+right = { trigger = 1 }
+[[key]]
+t = 419.2
+right = { trigger = 1 }
+[[key]]
+t = 419.22
+right = { trigger = 0 }
+[[key]]
+t = 419.6
+right = { trigger = 0 }
+[[key]]
+t = 419.62
+right = { trigger = 1 }
+[[key]]
+t = 419.8
+right = { trigger = 1 }
+[[key]]
+t = 419.82
+right = { trigger = 0 }
+[[key]]
+t = 420.2
+right = { trigger = 0 }
+[[key]]
+t = 420.22
+right = { trigger = 1 }
+[[key]]
+t = 420.4
+right = { trigger = 1 }
+[[key]]
+t = 420.42
+right = { trigger = 0 }
+
+# The gun 30 degrees to the right, a shot, and back.
+[[key]]
+t = 422
+right = { yaw = 0 }
+[[key]]
+t = 423
+right = { yaw = 30 }
+[[key]]
+t = 424
+right = { trigger = 0 }
+[[key]]
+t = 424.02
+right = { trigger = 1 }
+[[key]]
+t = 424.2
+right = { trigger = 1 }
+[[key]]
+t = 424.22
+right = { trigger = 0 }
+
+[[capture]]
+t = 424.6
+name = "gun-turned"
+
+[[key]]
+t = 425.5
+right = { yaw = 30 }
+[[key]]
+t = 426.5
+right = { yaw = 0 }
+
+# The sight to the right eye, a shot, and down again.
+[[key]]
+t = 427
+right = { pos = [0.15, -0.25, 0.40] }
+[[key]]
+t = 428
+right = { pos = [0.04, -0.07, 0.38] }
+[[key]]
+t = 429.5
+right = { trigger = 0 }
+[[key]]
+t = 429.52
+right = { trigger = 1 }
+[[key]]
+t = 429.7
+right = { trigger = 1 }
+[[key]]
+t = 429.72
+right = { trigger = 0 }
+
+[[capture]]
+t = 430.2
+name = "gun-at-the-eye"
+
+[[key]]
+t = 431
+right = { pos = [0.04, -0.07, 0.38] }
+[[key]]
+t = 432
+right = { pos = [0.15, -0.25, 0.40] }
+
+[[capture]]
+t = 434
+name = "after-the-gun"
