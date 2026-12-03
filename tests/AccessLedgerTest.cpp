@@ -3,6 +3,7 @@
 // table of who touched the watched fields.
 
 #include <cstdio>
+#include <cstring>
 
 #include "probe/AccessLedger.h"
 
@@ -52,6 +53,42 @@ void TestTargets() {
 	Check(ParseWatch("camera", targets) == 0 && ParseWatch("", targets) == 0 && ParseWatch(nullptr, targets) == 0,
 	      "no offset, nothing: nothing is watched");
 	Check(ParseWatch("camera+0", targets) == 1 && targets[0].offset == 0, "an offset of nothing is the object's start");
+
+	// A place the value search found (probe/ValueSearch.h): which of them, and
+	// an offset from it.
+	Check(ParseWatch("found+0", targets) == 1 && targets[0].holder == WatchHolder::Found && targets[0].index == 0 &&
+	          targets[0].offset == 0,
+	      "the first place found");
+	Check(ParseWatch("found1+4, FOUND15+0,camera+70", targets) == 3 && targets[0].index == 1 && targets[0].offset == 4 &&
+	          targets[1].holder == WatchHolder::Found && targets[1].index == 15 && targets[2].holder == WatchHolder::Camera &&
+	          targets[2].index == 0,
+	      "the second and the sixteenth place, beside a field of the camera");
+	Check(ParseWatch("found63+0", targets) == 1 && targets[0].index == 63, "the last place kept");
+	Check(ParseWatch("found64+0,found100+0,foundx+0,found-1+0,found1", targets) == 0,
+	      "a place past those kept, or no number: left out");
+	char name[16];
+	WatchTarget target;
+	target.holder = WatchHolder::Found;
+	target.index = 12;
+	Check(std::strcmp(TargetName(target, name, sizeof(name)), "found12") == 0, "the name of a place found carries its number");
+	target.holder = WatchHolder::Figure;
+	Check(std::strcmp(TargetName(target, name, sizeof(name)), "figure") == 0, "another's is its holder's");
+}
+
+void TestEnd() {
+	std::printf("When the watch ends\n");
+	UInt32 left = 2;
+	Check(!WatchEndsNow(left, 1000, 0, false) && left == 1, "a tick of two: one left");
+	Check(WatchEndsNow(left, 1016, 0, false) && left == 0, "the last tick ends it");
+	left = 500;
+	Check(!WatchEndsNow(left, 64000, 66000, true) && left == 499, "before the second it ends at: on");
+	Check(WatchEndsNow(left, 66000, 66000, true), "at that second: over, ticks left or not");
+	Check(WatchEndsNow(left, 66017, 66000, true), "past it: over");
+	left = 500;
+	Check(!WatchEndsNow(left, 0xFFFFFF00u, 0x100u, true), "the clock about to turn over: not yet");
+	Check(WatchEndsNow(left, 0x200u, 0x100u, true), "turned over and past it: over");
+	left = 0;
+	Check(WatchEndsNow(left, 1000, 0, false), "no ticks asked for: the first tick ends it");
 }
 
 void TestLedger() {
@@ -87,6 +124,7 @@ void TestLedger() {
 int main() {
 	TestRegisters();
 	TestTargets();
+	TestEnd();
 	TestLedger();
 	if (g_failures != 0) {
 		std::printf("%d check(s) failed\n", g_failures);

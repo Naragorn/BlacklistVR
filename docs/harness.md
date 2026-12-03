@@ -91,6 +91,9 @@ picture of the game's window, a capture of both eyes as a headset would show the
 | `EyeCamera=0` | the eyes keep the game's camera (no head, no eye offset) |
 | `EyeProjection=0` | the eyes keep the game's projection |
 | `OpenVRLibrary=name.dll` | a stand-in runtime beside the plugin |
+| `ObjectDumpAtSecond=S`, `ObjectDumpCount=N`, `ObjectDumpEverySeconds=E` | the memory of the player's controller, figure, the weapon in its hand, its inventory, the camera's actor and the camera written N times (`object-<n>-<name>.bin`, `probe/ObjectDump.h`); `tools/countscan.py` finds in them the fields that count the run's shots or change between two dumps |
+| `WatchAtSecond=S`, `Watch=...`, `WatchTicks=N`, `WatchUntilSecond=U` | who reads and writes up to four fields, with the return addresses (`probe/AccessWatch.h`) |
+| `WatchFind=12,23` | the watch's `found`, `found1` ... places: where those 32-bit numbers stand one after the other in the game's memory - a count the game shows whose owner is not known yet |
 
 ## On Windows
 

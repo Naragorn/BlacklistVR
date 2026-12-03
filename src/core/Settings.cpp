@@ -158,6 +158,10 @@ void LoadSettings(Settings& out) {
 	out.watchAtSecond = ReadNumber(path, "Debug", "WatchAtSecond", out.watchAtSecond);
 	ReadText(path, "Debug", "Watch", out.watch, sizeof(out.watch));
 	out.watchTicks = ReadNumber(path, "Debug", "WatchTicks", out.watchTicks);
+	out.watchUntilSecond = ReadNumber(path, "Debug", "WatchUntilSecond", out.watchUntilSecond);
+	ReadText(path, "Debug", "WatchFind", out.watchFind, sizeof(out.watchFind));
+	ReadText(path, "Debug", "WatchFindThen", out.watchFindThen, sizeof(out.watchFindThen));
+	out.watchFindThenSecond = ReadNumber(path, "Debug", "WatchFindThenSecond", out.watchFindThenSecond);
 	out.objectDumpAtSecond = ReadNumber(path, "Debug", "ObjectDumpAtSecond", out.objectDumpAtSecond);
 	out.objectDumpCount = ReadNumber(path, "Debug", "ObjectDumpCount", out.objectDumpCount);
 	out.objectDumpEverySeconds = ReadNumber(path, "Debug", "ObjectDumpEverySeconds", out.objectDumpEverySeconds);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Types.h"
+#include "probe/ValueSearch.h"
 
 namespace blvr::probe {
 
@@ -67,12 +68,15 @@ inline UInt32 HexValue(const char* text) {
 }
 
 // Whose field: the player's camera object, the camera's actor, the player's
-// controller, or the player's figure (the actor the view is rendered for).
-enum class WatchHolder : UInt8 { Camera, Actor, Controller, Figure };
+// controller, the player's figure (the actor the view is rendered for), or a
+// place the value search found (probe/ValueSearch.h) - `index` says which of
+// them.
+enum class WatchHolder : UInt8 { Camera, Actor, Controller, Figure, Found };
 
 struct WatchTarget {
 	WatchHolder holder = WatchHolder::Camera;
 	UInt32 offset = 0;
+	UInt32 index = 0;
 };
 
 inline const char* HolderName(WatchHolder holder) {
@@ -81,13 +85,68 @@ inline const char* HolderName(WatchHolder holder) {
 	case WatchHolder::Actor: return "actor";
 	case WatchHolder::Controller: return "controller";
 	case WatchHolder::Figure: return "figure";
+	case WatchHolder::Found: return "found";
 	}
 	return "?";
 }
 
-// "camera+1534, figure+AC" as targets: a holder's name, a plus, an offset in
-// hexadecimal, separated by commas. What is not that is left out, as is a
-// fifth field. Returns how many were taken.
+// The holder's name for the log, a place found with its number: "camera",
+// "found3".
+inline const char* TargetName(const WatchTarget& target, char* out, UInt32 size) {
+	if (size == 0) {
+		return "";
+	}
+	const char* holder = HolderName(target.holder);
+	UInt32 n = 0;
+	for (; holder[n] != '\0' && n + 1 < size; ++n) {
+		out[n] = holder[n];
+	}
+	if (target.holder == WatchHolder::Found) {
+		char digits[10];
+		UInt32 count = 0;
+		UInt32 value = target.index;
+		do {
+			digits[count++] = static_cast<char>('0' + value % 10);
+			value /= 10;
+		} while (value != 0 && count < sizeof(digits));
+		while (count != 0 && n + 1 < size) {
+			out[n++] = digits[--count];
+		}
+	}
+	out[n] = '\0';
+	return out;
+}
+
+// "found", "found3": a place found and which of them (below the places the
+// search keeps); false for any other name.
+inline bool ParseFound(const char* name, UInt32& index) {
+	const char* known = "found";
+	UInt32 i = 0;
+	while (known[i] != '\0' && known[i] == name[i]) {
+		++i;
+	}
+	if (known[i] != '\0') {
+		return false;
+	}
+	UInt32 value = 0;
+	UInt32 digits = 0;
+	for (const char* at = name + i; *at != '\0'; ++at, ++digits) {
+		if (*at < '0' || *at > '9' || digits == 2) {
+			return false;
+		}
+		value = value * 10 + static_cast<UInt32>(*at - '0');
+	}
+	if (value >= kSearchMatches) {
+		return false;
+	}
+	index = value;
+	return true;
+}
+
+// "camera+1534, figure+AC, found1+4" as targets: a holder's name ("found" for
+// the first place found, "found1" for the second, up to "found63"), a plus, an
+// offset in hexadecimal, separated by commas. What is not that is left out, as
+// is a fifth field. Returns how many were taken.
 inline UInt32 ParseWatch(const char* text, WatchTarget* targets) {
 	UInt32 count = 0;
 	if (text == nullptr) {
@@ -116,6 +175,14 @@ inline UInt32 ParseWatch(const char* text, WatchTarget* targets) {
 		}
 		name[nameLength] = '\0';
 		offset[offsetLength] = '\0';
+		UInt32 index = 0;
+		if (plus && offsetLength != 0 && ParseFound(name, index)) {
+			targets[count].holder = WatchHolder::Found;
+			targets[count].offset = HexValue(offset);
+			targets[count].index = index;
+			++count;
+			continue;
+		}
 		const WatchHolder holders[4] = {WatchHolder::Camera, WatchHolder::Actor, WatchHolder::Controller, WatchHolder::Figure};
 		for (const WatchHolder holder : holders) {
 			const char* known = HolderName(holder);
@@ -126,12 +193,27 @@ inline UInt32 ParseWatch(const char* text, WatchTarget* targets) {
 			if (known[i] == '\0' && name[i] == '\0' && plus && offsetLength != 0) {
 				targets[count].holder = holder;
 				targets[count].offset = HexValue(offset);
+				targets[count].index = 0;
 				++count;
 				break;
 			}
 		}
 	}
 	return count;
+}
+
+// Whether the watch ends with the tick just counted: its ticks are used up
+// (each call takes one; none asked for ends it at the first), or the clock has
+// come to the moment it was to end at, where one was set. The clock is
+// GetTickCount's, which turns over every 49 days.
+inline bool WatchEndsNow(UInt32& ticksLeft, UInt32 now, UInt32 endAt, bool hasEnd) {
+	if (hasEnd && now - endAt < 0x80000000u) {
+		return true;
+	}
+	if (ticksLeft == 0) {
+		return true;
+	}
+	return --ticksLeft == 0;
 }
 
 constexpr UInt32 kAccessRows = 96;

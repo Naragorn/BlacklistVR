@@ -223,6 +223,14 @@ struct Settings {
 	UInt32 watchAtSecond = 0;
 	char watch[96] = "camera+1534";
 	UInt32 watchTicks = 3;
+	// The second the watch ends at even with ticks left. 0: its ticks alone.
+	UInt32 watchUntilSecond = 0;
+	// The numbers the watch's "found" places are searched for, "12,23"
+	// (probe/ValueSearch.h). Empty: none. And what they are to hold at a later
+	// second for a place to stay ("9,23"; empty: every place found stays).
+	char watchFind[96] = "";
+	char watchFindThen[96] = "";
+	UInt32 watchFindThenSecond = 0;
 	// The object dump (probe/ObjectDump.h): the memory of the player's
 	// controller, figure, camera actor and camera object at given times.
 	// 0: off.
