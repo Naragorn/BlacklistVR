@@ -1,6 +1,6 @@
 # Status
 
-As of 2026-12-02, 18:30. "Measured" means a harness run named here shows it (the runs
+As of 2026-12-03, 11:30. "Measured" means a harness run named here shows it (the runs
 lie under `artifacts/runs/<name>/`).
 
 **Seen in a headset seven times** (the player, Pimax Dream Air). 2026-11-27, 20:21: a
@@ -345,6 +345,32 @@ Not measured, not there:
 - The tests: `tests/HandGunTest.cpp` was written before `vr/HandGun.h` and its first
   version never ran red (it could not be built without the header). The line kept
   through a shot ran red against a stub that kept nothing (4 checks), then green.
+
+**Under Proton, on Linux** (2026-12-03, GE-Proton11-5: Wine 11.0, DXVK 3.0.2; the
+framework's programs and `blvr_chasm.dll` as built on Windows on 2026-12-02, the plugin
+built here; the emulated headset). Until this day the port had only run on Windows.
+
+| Step | What was met | Run |
+| --- | --- | --- |
+| The runtime alone | Started through `rustvr-xrsim run` it found no headset: "the loader was unable to find or load a runtime". The OpenXR loader does not read `XR_RUNTIME_JSON` in a process of high integrity, and under Wine every process is one (derived: with the emulated headset as the prefix's active runtime in the registry it runs). Then 120 frames a second and a capture | the probe (`tools/blvr-run.py --chasm` does the same since) |
+| The game beside it | The plugin finds the runtime, reads the headset and gets head poses; the runtime says "adapter connected". No picture: "opening shared texture ... by name on a helper device: Not implemented (0x80004001)" - DXVK's `OpenSharedResourceByName` is not implemented (the same text in DXVK 3.1.1's `d3d11.dll`) | `chasm-linux` |
+| With the kernel asked for the name's handle (`render/SharedByName.h`) | "the kernel has no handle for 'Local\RustVR_blvr_slot1_g1_eyeL_0' (status C0000034)": the texture has no name. The runtime's DXVK log: "Naming shared resources not supported", nine times - its share call failed and it fell back to sharing without a name. READ in DXVK 3.0.2's `d3d11_resource.cpp`: `CreateSharedHandle` hands the caller's SECURITY_ATTRIBUTES to the kernel as if it were the security descriptor itself; the runtime shares with security attributes (`crates/protocol/src/link.rs`, `Security::for_this_user`). Derived, not measured in Wine's own words: Wine refuses that descriptor | `chasm-linux-shared` |
+| The same, the runtime sharing without security attributes | "opened by the kernel's handle for its name - the device answers 00000000", "targets generation 1 (2460x2288 per eye)", "the runtime takes the eyes' pictures"; the runtime: "the game's picture is shown 8 ms after its frame". The start screen stands as the runtime's panel in both eyes (`chasm/captures/04-t0120.png`) | `chasm-linux-nosa` |
+| Into the mission (`[Debug] FrameMode=2`; in a window the Fusion Mod's Alt+Enter loop holds the start screen, 1000 requests in the run before) | The world in both eyes of the emulated headset, third person, Sam in it (`chasm/captures/04-t0120.png`); the game's ticks 96 to 120 a second (two renders of 2.7 and 2.5 ms), the runtime counts the game's pictures at 106 to 119 a second | `chasm-linux-mission` |
+
+**How the runtime shared without security attributes in those two runs is an experiment,
+not a fix:** a copy of `rustvr-play.exe` with one letter of its security descriptor's
+text changed, so that the text is refused and the runtime goes on without one (its own
+fallback). What is to take its place is open: the framework sharing without security
+attributes under Wine (a patch in `chasm/patches/` and a runtime built with it), or
+DXVK reading the descriptor out of the attributes (its fault; not reported). Opening by
+name through the kernel is the plugin's own, for as long as DXVK does not do it, and
+only where the device answers "not implemented" - never on Windows.
+
+Not done on Linux: first person, the hands, the gun (the runs above are third person,
+the head still); the eyes' order in the captures (`tools/blvr_eyes.py` measures with a
+PowerShell script); building `blvr_chasm.dll` or the framework here (no Rust toolchain
+for Windows targets on this machine).
 
 **Not measured, not seen:**
 

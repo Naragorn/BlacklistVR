@@ -56,7 +56,8 @@ cmake --build build-linux-clangcl
 
 The link to the Chasms VR Framework is built apart (Rust 1.99 with the target
 `i686-pc-windows-msvc`; the framework comes as a cargo git dependency pinned to a
-commit), on Windows, in `chasm/` (not tried from Linux):
+commit), on Windows, in `chasm/` (not set up on Linux: the Linux harness runs Windows
+builds brought over, docs/harness.md, "The Chasms VR Framework's runtime"):
 
 ```
 cargo test

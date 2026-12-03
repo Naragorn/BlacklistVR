@@ -6,6 +6,7 @@
 #include "core/Log.h"
 #include "platform/Paths.h"
 #include "render/OpaqueAlpha.h"
+#include "render/SharedByName.h"
 #include "render/TextureCopy.h"
 #include "vr/ChasmSpace.h"
 #include "vr/HandGun.h"
@@ -140,6 +141,8 @@ bool Attach(void* texture) {
 	if (g_attached || g_attachRefused) {
 		return g_attached;
 	}
+	// (Under Proton the device opens no shared texture by name: render/SharedByName.h.)
+	render::OpenByNameThroughKernel(render::DeviceOf(texture));
 	g_attached = g_api.attach(render::DeviceOf(texture)) != 0;
 	g_attachRefused = !g_attached;
 	BLVR_LOG(g_attached ? "Chasm: connecting on the game's device" : "Chasm: no adapter on the game's device - no pictures this session");
