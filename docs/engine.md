@@ -334,7 +334,11 @@ set again a second after the map was opened.
   log's "Camera:" lines against the pad's script). Kind 8, mode 249: the mission's
   entry over the fence, a shot the game directs - the controller's camera flag
   (+3A4h, bit 2) is not set in it. Kind 2, mode 10: standing and walking. Kind 2,
-  mode 11: aiming, from the left trigger's pull to its release. Kind 3, mode 384:
+  mode 11: aiming, from the left trigger's pull to its release. Kind 2, mode 2: crouching,
+  and mode 3 aiming from the crouch - the same step up by one, 0.22 s after the left
+  trigger's key and back 0.32 s after its release, as 10 to 11 standing (measured,
+  `chasm-linux-gun`: the Linux save's checkpoint has the figure crouched; the meaning
+  of 3 is derived from that, the plugin reads no mode's number). Kind 3, mode 384:
   behind a menu. Kind 4, mode 0 stands between any two others for 0.02 to 0.3 s,
   and after the entry it stays - the camera at rest behind the figure - until the
   stick is pushed (21 s in the run).

@@ -410,7 +410,7 @@ machine, it came every few seconds. No single frame of such a tick was looked at
 | The left stick forward, 2.5 s | the figure came 734 units |
 | To the right hip, the grip closed | "Gun: in the right hand" |
 | The trigger five times - three from the hip, one with the gun 30 degrees to the right, one with the sight at the eye | five shots counted, the runtime's magazine from 15 to 10; at each the aim's trace started 0.0 units from the gun's sight and struck 0.0 to 0.1 units off the gun's line |
-| The sight at the eye for 5.2 s | the pad's left trigger (D3h) down for that long; the camera's mode went from 0 to 3, not to the 11 of the Windows runs - there the figure stood in the open, here before a crate with a "restock" prompt after its 734 units. Not looked into |
+| The sight at the eye for 5.2 s | the pad's left trigger (D3h) down for that long; the camera's mode went from 2 to 3, 0.22 s after the key, and back to 2 0.32 s after its release. The Windows runs had 10 to 11 with the same times: there the figure stood, at the Linux save's checkpoint it crouches (mode 2). Derived: 3 is aiming from the crouch, and the game aims |
 | The pistol in the pictures | in the runtime's fist, the barrel ahead (`chasm/captures/gun-drawn.png`); out of the pictures for no tick (the link carried the gun's state twice) |
 
 Not done on Linux: the game's own magazine count against the shots, a reload, third
