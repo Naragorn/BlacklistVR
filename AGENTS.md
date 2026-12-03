@@ -56,20 +56,29 @@ cmake --build build-linux-clangcl
 
 The link to the Chasms VR Framework is built apart (Rust 1.99 with the target
 `i686-pc-windows-msvc`; the framework comes as a cargo git dependency pinned to a
-commit), on Windows, in `chasm/` (not set up on Linux: the Linux harness runs Windows
-builds brought over, docs/harness.md, "The Chasms VR Framework's runtime"):
+commit), in `chasm/`. On Windows:
 
 ```
 cargo test
 cargo build --release --target i686-pc-windows-msvc
 ```
 
+On Linux through `chasm/cross-linux.sh` (its top has the one-time setup: a Rust of its
+own under `~/tools/rust-win` and a 64-bit xwin sysroot; `cargo test` is not run there):
+
+```
+chasm/cross-linux.sh i686 build --release --target i686-pc-windows-msvc
+```
+
 `blvr_chasm.dll` goes beside `BlacklistVR.asi`. The plugin builds and runs without it;
 it is only loaded with `[VR] Runtime=Chasm`. The framework's own programs
 (`rustvr-play.exe`, `rustvr-xrsim.exe`) are built in a clone of it at the pinned commit,
 with the patches of `chasm/patches/` applied there first (each with git's apply), then
-`cargo build --release -p rustvr-runtime -p rustvr-xrsim`. Without them the runtime
-shows each eye the other eye's picture whenever it moves a picture (docs/status.md).
+`cargo build --release -p rustvr-runtime -p rustvr-xrsim` (on Linux: `chasm/cross-linux.sh
+x86_64 build --release --target x86_64-pc-windows-msvc -p rustvr-runtime -p rustvr-xrsim`
+in the clone). Without the first the runtime shows each eye the other eye's picture
+whenever it moves a picture; without the second its textures cannot be opened under
+Proton (docs/status.md).
 `tools/blvr_eyes.py RUN_DIR` says for every capture of a run whether the eyes' pictures
 are in order; the Windows harness runs it at the end of a `--chasm` run and fails the run
 on an exchanged one.

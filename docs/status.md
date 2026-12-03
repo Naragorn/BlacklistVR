@@ -358,19 +358,34 @@ built here; the emulated headset). Until this day the port had only run on Windo
 | The same, the runtime sharing without security attributes | "opened by the kernel's handle for its name - the device answers 00000000", "targets generation 1 (2460x2288 per eye)", "the runtime takes the eyes' pictures"; the runtime: "the game's picture is shown 8 ms after its frame". The start screen stands as the runtime's panel in both eyes (`chasm/captures/04-t0120.png`) | `chasm-linux-nosa` |
 | Into the mission (`[Debug] FrameMode=2`; in a window the Fusion Mod's Alt+Enter loop holds the start screen, 1000 requests in the run before) | The world in both eyes of the emulated headset, third person, Sam in it (`chasm/captures/04-t0120.png`); the game's ticks 96 to 120 a second (two renders of 2.7 and 2.5 ms), the runtime counts the game's pictures at 106 to 119 a second | `chasm-linux-mission` |
 
-**How the runtime shared without security attributes in those two runs is an experiment,
-not a fix:** a copy of `rustvr-play.exe` with one letter of its security descriptor's
-text changed, so that the text is refused and the runtime goes on without one (its own
-fallback). What is to take its place is open: the framework sharing without security
-attributes under Wine (a patch in `chasm/patches/` and a runtime built with it), or
-DXVK reading the descriptor out of the attributes (its fault; not reported). Opening by
-name through the kernel is the plugin's own, for as long as DXVK does not do it, and
-only where the device answers "not implemented" - never on Windows.
+In those two runs the runtime was an experiment: a copy of `rustvr-play.exe` with one
+letter of its security descriptor's text changed, so that it went on without one. In
+its place since 11:20 the same day: `chasm/patches/0002` - under Wine the framework
+shares a texture without security attributes (it knows Wine by ntdll's
+`wine_get_version`) - and a runtime built with both patches.
+
+| | The experiment (`chasm-linux-mission`) | The patched runtime (`chasm-linux-built`, 11:19 and 11:23) |
+| --- | --- | --- |
+| The runtime and `blvr_chasm.dll` | built on Windows on 2026-12-02, the runtime's text changed by hand | built on Linux from the pinned commit with `chasm/patches/` (`chasm/cross-linux.sh`) |
+| "opened by the kernel's handle for its name - the device answers 00000000" | yes | yes, in both runs |
+| "the runtime takes the eyes' pictures" | 8.3 s into the plugin's log | 7.9 s and 8.7 s |
+| The mission in both eyes of the emulated headset | yes | yes (`chasm/captures/`) |
+
+The game's ticks in the runs of 11:19 and 11:23 (55 to 71 a second, other sessions'
+builds ran beside them) say nothing against the 96 to 120 of the run before.
+
+The fault itself is DXVK's (`CreateSharedHandle`, still in its master of 2026-12-02)
+and is not reported: its issue form asks whoever reports to confirm that the text is
+not a language model's, so the report is the player's to write. Opening by name
+through the kernel is the plugin's own, for as long as DXVK does not do it, and only
+where the device answers "not implemented" - never on Windows.
 
 Not done on Linux: first person, the hands, the gun (the runs above are third person,
-the head still); the eyes' order in the captures (`tools/blvr_eyes.py` measures with a
-PowerShell script); building `blvr_chasm.dll` or the framework here (no Rust toolchain
-for Windows targets on this machine).
+the head still). A key tapped by the plugin (`[Debug] TapKeys=75:F8`) does not switch
+to first person - it goes past the plugin's own listening (run of 11:23: the key goes
+down and up, no "Figure:" line); `[VR] FirstPerson=1` from the start is the way to try.
+The eyes' order in the captures is not checked here (`tools/blvr_eyes.py` measures
+with a PowerShell script). `cargo test` in `chasm/` was not run on Linux.
 
 **Not measured, not seen:**
 
