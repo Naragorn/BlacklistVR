@@ -521,3 +521,80 @@ def chasm_missing(release_files: Iterable[str], headset: bool = False) -> List[s
     headset only the runtime is needed."""
     there = set(release_files)
     return [name for name in (("rustvr-play.exe",) if headset else _CHASM_PROGRAMS) if name not in there]
+
+
+# --- The same under Proton (tools/blvr-run.py --chasm) -------------------------
+#
+# The framework's programs are Windows programs: they run in the slot's prefix
+# beside the game, started by one batch file, so that they share the game's Wine
+# server (the shared memory and the shared textures need it). MEASURED
+# 2026-12-03: started with XR_RUNTIME_JSON alone the runtime finds no headset
+# ("the loader was unable to find or load a runtime") - the OpenXR loader does
+# not read that variable in a process of high integrity, and every process under
+# Wine is one. With the emulated headset as the prefix's active runtime in the
+# registry it runs (120 frames a second, a capture written). The batch sets that
+# value itself, after Proton's own start has written its own.
+
+_OPENXR_KEY = "HKLM\\SOFTWARE\\Khronos\\OpenXR\\1"
+
+
+def wine_path(path: str) -> str:
+    """An absolute Linux path as a program under Wine names it (drive Z:)."""
+    if not path.startswith("/"):
+        raise ValueError(f"not an absolute path: {path!r}")
+    return "Z:" + path.rstrip("/").replace("/", "\\")
+
+
+def _batch_word(text: str) -> str:
+    if '"' in text or "\n" in text or "\r" in text:
+        raise ValueError(f"cannot stand in a batch file: {text!r}")
+    return f'"{text}"'
+
+
+def chasm_batch(release: str, folder: str, script: str, lead: float, game_folder: str, executable: str,
+                arguments: Sequence[str]) -> str:
+    """The batch file of a --chasm run under Proton, all paths as Wine names
+    them: the emulated headset made the prefix's OpenXR runtime, the runtime
+    started on it in the background, `lead` seconds for it to be there (a
+    second at least - the plugin does not start it and runs flat without it),
+    then the game from its folder."""
+    simulator = [_batch_word(release + "\\rustvr-xrsim.exe"), "run", "--dir", _batch_word(folder)]
+    if script:
+        simulator += ["--script", _batch_word(script)]
+    simulator += ["--", _batch_word(release + "\\rustvr-play.exe"), "--no-range"]
+    game = [_batch_word(executable)] + [a if a and " " not in a and '"' not in a else _batch_word(a) for a in arguments]
+    lines = [
+        "@echo off",
+        f"reg add {_batch_word(_OPENXR_KEY)} /v ActiveRuntime /t REG_SZ /d {_batch_word(release + chr(92) + 'rustvr_xrsim.json')} /f",
+        'start "" /b ' + " ".join(simulator),
+        f"ping -n {max(int(round(lead)), 1) + 1} 127.0.0.1 >nul",
+        f"cd /d {_batch_word(game_folder)}",
+        " ".join(game),
+    ]
+    return "\r\n".join(lines) + "\r\n"
+
+
+def chasm_capture_control(name: str) -> str:
+    """The emulated headset's control file for a picture of both eyes now (what
+    `rustvr-xrsim capture` writes; READ in the framework's crates/xrsim/src/main.rs)."""
+    if '"' in name or "\n" in name:
+        raise ValueError(f"not a capture's name: {name!r}")
+    return f'capture = "{name}"\n'
+
+
+def chasm_quit_control() -> str:
+    """The control file that ends the emulated headset's session (`rustvr-xrsim ctl "quit = true"`)."""
+    return "quit = true\n"
+
+
+def chasm_link_library(root: str, release: str, given: str, files: Iterable[str]) -> str:
+    """Which blvr_chasm.dll a run takes: the one named, else the repository's
+    own build, else one beside the framework's programs (a build brought over
+    from Windows); "" when there is none. `files`: the paths that exist."""
+    if given:
+        return given
+    there = set(files)
+    for candidate in (f"{root}/{CHASM_LINK_LIBRARY}", f"{release}/blvr_chasm.dll"):
+        if candidate in there:
+            return candidate
+    return ""

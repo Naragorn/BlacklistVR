@@ -51,6 +51,35 @@ the game's start). `tools/poses/` has scripts.
 What a stand-in run does not show: anything SteamVR does itself - how the compositor
 shows the pictures, reprojection, its timing. A headset run is the only test of those.
 
+## The Chasms VR Framework's runtime (`--chasm`)
+
+`--chasm DIR` runs the plugin on the framework's runtime (`[VR] Runtime=Chasm`) on its
+emulated headset: `DIR` holds `rustvr-play.exe`, `rustvr-xrsim.exe` and
+`rustvr_xrsim.dll`, built on Windows (AGENTS.md). `blvr_chasm.dll` is taken from
+`chasm/target/...` when it was built here, else from `DIR`, else from `--chasm-link`.
+`--chasm-script FILE` is the emulated headset's script (`tools/chasm/`),
+`--chasm-lead` the seconds the runtime gets before the game (6).
+
+  tools/blvr-run.py --name chasm-mission --chasm ~/Projects/BlacklistVR-deps/chasm-bin --seconds 120 --ini Debug.FrameMode=2
+
+The run's folder gets `chasm/`: the batch file that was run, the runtime's own folder
+(`runtime/rustvr.log`), the emulated headset's log (`xrsim.log`) and, beside every
+picture of the game's window, a capture of both eyes as a headset would show them
+(`chasm/captures/`). How it is started and why (measured 2026-12-03, docs/status.md):
+
+- One batch file in the game's place starts the runtime and then the game, so that
+  both share the prefix's Wine server - the shared memory and the shared textures need
+  it.
+- The batch makes the emulated headset the prefix's active OpenXR runtime in the
+  registry: the OpenXR loader does not read `XR_RUNTIME_JSON` under Wine.
+- Captures and the session's end are asked for by writing the emulated headset's
+  control file, as `rustvr-xrsim capture` and `ctl` do.
+- `[Debug] FrameMode=2` (borderless) is needed to leave the start screen: with the
+  headset's frame in a window the Fusion Mod asks for fullscreen without end.
+- The runtime has to share its textures without security attributes, or they have no
+  name under DXVK and the plugin cannot open them (docs/status.md has what stands in
+  for that today).
+
 ## The plugin's debug settings
 
 `[Debug]` in `BlacklistVR.ini`; the harness writes them from `--ini`.

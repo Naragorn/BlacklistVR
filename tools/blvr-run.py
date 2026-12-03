@@ -134,6 +134,8 @@ class Run:
         self.process: Optional[subprocess.Popen] = None
         self.shot_index = 0
         self.notes: List[str] = []
+        # --chasm: the framework's runtime on its emulated headset, in the slot's prefix.
+        self.chasm_dir = self.run_dir / "chasm"
 
     def deploy(self) -> None:
         scripts = self.game_dir / logic.SYSTEM / "scripts"
@@ -144,7 +146,20 @@ class Run:
         for extra in self.args.file:
             shutil.copy2(extra, scripts / Path(extra).name)
         ini = list(self.args.ini)
-        if self.args.vr:
+        if self.args.chasm:
+            # The framework's runtime in SteamVR's place (src/vr/RuntimeChasm.h).
+            missing = logic.chasm_missing(os.listdir(self.args.chasm) if os.path.isdir(self.args.chasm) else [])
+            if missing:
+                raise SystemExit(f"{self.args.chasm} lacks {', '.join(missing)} - the framework's programs (AGENTS.md)")
+            candidates = [str(ROOT / logic.CHASM_LINK_LIBRARY), f"{self.args.chasm}/blvr_chasm.dll"]
+            link = logic.chasm_link_library(str(ROOT), self.args.chasm, self.args.chasm_link,
+                                            [c for c in candidates if os.path.isfile(c)])
+            if not link or not os.path.isfile(link):
+                raise SystemExit("no blvr_chasm.dll: not built here, none beside the framework's programs, none given "
+                                 "(--chasm-link)")
+            shutil.copy2(link, scripts / "blvr_chasm.dll")
+            ini += logic.chasm_plugin_ini()
+        elif self.args.vr:
             # The stand-in runtime in place of SteamVR, with the run's head.
             stand_in = BUILD / "openvr_mock.dll"
             if not stand_in.is_file():
@@ -167,9 +182,14 @@ class Run:
     def start(self) -> None:
         executable = str(self.game_dir / logic.EXECUTABLES[self.args.exe])
         arguments = logic.LAUNCHER_ARGUMENTS if self.args.exe == "launcher" else []
+        working = self.game_dir / logic.SYSTEM if self.args.exe != "launcher" else self.game_dir
+        extra = list(self.args.env)
+        if self.args.chasm:
+            executable, arguments = self.chasm_launch(executable, arguments, working)
+            extra += [f"RUSTVR_LINK={logic.chasm_link(self.args.slot)}",
+                      f"RUSTVR_DIR={logic.wine_path(str(self.chasm_dir / 'runtime'))}"]
         command = logic.launch_command(str(RUNTIME_ENTRY), str(PROTON), executable, arguments,
                                        self.args.width, self.args.height, not self.args.window)
-        extra = list(self.args.env)
         if self.args.vr:
             extra += [f"BLVR_MOCK_HEADSET={self.args.headset}"]
             extra += [f"BLVR_MOCK_HZ={self.args.hz}"] if self.args.hz else []
@@ -182,16 +202,36 @@ class Run:
                 if k.startswith(("STEAM_COMPAT", "Steam", "WINE", "DXVK", "BLVR_", "PROTON"))) + "\n",
             encoding="utf-8")
         output = open(self.run_dir / "proton.log", "wb")
-        working = self.game_dir / logic.SYSTEM if self.args.exe != "launcher" else self.game_dir
         say(f"Starting {self.args.exe} " + ("in a window" if self.args.window else "headless (gamescope)"))
         self.process = subprocess.Popen(command, env=env, cwd=str(working), stdout=output,
                                         stderr=subprocess.STDOUT, start_new_session=True)
+
+    def chasm_launch(self, executable: str, arguments: List[str], working: Path):
+        """The run's batch file in the game's place: the framework's runtime on
+        its emulated headset first, with its own folder for settings and logs,
+        then the game (logic.chasm_batch says why it is one batch)."""
+        (self.chasm_dir / "runtime").mkdir(parents=True, exist_ok=True)
+        (self.chasm_dir / "runtime/settings.toml").write_text(logic.chasm_runtime_settings(False), encoding="utf-8")
+        script = logic.wine_path(os.path.abspath(self.args.chasm_script)) if self.args.chasm_script else ""
+        batch = self.chasm_dir / "run.bat"
+        batch.write_bytes(logic.chasm_batch(
+            logic.wine_path(os.path.abspath(self.args.chasm)), logic.wine_path(str(self.chasm_dir)), script,
+            self.args.chasm_lead, logic.wine_path(str(working)), logic.wine_path(executable), arguments).encode("utf-8"))
+        return "C:\\windows\\system32\\cmd.exe", ["/c", logic.wine_path(str(batch))]
+
+    def chasm_runs(self) -> bool:
+        return any(name.startswith("rustvr-play") for _, name in self.slot_processes())
 
     def shot(self, name: str) -> None:
         """A picture of the headless game: gamescope writes /tmp/gamescope_<date>.avif
         on SIGUSR2; the newest one since the request is brought over as PNG."""
         if self.args.window or self.process is None or self.process.poll() is not None:
             return
+        if self.args.chasm and self.chasm_dir.is_dir():
+            # What the emulated headset shows in both eyes (chasm/captures/<name>.png):
+            # a new name each time, the headset takes a name once.
+            (self.chasm_dir / "control.toml").write_text(
+                logic.chasm_capture_control(f"{self.shot_index + 1:02d}-{name}"), encoding="utf-8")
         asked = time.time()
         try:
             os.kill(self.process.pid, signal.SIGUSR2)
@@ -262,6 +302,16 @@ class Run:
 
     def stop(self) -> None:
         self.shot("end")
+        if self.args.chasm and self.chasm_dir.is_dir():
+            # The emulated headset's session ended as a player closing it would,
+            # so that the runtime writes its log to the end.
+            time.sleep(2.0)  # the capture asked for just now
+            (self.chasm_dir / "control.toml").write_text(logic.chasm_quit_control(), encoding="utf-8")
+            deadline = time.time() + 15.0
+            while time.time() < deadline and self.chasm_runs():
+                time.sleep(0.5)
+            if self.chasm_runs():
+                self.notes.append("the framework's runtime did not end when asked")
         # Wine's server ends its prefix when asked to terminate: the game,
         # Ubisoft Connect and its helpers go with it. What is left after that
         # (gamescope, the runtime's launcher) is ended directly.
@@ -369,6 +419,12 @@ def parse() -> argparse.Namespace:
     p.add_argument("--hz", default="", help="the stand-in's display rate over the headset's own")
     p.add_argument("--ipd", default="", help="the stand-in's eye distance in millimetres")
     p.add_argument("--poses", default="", metavar="FILE", help="the stand-in's head over time (tools/mock-openvr/MockRuntime.h)")
+    # With the plugin on the Chasms VR Framework's runtime ([VR] Runtime=Chasm) on its
+    # emulated headset: the folder with rustvr-play.exe, rustvr-xrsim.exe, rustvr_xrsim.dll.
+    p.add_argument("--chasm", default="", metavar="DIR", help="the framework's built programs (Windows builds)")
+    p.add_argument("--chasm-script", default="", metavar="FILE", help="the emulated headset's script (tools/chasm)")
+    p.add_argument("--chasm-lead", type=float, default=6.0, help="seconds the runtime gets before the game starts")
+    p.add_argument("--chasm-link", default="", metavar="FILE", help="the blvr_chasm.dll to take")
     p.add_argument("--width", type=int, default=1920)
     p.add_argument("--height", type=int, default=1080)
     p.add_argument("--shot-every", type=float, default=15.0)

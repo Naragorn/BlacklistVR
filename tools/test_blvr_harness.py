@@ -471,5 +471,54 @@ class ChasmTest(unittest.TestCase):
         self.assertEqual(logic.chasm_missing(["rustvr-play.exe"]), ["rustvr-xrsim.exe", "rustvr_xrsim.dll"])
 
 
+class ChasmUnderProtonTest(unittest.TestCase):
+    """The framework's runtime in the Linux harness: Windows programs in the slot's prefix."""
+
+    def test_a_linux_path_as_wine_sees_it(self):
+        self.assertEqual(logic.wine_path("/home/n/chasm bin/rustvr-play.exe"), "Z:\\home\\n\\chasm bin\\rustvr-play.exe")
+        self.assertEqual(logic.wine_path("/tmp/run/"), "Z:\\tmp\\run")
+        with self.assertRaises(ValueError):
+            logic.wine_path("relative/path")
+
+    def test_the_batch_starts_the_runtime_then_the_game(self):
+        text = logic.chasm_batch("Z:\\fw", "Z:\\run\\chasm", "Z:\\s\\look.toml", 6.0, "Z:\\slot\\game",
+                                 "Z:\\slot\\game\\Blacklist_Launcher.exe", ["-a", "b c"])
+        self.assertEqual(text.split("\r\n"), [
+            "@echo off",
+            'reg add "HKLM\\SOFTWARE\\Khronos\\OpenXR\\1" /v ActiveRuntime /t REG_SZ /d "Z:\\fw\\rustvr_xrsim.json" /f',
+            'start "" /b "Z:\\fw\\rustvr-xrsim.exe" run --dir "Z:\\run\\chasm" --script "Z:\\s\\look.toml" -- '
+            '"Z:\\fw\\rustvr-play.exe" --no-range',
+            "ping -n 7 127.0.0.1 >nul",
+            'cd /d "Z:\\slot\\game"',
+            '"Z:\\slot\\game\\Blacklist_Launcher.exe" -a "b c"',
+            "",
+        ])
+
+    def test_the_batch_without_a_script_and_with_a_short_lead(self):
+        lines = logic.chasm_batch("Z:\\fw", "Z:\\run", "", 0.2, "Z:\\g", "Z:\\g\\x.exe", []).split("\r\n")
+        self.assertEqual(lines[2], 'start "" /b "Z:\\fw\\rustvr-xrsim.exe" run --dir "Z:\\run" -- "Z:\\fw\\rustvr-play.exe" --no-range')
+        self.assertEqual(lines[3], "ping -n 2 127.0.0.1 >nul")  # a second at least: the runtime has to be there first
+        self.assertEqual(lines[5], '"Z:\\g\\x.exe"')
+
+    def test_a_quote_in_the_batch_is_refused(self):
+        with self.assertRaises(ValueError):
+            logic.chasm_batch('Z:\\f"w', "Z:\\run", "", 6.0, "Z:\\g", "Z:\\g\\x.exe", [])
+        with self.assertRaises(ValueError):
+            logic.chasm_batch("Z:\\fw", "Z:\\run", "", 6.0, "Z:\\g", "Z:\\g\\x.exe", ['a"b'])
+
+    def test_the_headsets_control_file(self):
+        self.assertEqual(logic.chasm_capture_control("03-t0045"), 'capture = "03-t0045"\n')
+        self.assertEqual(logic.chasm_quit_control(), "quit = true\n")
+        with self.assertRaises(ValueError):
+            logic.chasm_capture_control('a"b')
+
+    def test_where_the_link_library_comes_from(self):
+        built = "chasm/target/i686-pc-windows-msvc/release/blvr_chasm.dll"
+        self.assertEqual(logic.chasm_link_library("/repo", "/fw", "", [f"/repo/{built}", "/fw/blvr_chasm.dll"]), f"/repo/{built}")
+        self.assertEqual(logic.chasm_link_library("/repo", "/fw", "", ["/fw/blvr_chasm.dll"]), "/fw/blvr_chasm.dll")
+        self.assertEqual(logic.chasm_link_library("/repo", "/fw", "/x/blvr_chasm.dll", [f"/repo/{built}"]), "/x/blvr_chasm.dll")
+        self.assertEqual(logic.chasm_link_library("/repo", "/fw", "", []), "")
+
+
 if __name__ == "__main__":
     unittest.main()
