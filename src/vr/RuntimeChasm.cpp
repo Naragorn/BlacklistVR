@@ -82,7 +82,8 @@ bool LoadLink() {
 	                   Resolve(g_api.attach, "blvr_chasm_attach") && Resolve(g_api.begin, "blvr_chasm_begin") &&
 	                   Resolve(g_api.submit, "blvr_chasm_submit") && Resolve(g_api.state, "blvr_chasm_state") &&
 	                   Resolve(g_api.close, "blvr_chasm_close") && Resolve(g_api.hands, "blvr_chasm_hands") &&
-	                   Resolve(g_api.gun, "blvr_chasm_gun") && Resolve(g_api.gunState, "blvr_chasm_gun_state");
+	                   Resolve(g_api.gun, "blvr_chasm_gun") && Resolve(g_api.gunAmmo, "blvr_chasm_gun_ammo") &&
+	                   Resolve(g_api.gunState, "blvr_chasm_gun_state");
 	if (!whole) {
 		return false;
 	}

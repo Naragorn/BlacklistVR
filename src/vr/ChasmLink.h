@@ -12,7 +12,7 @@ namespace blvr::vr::chasm {
 // vr/ChasmSpace.h turns it into the plugin's own.
 
 // Changes with the interface; another one is refused.
-constexpr UInt32 kAbi = 3;
+constexpr UInt32 kAbi = 4;
 
 struct LinkPose {
 	float pos[3] = {0.0f, 0.0f, 0.0f};
@@ -190,6 +190,9 @@ struct LinkApi {
 	void(__cdecl* state)(const LinkState* state) = nullptr;
 	int(__cdecl* hands)(LinkHands* out) = nullptr;
 	void(__cdecl* gun)(UInt32 kind) = nullptr;
+	// The game's ammunition for that gun: in the gun, in reserve, a full
+	// magazine's. A capacity of 0 says "not known now".
+	void(__cdecl* gunAmmo)(UInt32 clip, UInt32 reserve, UInt32 capacity) = nullptr;
 	int(__cdecl* gunState)(LinkGun* out) = nullptr;
 	void(__cdecl* close)() = nullptr;
 };

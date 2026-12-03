@@ -9,13 +9,19 @@
 //!
 //! A magazine template goes with it. Without one the runtime gives the gun its rounds once and
 //! nothing fills it again (read: its `rig/mod.rs` hands a pouch's magazine only to a gun that
-//! takes one). With one, a fresh magazine comes from the chest or the belt, unlimited: the game
-//! keeps the real count, and the plugin reloads the game's gun when a magazine is seated.
+//! takes one). With one, a fresh magazine comes from the chest or the belt, and the plugin reloads
+//! the game's gun when a magazine is seated.
+//!
+//! Whose rounds: where the plugin reads the game's ammunition ([`GameAmmo`]) the gun carries the
+//! protocol's `OBJF_GAME_AMMO` - it arrives holding what the game's gun holds, and the pouch
+//! hands what the game's reload would load ([`pouch_rounds`]), nothing once the game's reserve
+//! is gone. Without it the runtime keeps its own count: a full magazine, and as many more as the
+//! hand takes.
 
 use bytemuck::Zeroable;
 use rustvr_protocol::{
-    MAX_OBJECTS, OBJ_MAGAZINE, OBJ_WEAPON, OBJF_GRABBABLE, OBJF_HOLSTERABLE, OBJF_TEMPLATE, ObjectDesc, ObjectStates, ObjectTable, Pose,
-    SHAPE_BOX, SLOT_HIP_RIGHT, WPN_PISTOL, set_name,
+    MAX_OBJECTS, OBJ_MAGAZINE, OBJ_WEAPON, OBJF_GAME_AMMO, OBJF_GRABBABLE, OBJF_HOLSTERABLE, OBJF_TEMPLATE, ObjectDesc, ObjectStates,
+    ObjectTable, Pose, SHAPE_BOX, SLOT_HIP_RIGHT, WPN_PISTOL, set_name,
 };
 
 /// Which gun the plugin asks for ([`crate::blvr_chasm_gun`]).
@@ -48,13 +54,58 @@ pub struct GunState {
 
 const _: () = assert!(size_of::<GunState>() == 56);
 
+/// The game's ammunition for its gun, as the plugin reads it ([`crate::blvr_chasm_gun_ammo`]):
+/// the rounds in the gun - the chambered one among them -, those in reserve, and what a full
+/// magazine holds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GameAmmo {
+    pub clip: u32,
+    pub reserve: u32,
+    pub capacity: u32,
+}
+
+/// The game's rounds as the table gives them to the runtime (the protocol's `OBJF_GAME_AMMO`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rounds {
+    /// Every round in the gun as it arrives or is placed anew: the runtime chambers one of them.
+    pub gun: u32,
+    /// What a magazine from the pouch holds ([`pouch_rounds`]).
+    pub pouch: u32,
+    /// What a magazine holds when full.
+    pub capacity: u32,
+}
+
+/// What a magazine from the pouch holds: what the game's own reload would load now, less the round
+/// the runtime's gun keeps in its chamber (`chambered`). The game's reload tops the magazine up
+/// from the reserve - MEASURED 2026-12-03 (run chasm-linux-ammo of 15:41): 7 in the gun and 23 in
+/// reserve became 12 and 18 - so after it the gun holds a full magazine, or all there is. Nothing
+/// in reserve: the pouch is empty, as the game's reload would load nothing.
+pub fn pouch_rounds(ammo: GameAmmo, chambered: bool) -> u32 {
+    if ammo.reserve == 0 {
+        return 0;
+    }
+    let loaded = ammo.capacity.min(ammo.clip.saturating_add(ammo.reserve));
+    loaded.saturating_sub(u32::from(chambered))
+}
+
+/// The table's rounds for the game's ammunition. None where it is not known (no magazine size):
+/// the runtime keeps its own, as it does without the game's.
+pub fn rounds_of(ammo: Option<GameAmmo>, chambered: bool) -> Option<Rounds> {
+    let ammo = ammo.filter(|ammo| ammo.capacity != 0)?;
+    Some(Rounds { gun: ammo.clip, pouch: pouch_rounds(ammo, chambered), capacity: ammo.capacity })
+}
+
 /// The pistol. No rack and no slide lock: a magazine seated chambers by itself, the simplest
 /// reload the rig has. `grip_rot` left zero: the barrel follows the controller's aim ray.
-fn pistol(spawn_seq: u32) -> ObjectDesc {
+fn pistol(spawn_seq: u32, rounds: Option<Rounds>) -> ObjectDesc {
     let mut gun = ObjectDesc::zeroed();
     gun.id = GUN_ID;
     gun.kind = OBJ_WEAPON;
     gun.flags = OBJF_GRABBABLE | OBJF_HOLSTERABLE;
+    if let Some(rounds) = rounds {
+        gun.flags |= OBJF_GAME_AMMO;
+        gun.rounds = rounds.gun;
+    }
     gun.spawn_seq = spawn_seq;
     gun.start_slot = 1 + SLOT_HIP_RIGHT;
     gun.shape = SHAPE_BOX;
@@ -65,7 +116,7 @@ fn pistol(spawn_seq: u32) -> ObjectDesc {
     gun.sight = [0.0, 0.053, -0.038];
     gun.muzzle = [0.0, 0.03, 0.14];
     gun.mag_well = [0.0, -0.02, -0.02];
-    gun.capacity = MAGAZINE_ROUNDS;
+    gun.capacity = rounds.map_or(MAGAZINE_ROUNDS, |rounds| rounds.capacity);
     gun.ammo_type = AMMO;
     gun.weapon_flags = WPN_PISTOL;
     gun.fire_rate = 6.0;
@@ -73,7 +124,7 @@ fn pistol(spawn_seq: u32) -> ObjectDesc {
     gun
 }
 
-fn magazine(well: [f32; 3]) -> ObjectDesc {
+fn magazine(well: [f32; 3], rounds: Option<Rounds>) -> ObjectDesc {
     let mut mag = ObjectDesc::zeroed();
     mag.id = MAGAZINE_ID;
     mag.kind = OBJ_MAGAZINE;
@@ -83,37 +134,70 @@ fn magazine(well: [f32; 3]) -> ObjectDesc {
     mag.center = [0.0, -0.07, -0.02];
     mag.mass = 0.25;
     mag.mag_well = well;
-    mag.capacity = MAGAZINE_ROUNDS;
-    mag.rounds = MAGAZINE_ROUNDS;
+    mag.capacity = rounds.map_or(MAGAZINE_ROUNDS, |rounds| rounds.capacity);
+    mag.rounds = rounds.map_or(MAGAZINE_ROUNDS, |rounds| rounds.pouch);
     mag.ammo_type = AMMO;
     set_name(&mut mag.name, "blacklist/magazine");
     mag
 }
 
 /// The table of the game's objects for the runtime: empty for no gun, else the gun and its
-/// magazine template. `spawn_seq`: another one puts the gun back into its holster, full.
-pub fn table_of(kind: u32, spawn_seq: u32) -> Box<ObjectTable> {
+/// magazine template. `spawn_seq`: another one puts the gun back into its holster, with the
+/// rounds the table gives. `seq`: another one for every table written, or the runtime does not
+/// read it. `rounds`: the game's ammunition (none: the runtime's own, a full magazine of
+/// [`MAGAZINE_ROUNDS`] and as many more as the hand takes).
+pub fn table_of(kind: u32, spawn_seq: u32, seq: u32, rounds: Option<Rounds>) -> Box<ObjectTable> {
     let mut table: Box<ObjectTable> = bytemuck::allocation::zeroed_box();
-    table.seq = spawn_seq;
+    table.seq = seq;
     if kind == GUN_PISTOL {
-        let gun = pistol(spawn_seq);
+        let gun = pistol(spawn_seq, rounds);
         table.descs[0] = gun;
-        table.descs[1] = magazine(gun.mag_well);
+        table.descs[1] = magazine(gun.mag_well, rounds);
         table.count = 2;
     }
     table
 }
 
-/// Whether the table has to be written: the runtime does not have what is wanted. `written`: the
-/// gun last written and the connection it was written on ([`rustvr_adapter::Adapter::connections`]
-/// - another one is a runtime that knows nothing of the game yet). No gun wanted and none ever
-/// written: nothing to write, the runtime has no object of this game's.
-pub fn needs_writing(wanted: u32, written: Option<(u32, u32)>, connections: u32) -> bool {
-    match written {
-        None => wanted != GUN_NONE,
-        Some((_, on)) if on != connections => wanted != GUN_NONE,
-        Some((gun, _)) => gun != wanted,
+/// What the runtime is to be given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Write {
+    /// It has what is wanted.
+    Nothing,
+    /// The gun anew, or none: placed in its holster with the rounds the table gives.
+    Register,
+    /// The same gun with the game's counts as they are now: where it is and what it holds stay.
+    Rewrite,
+}
+
+/// What the runtime was last given, and on which connection
+/// ([`rustvr_adapter::Adapter::connections`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Written {
+    pub gun: u32,
+    pub on: u32,
+    pub rounds: Option<Rounds>,
+}
+
+/// Whether and how the table has to be written. Another connection is a runtime that knows nothing
+/// of the game yet. The gun is registered when it is asked for, anew for a new runtime, and when
+/// the game's ammunition comes or goes or its magazine size changes - the runtime takes a gun's
+/// rounds only as it arrives (its `rig/mod.rs`, `load_game_magazine`). The table is rewritten when
+/// only the game's counts changed. No gun wanted and none ever written: nothing, the runtime has
+/// no object of this game's.
+pub fn what_to_write(wanted: u32, rounds: Option<Rounds>, written: Option<Written>, connections: u32) -> Write {
+    let Some(last) = written.filter(|last| last.on == connections) else {
+        return if wanted != GUN_NONE { Write::Register } else { Write::Nothing };
+    };
+    if last.gun != wanted {
+        return Write::Register;
     }
+    if wanted == GUN_NONE || last.rounds == rounds {
+        return Write::Nothing;
+    }
+    if last.rounds.map(|last| last.capacity) != rounds.map(|now| now.capacity) {
+        return Write::Register;
+    }
+    Write::Rewrite
 }
 
 /// The gun among the runtime's objects, or none while the runtime has not got it yet.
@@ -192,21 +276,22 @@ mod tests {
 
     #[test]
     fn no_gun_is_an_empty_table() {
-        let table = table_of(GUN_NONE, 3);
+        let table = table_of(GUN_NONE, 3, 4, None);
         assert_eq!(table.count, 0);
+        assert_eq!(table.seq, 4, "written all the same: the runtime takes it");
         assert!(table.descs.iter().all(|desc| desc.id == 0));
-        assert_eq!(table_of(77, 3).count, 0, "a gun this library does not know: none");
+        assert_eq!(table_of(77, 3, 4, None).count, 0, "a gun this library does not know: none");
     }
 
     #[test]
     fn the_pistol_comes_with_its_magazine_in_the_right_hip_holster() {
-        let table = table_of(GUN_PISTOL, 7);
-        assert_eq!(table.count, 2);
+        let table = table_of(GUN_PISTOL, 7, 9, None);
+        assert_eq!((table.count, table.seq), (2, 9));
         let (gun, mag) = (&table.descs[0], &table.descs[1]);
         assert_eq!((gun.id, gun.kind), (GUN_ID, OBJ_WEAPON));
         assert_eq!((gun.spawn_seq, gun.start_slot), (7, 1 + SLOT_HIP_RIGHT));
         assert_ne!(gun.flags & OBJF_GRABBABLE, 0);
-        assert_eq!(gun.flags & OBJF_TEMPLATE, 0);
+        assert_eq!(gun.flags & (OBJF_TEMPLATE | OBJF_GAME_AMMO), 0, "the game's ammunition not known: the runtime's own");
         assert_eq!(gun.weapon_flags & (WPN_NEEDS_RACK | WPN_SLIDE_LOCKS), 0, "a magazine seated chambers by itself");
         assert_ne!(gun.weapon_flags & WPN_PISTOL, 0);
         assert!(gun.mass > 0.0 && gun.half_extents.iter().all(|half| *half > 0.0) && gun.fire_rate > 0.0);
@@ -216,19 +301,81 @@ mod tests {
         assert_eq!((mag.capacity, mag.rounds), (gun.capacity, gun.capacity));
         assert_eq!(mag.mag_well, gun.mag_well);
         assert_eq!(mag.start_slot, 0, "a template lies nowhere");
-        assert_ne!(table_of(GUN_PISTOL, 8).descs[0].spawn_seq, gun.spawn_seq, "registered anew: placed anew");
+        assert_ne!(table_of(GUN_PISTOL, 8, 10, None).descs[0].spawn_seq, gun.spawn_seq, "registered anew: placed anew");
+    }
+
+    const AMMO_12: GameAmmo = GameAmmo { clip: 12, reserve: 23, capacity: 12 };
+
+    #[test]
+    fn with_the_games_ammunition_the_pistol_holds_what_the_games_gun_does() {
+        let rounds = rounds_of(Some(AMMO_12), true).expect("known");
+        let table = table_of(GUN_PISTOL, 7, 9, Some(rounds));
+        let (gun, mag) = (&table.descs[0], &table.descs[1]);
+        assert_ne!(gun.flags & OBJF_GAME_AMMO, 0);
+        assert_eq!((gun.rounds, gun.capacity), (12, 12), "every round of the game's gun, its magazine's size");
+        assert_eq!((mag.rounds, mag.capacity), (11, 12), "the pouch: a full magazine, less the round in the chamber");
+        assert_eq!(mag.flags & OBJF_GAME_AMMO, 0, "the flag is the gun's");
+    }
+
+    #[test]
+    fn the_pouch_holds_what_the_games_reload_would_load() {
+        // MEASURED (run chasm-linux-ammo, 15:41): 7 in the gun and 23 in reserve, the reload
+        // makes them 12 and 18 - it tops the magazine up from the reserve.
+        let ammo = GameAmmo { clip: 7, reserve: 23, capacity: 12 };
+        assert_eq!(pouch_rounds(ammo, true), 11, "the gun keeps its chambered round: 1 + 11 = 12");
+        assert_eq!(pouch_rounds(ammo, false), 12, "an empty chamber: the magazine chambers one of its 12");
+        let low = GameAmmo { clip: 2, reserve: 3, capacity: 12 };
+        assert_eq!(pouch_rounds(low, true), 4, "all there is: 2 + 3, one of them in the chamber");
+        assert_eq!(pouch_rounds(GameAmmo { clip: 0, reserve: 5, capacity: 12 }, false), 5);
+        assert_eq!(pouch_rounds(GameAmmo { clip: 4, reserve: 0, capacity: 12 }, true), 0, "nothing in reserve: the pouch is empty");
+        assert_eq!(pouch_rounds(GameAmmo { clip: 0, reserve: 0, capacity: 12 }, false), 0);
+        assert_eq!(pouch_rounds(GameAmmo { clip: u32::MAX, reserve: 9, capacity: 12 }, false), 12, "no sum runs over");
+        assert_eq!(pouch_rounds(GameAmmo { clip: 0, reserve: 1, capacity: 12 }, true), 0, "one round, and it is in the chamber");
+    }
+
+    #[test]
+    fn ammunition_without_a_magazine_size_is_not_known() {
+        assert_eq!(rounds_of(None, true), None);
+        assert_eq!(rounds_of(Some(GameAmmo { clip: 12, reserve: 23, capacity: 0 }), true), None);
+        assert_eq!(rounds_of(Some(AMMO_12), false), Some(Rounds { gun: 12, pouch: 12, capacity: 12 }));
+    }
+
+    const ROUNDS: Rounds = Rounds { gun: 12, pouch: 11, capacity: 12 };
+
+    fn written(gun: u32, on: u32, rounds: Option<Rounds>) -> Option<Written> {
+        Some(Written { gun, on, rounds })
     }
 
     #[test]
     fn the_table_is_written_when_the_runtime_lacks_what_is_wanted() {
-        assert!(!needs_writing(GUN_NONE, None, 1), "no gun wanted, none ever written: the runtime is left alone");
-        assert!(needs_writing(GUN_PISTOL, None, 1), "a gun wanted for the first time");
-        assert!(!needs_writing(GUN_PISTOL, Some((GUN_PISTOL, 1)), 1), "the runtime has it");
-        assert!(needs_writing(GUN_NONE, Some((GUN_PISTOL, 1)), 1), "the gun is to go");
-        assert!(needs_writing(GUN_PISTOL, Some((GUN_NONE, 1)), 1), "and to come back");
-        assert!(needs_writing(GUN_PISTOL, Some((GUN_PISTOL, 1)), 2), "a runtime started anew knows nothing of it");
-        assert!(!needs_writing(GUN_NONE, Some((GUN_PISTOL, 1)), 2), "and has nothing to take away");
-        assert!(!needs_writing(GUN_NONE, Some((GUN_NONE, 1)), 1), "no gun, and the runtime has none");
+        assert_eq!(what_to_write(GUN_NONE, None, None, 1), Write::Nothing, "no gun wanted, none ever written: the runtime is left alone");
+        assert_eq!(what_to_write(GUN_PISTOL, None, None, 1), Write::Register, "a gun wanted for the first time");
+        assert_eq!(what_to_write(GUN_PISTOL, None, written(GUN_PISTOL, 1, None), 1), Write::Nothing, "the runtime has it");
+        assert_eq!(what_to_write(GUN_NONE, None, written(GUN_PISTOL, 1, None), 1), Write::Register, "the gun is to go");
+        assert_eq!(what_to_write(GUN_PISTOL, None, written(GUN_NONE, 1, None), 1), Write::Register, "and to come back");
+        assert_eq!(what_to_write(GUN_PISTOL, None, written(GUN_PISTOL, 1, None), 2), Write::Register, "a runtime started anew knows nothing of it");
+        assert_eq!(what_to_write(GUN_NONE, None, written(GUN_PISTOL, 1, None), 2), Write::Nothing, "and has nothing to take away");
+        assert_eq!(what_to_write(GUN_NONE, None, written(GUN_NONE, 1, None), 1), Write::Nothing, "no gun, and the runtime has none");
+    }
+
+    #[test]
+    fn the_games_counts_rewrite_the_table_and_its_magazine_size_registers_the_gun_anew() {
+        let fired = Rounds { gun: 11, ..ROUNDS };
+        let fewer = Rounds { pouch: 4, ..ROUNDS };
+        let bigger = Rounds { capacity: 20, ..ROUNDS };
+        let had = written(GUN_PISTOL, 1, Some(ROUNDS));
+        assert_eq!(what_to_write(GUN_PISTOL, Some(ROUNDS), had, 1), Write::Nothing, "the same counts");
+        assert_eq!(what_to_write(GUN_PISTOL, Some(fired), had, 1), Write::Rewrite, "a shot: the gun stays where it is");
+        assert_eq!(what_to_write(GUN_PISTOL, Some(fewer), had, 1), Write::Rewrite, "the reserve went down");
+        assert_eq!(what_to_write(GUN_PISTOL, Some(bigger), had, 1), Write::Register, "another magazine size: the gun anew");
+        assert_eq!(
+            what_to_write(GUN_PISTOL, Some(ROUNDS), written(GUN_PISTOL, 1, None), 1),
+            Write::Register,
+            "the game's ammunition known now: the runtime takes a gun's rounds only as it arrives"
+        );
+        assert_eq!(what_to_write(GUN_PISTOL, None, had, 1), Write::Register, "and back to the runtime's own");
+        assert_eq!(what_to_write(GUN_PISTOL, Some(fired), had, 2), Write::Register, "a runtime started anew");
+        assert_eq!(what_to_write(GUN_NONE, Some(fired), written(GUN_NONE, 1, None), 1), Write::Nothing, "no gun: no counts to give");
     }
 
     #[test]
