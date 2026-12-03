@@ -402,8 +402,19 @@ the middle of a write left a tick without the gun's state, and the plugin took t
 23:09: none in its 32 s of first person); under Proton, with other sessions' work on the
 machine, it came every few seconds. No single frame of such a tick was looked at, before or after.
 
-Not done on Linux: the hands' input, the gun in the hand, a shot (the script raises a
-hand and turns the head, no more). A key tapped by the plugin (`[Debug] TapKeys=75:F8`)
+**The gun in the hand on Linux** (`chasm-linux-gun`, 12:57, the script
+`tools/chasm/linux-gun.toml` - mission-gun.toml's moves, 373 s earlier):
+
+| What the emulated hands did | What the game did (the log) |
+| --- | --- |
+| The left stick forward, 2.5 s | the figure came 734 units |
+| To the right hip, the grip closed | "Gun: in the right hand" |
+| The trigger five times - three from the hip, one with the gun 30 degrees to the right, one with the sight at the eye | five shots counted, the runtime's magazine from 15 to 10; at each the aim's trace started 0.0 units from the gun's sight and struck 0.0 to 0.1 units off the gun's line |
+| The sight at the eye for 5.2 s | the pad's left trigger (D3h) down for that long; the camera's mode went from 0 to 3, not to the 11 of the Windows runs - there the figure stood in the open, here before a crate with a "restock" prompt after its 734 units. Not looked into |
+| The pistol in the pictures | in the runtime's fist, the barrel ahead (`chasm/captures/gun-drawn.png`); out of the pictures for no tick (the link carried the gun's state twice) |
+
+Not done on Linux: the game's own magazine count against the shots, a reload, third
+person and back. A key tapped by the plugin (`[Debug] TapKeys=75:F8`)
 does not switch to first person - it goes past the plugin's own listening (run of
 11:23: the key goes down and up, no "Figure:" line). The eyes' order in the captures is
 not checked here (`tools/blvr_eyes.py` measures with a PowerShell script).
