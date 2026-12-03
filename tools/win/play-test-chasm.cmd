@@ -18,7 +18,10 @@ rem The controllers play the game as a gamepad: the left stick walks, the right 
 rem its press crouches, the menu button pauses, B goes back. The right trigger shoots.
 rem In first person a pistol hangs at your right hip: reach down, close the grip, and
 rem the trigger fires the game's gun along the pistol's line. The pistol you see is
-rem the game's own, drawn in your hand. An empty hand's trigger is "use".
+rem the game's own, drawn in your hand. An empty hand's trigger is "use". It holds the
+rem game's rounds. A reload by hand: A throws the magazine out, the left hand takes a
+rem fresh one from the pouch at the belt's left front and pushes it into the pistol
+rem from below; the game reloads with it (run on Linux only so far).
 setlocal
 if "%~1"=="" (
 	echo usage: %~nx0 ^<the framework's target\release folder^> [options of tools\blvr-run-win.py]
