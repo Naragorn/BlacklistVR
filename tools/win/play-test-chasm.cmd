@@ -22,6 +22,8 @@ rem the game's own, drawn in your hand. An empty hand's trigger is "use". It hol
 rem game's rounds. A reload by hand: A throws the magazine out, the left hand takes a
 rem fresh one from the pouch at the belt's left front and pushes it into the pistol
 rem from below; the game reloads with it (run on Linux only so far).
+rem (%* passes the options as typed: cmd splits %2, %3 ... at "=", so --ini A.B=1
+rem came to the harness as "--ini A.B" and "1".)
 setlocal
 if "%~1"=="" (
 	echo usage: %~nx0 ^<the framework's target\release folder^> [options of tools\blvr-run-win.py]
@@ -29,4 +31,4 @@ if "%~1"=="" (
 )
 set "PY=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
 if not exist "%PY%" set "PY=python"
-"%PY%" "%~dp0..\blvr-run-win.py" --name play-test-chasm --chasm "%~1" --chasm-headset --chasm-lead 25 --window --sound --seconds 7200 --ini Debug.FrameTimes=1 --ini Debug.KeyLog=3000 --ini Debug.AimLog=1 %2 %3 %4 %5 %6 %7 %8 %9
+"%PY%" "%~dp0..\blvr-run-win.py" --name play-test-chasm --chasm-headset --chasm-lead 25 --window --sound --seconds 7200 --ini Debug.FrameTimes=1 --ini Debug.KeyLog=3000 --ini Debug.AimLog=1 --chasm %*
