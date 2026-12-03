@@ -32,7 +32,7 @@ use rustvr_adapter::{Adapter, AdapterConfig};
 use rustvr_gpu::Gpu;
 use rustvr_protocol::link::Link;
 use rustvr_protocol::{
-    CHAMBER_LIVE_MASK, DEFAULT_MAPPING, Fov, GameState, ObjectStates, Pose, RtFrame, SlotInfo, SlotMap, TargetRequest, TrackingControl,
+    DEFAULT_MAPPING, Fov, GameState, ObjectStates, Pose, RtFrame, SlotInfo, SlotMap, TargetRequest, TrackingControl,
     TrackingState, set_name,
 };
 use windows::Win32::Graphics::Direct3D11::ID3D11Device;
@@ -45,7 +45,7 @@ pub use gun::{GUN_NONE, GUN_PISTOL, GunState};
 use gun::{GameAmmo, GunMemory, Write, Written};
 
 /// Changes whenever a structure or a function below does: the plugin refuses another.
-pub const ABI: u32 = 4;
+pub const ABI: u32 = 5;
 
 /// The runtime's frame, as [`blvr_chasm_frame`] gives it.
 #[repr(C)]
@@ -223,10 +223,8 @@ struct Chasm {
     gun_written: Option<Written>,
     gun_generation: u32,
     table_seq: u32,
-    /// The game's ammunition as the plugin last read it, and whether the runtime's gun has a live
-    /// round in its chamber (its last state read).
+    /// The game's ammunition as the plugin last read it.
     ammo: Option<GameAmmo>,
-    chambered: bool,
     objects: Box<ObjectStates>,
     /// The gun's last state, for a tick in which it cannot be read.
     gun_memory: GunMemory,
@@ -304,7 +302,6 @@ pub unsafe extern "C" fn blvr_chasm_open(name: *const c_char, log: Option<unsafe
         gun_generation: 0,
         table_seq: 0,
         ammo: None,
-        chambered: false,
         objects: bytemuck::allocation::zeroed_box(),
         gun_memory: GunMemory::default(),
         started: Instant::now(),
@@ -371,8 +368,9 @@ pub unsafe extern "C" fn blvr_chasm_hands(out: *mut Hands) -> i32 {
 fn keep_gun(chasm: &mut Chasm) {
     let Some(adapter) = chasm.adapter.as_ref().filter(|adapter| adapter.connected()) else { return };
     let connections = adapter.connections();
-    let rounds = gun::rounds_of(chasm.ammo, chasm.chambered);
+    let rounds = gun::rounds_of(chasm.ammo);
     let write = gun::what_to_write(chasm.gun_wanted, rounds, chasm.gun_written, connections);
+    let pouch_before = chasm.gun_written.and_then(|last| last.rounds).map(|last| last.pouch);
     let generation = match write {
         Write::Nothing => return,
         Write::Register => chasm.gun_generation.wrapping_add(1).max(1),
@@ -395,18 +393,20 @@ fn keep_gun(chasm: &mut Chasm) {
             _ => "no object".to_string(),
         };
         tracing::info!("blvr_chasm: the runtime's world has {what} of the game's (registration {generation})");
+    } else if let Some(rounds) = rounds.filter(|rounds| Some(rounds.pouch) != pouch_before) {
+        tracing::info!("blvr_chasm: the pouch hands {} of the game's now", rounds.pouch);
     }
 }
 
-/// The game's ammunition for the gun asked for: the rounds in the game's gun (the chambered one
-/// among them), those in reserve, and what a full magazine holds. `capacity` 0: not known now -
-/// the last known stands, and with none known the runtime keeps its own count. Each tick; the
-/// runtime is told only what changed.
+/// The game's ammunition for the gun asked for: the rounds in its magazine, whether the game
+/// counts one more in its chamber (not 0), those in reserve, and what a full magazine holds.
+/// `capacity` 0: not known now - the last known stands, and with none known the runtime keeps its
+/// own count. Each tick; the runtime is told only what changed.
 #[unsafe(no_mangle)]
-pub extern "C" fn blvr_chasm_gun_ammo(clip: u32, reserve: u32, capacity: u32) {
+pub extern "C" fn blvr_chasm_gun_ammo(magazine: u32, chambered: u32, reserve: u32, capacity: u32) {
     with((), |chasm| {
         if capacity != 0 {
-            chasm.ammo = Some(GameAmmo { clip, reserve, capacity });
+            chasm.ammo = Some(GameAmmo { magazine, chambered: chambered != 0, reserve, capacity });
         }
         keep_gun(chasm);
     })
@@ -458,7 +458,6 @@ pub unsafe extern "C" fn blvr_chasm_gun_state(out: *mut GunState) -> i32 {
         }
         match state {
             Some(state) => {
-                chasm.chambered = state.chambered & CHAMBER_LIVE_MASK != 0;
                 unsafe { out.write(state) };
                 1
             }

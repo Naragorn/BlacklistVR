@@ -310,6 +310,12 @@ void NoteTurnApplied(float total) { g_turnApplied = total; }
 
 bool Gun(LinkGun& gun) { return g_api.gunState != nullptr && g_gunAsked != kGunNone && g_api.gunState(&gun) != 0; }
 
+void GunAmmo(const AmmoCounts& counts) {
+	if (g_api.gunAmmo != nullptr) {
+		g_api.gunAmmo(counts.magazine, counts.chambered ? 1 : 0, counts.reserve, counts.capacity);
+	}
+}
+
 bool NoteInterface(void* texture, const EyeBounds& part, bool screen) {
 	render::TextureFacts facts;
 	if (!render::FactsOf(texture, facts)) {

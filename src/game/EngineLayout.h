@@ -162,6 +162,62 @@ constexpr UInt32 kAttachParent = 0x2C;
 constexpr UInt32 kAttachBone = 0x30;
 constexpr UInt32 kAttachOffset = 0x34;
 
+// --- A weapon's ammunition ---------------------------------------------------
+// A weapon keeps its rounds in an object of its own, its ammunition holder
+// (class UWeaponFiringComponent): for each kind of ammunition it can take an
+// entry of three words - the kind's key, the rounds in the magazine, the
+// rounds in reserve - and which kind is loaded. The game finds the loaded
+// kind's entry by its key.
+// READ in the disassembly of the DirectX 11 executable, 2026-12-03; the
+// functions agree on every offset:
+//   0x00E005F0  (holder) the rounds in the gun: the entry's +4, one more
+//               while the holder's flag bit 5 is set
+//   0x00E07F80  (weapon) the rounds in reserve: the entry's +8
+//   0x00E00640  (holder; n, unclamped) sets the entry's +4, clamped to the
+//               clip size (game/Sites.h, ClipSize) unless told not to
+//   0x00E0B930  (holder; n, unclamped) sets the entry's +8, clamped to the
+//               clip size times 0x00E00260's count
+//   0x00E111D0, 0x00E11190  (weapon; n) what the scripted job
+//               UEPLSEQJobWeaponSetAmmo (0x015ECAA0) does with its
+//               parameters "AmmoInClip" and "AmmoInInventory": they call
+//               the two setters on the weapon's +748h
+//   0x00DFF580  (holder) infinite ammunition: the console's INFAMMO
+//               (0x00D062E8) toggles the bit it reads
+// Blacklist_game.exe: the getters' first 33 bytes match once there each
+// (0x01095F30, 0x0109D8C0), with the same offsets.
+// MEASURED (run chasm-linux-ammo of 15:41, 2026-12-03, object dumps): the
+// weapon's +748h held a pointer; memory that lay after the weapon held
+// {0x128BE, 12, 23} - three words like an entry - and went 12, 9, 7 over
+// five shots and 12, 18 with the reload. MEASURED through this path (run
+// chasm-linux-game-ammo of 17:28, vr/GameAmmo.h): the pistol in the hand
+// (class ABasicWeapon), its holder of class UWeaponFiringComponent whose +28h
+// is the weapon, the entry 12 and 23 with bit 5 set at the mission's start,
+// one round less with each of five shots (11 to 7, the bit kept), and 12
+// and 18 with the bit after the game's reload of 7.
+constexpr UInt32 kWeaponAmmo = 0x748;       // the weapon -> its ammunition holder
+// The holder -> its weapon. Read as the weapon by the clip size (its
+// upgrades +764h/+768h, its owner +8Ch) and by 0x00DFF580.
+constexpr UInt32 kAmmoWeapon = 0x28;
+constexpr UInt32 kAmmoLoaded = 0xE0;        // the holder -> the loaded kind
+constexpr UInt32 kAmmoKindKey = 0x28;       // the kind -> its key
+constexpr UInt32 kAmmoEntries = 0x154;      // the holder -> its entries
+constexpr UInt32 kAmmoEntryCount = 0x158;   // and how many there are
+constexpr UInt32 kAmmoEntrySize = 0xC;
+constexpr UInt32 kAmmoEntryMagazine = 0x4;
+constexpr UInt32 kAmmoEntryReserve = 0x8;
+// The holder's flags. Bit 5 counts one round more in the gun (0x00E005F0):
+// the round in the chamber beyond the magazine. READ: a shot (0x00E0ABE0)
+// takes a round from the entry while it has one, else clears the bit; the
+// reload (0x00E374F0) sets it when rounds are left in the gun - not for the
+// weapon kinds 4, 0Ah, 0Ch (the holder's +2Ch at +39h), a flag of the
+// weapon's (+2Ch at +2Ch, bit 7) or the game modes 6 to 10 (0x008B5E60) -
+// and tops the entry up from the reserve (0x00E15030); 0x00E09400 sets it
+// after filling the entry to the clip size, 0x00E097A0 clears it. MEASURED
+// (run chasm-linux-game-ammo of 17:28): set with a full magazine at the
+// mission's start, kept over five shots, set after the reload of 7.
+constexpr UInt32 kAmmoFlags = 0x140;
+constexpr UInt32 kAmmoFlagChambered = 0x20;
+
 // --- The player controller's view direction ---------------------------------
 // Where the player's look input ends up, engine units (65536 to the turn).
 // MEASURED with the camera probe (run win-camera-probe, 2026-11-27, the

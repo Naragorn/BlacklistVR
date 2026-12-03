@@ -605,6 +605,43 @@ placed from the weapon. Offsets in `game/EngineLayout.h`.
   its flash start at the weapon's actor (they would then start at the moved weapon);
   what else reads the hand's bone for the weapon.
 
+### A weapon's ammunition
+
+A weapon keeps its rounds in an object of its own, its ammunition holder (weapon
++748h). The holder has an entry of three words for each kind of ammunition the weapon
+takes - the kind's key, the rounds in the magazine, the rounds in reserve - and a
+pointer to the kind that is loaded; the game finds the loaded kind's entry by its key.
+Offsets in `game/EngineLayout.h`, the clip size's function in `game/Sites.h`
+(`ClipSize`).
+
+- **Read** in the disassembly (DirectX 11, 2026-12-03). The getters: the rounds in the
+  gun are the entry's +4 and one more while the holder's flag bit 5 is set
+  (0x00E005F0); the reserve is the entry's +8 (0x00E07F80, on the weapon). The setters
+  clamp to the clip size (0x00E00640) and to the clip size times a count of magazines
+  (0x00E0B930). The scripted job that sets a weapon's ammunition
+  (`UEPLSEQJobWeaponSetAmmo`) names its two numbers `AmmoInClip` and
+  `AmmoInInventory` and hands them to those two setters. The console's `INFAMMO` sets
+  a bit of the controller that the holder reads as infinite ammunition (0x00DFF580).
+- **The round in the chamber** (read). A shot takes a round from the magazine while
+  it has one, else the one more (0x00E0ABE0 clears the bit when the magazine was
+  already empty). The reload (0x00E374F0) sets the bit when rounds are left in the gun
+  - except for three kinds of weapon, a flag of the weapon's, and game modes 6 to 10
+  (0x008B5E60) - and tops the magazine up from the reserve (0x00E15030). A reload with
+  rounds left then holds a full magazine and one more: the round in the chamber. A
+  reload of an empty gun fills the magazine alone.
+- **Measured** (run `chasm-linux-ammo` of 15:41, 2026-12-03, object dumps): memory
+  that lay after the weapon held `{0x128BE, 12, 23}` and went 12, 9, 7 over five shots
+  and 12, 18 with the reload.
+- **Measured through the path** (run `chasm-linux-game-ammo` of 17:28, the plugin
+  reading it each tick): the weapon in the hand is an `ABasicWeapon`, its holder a
+  `UWeaponFiringComponent` that points back at it. At the mission's start the pistol
+  has 12 in the magazine, the bit set, 23 in reserve, and the game's `ClipSize` gives
+  12. Five shots take the magazine to 7 with the bit kept. The game's reload (the
+  right stick's press, tapped) makes it 12 with the bit and 18 in reserve. So the
+  pistol holds 13 when full: 12 in the magazine and one in the chamber. Not measured:
+  a reload of an empty gun, the three kinds of weapon and the game modes the reload
+  treats apart.
+
 ## Units
 
 Unverified: 100 world units to the metre. Derived from the near plane (2) and the far

@@ -425,6 +425,12 @@ void NoteTurnApplied(float total) {
 
 bool RuntimeGun(chasm::LinkGun& gun) { return g_kind == RuntimeKind::Chasm && g_active && chasm::Gun(gun); }
 
+void RuntimeGunAmmo(const AmmoCounts& counts) {
+	if (g_kind == RuntimeKind::Chasm && g_active) {
+		chasm::GunAmmo(counts);
+	}
+}
+
 bool RuntimeAsksRecenter() { return g_kind == RuntimeKind::Chasm && chasm::TakeRecenter(); }
 
 bool LastFrameTiming(openvr::CompositorFrameTiming& timing) {

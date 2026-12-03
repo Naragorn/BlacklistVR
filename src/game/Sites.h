@@ -332,6 +332,21 @@ enum class Site : UInt32 {
 	// DirectX 9 executable: its pattern only, no run.
 	AttachedRoot,              // 0x01CE0390 / 0x01CB8EA0
 
+	// int ClipSize(): thiscall on a weapon's ammunition holder
+	// (game/EngineLayout.h, kWeaponAmmo) - the rounds a full magazine holds:
+	// the weapon's base, from the holder's +2Ch at +C8h, scaled and raised by
+	// each of the weapon's upgrades that is on (+764h/+768h; the upgrade's
+	// +700h at +68h and +6Ch). Changes nothing. READ in the disassembly,
+	// 2026-12-03; second sites that agree: the setter of the rounds in the
+	// gun clamps to it (0x00E00640), and the scripted job's "AmmoInClip"
+	// (0x00E111D0) too; 0x00E097A0 fills the gun to it. The pattern starts
+	// after its first two instructions and matches once in each executable.
+	// MEASURED (runs chasm-linux-game-ammo of 17:28 and 17:57, called by
+	// vr/GameAmmoGame.cpp): 12 for the pistol, the rounds its magazine held
+	// at the mission's start and after the game's reload. The DirectX 9
+	// executable: its pattern only, no run.
+	ClipSize,                  // 0x00DFF1F0 / 0x01094B30
+
 	Count
 };
 
@@ -425,6 +440,8 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"AttachedRoot",
 	 "83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC 83 EC 7C A1 ? ? ? ? 33 C5 89 45 FC 8B 43 10 D9 00 8B 4B 0C D9 5D C0 56 D9 40 04 8B 73 08 D9 5D C4 8D 55 90 D9 40 08 D9 5D C8 D9 40 0C 8B 43 14",
 	 -6, 1, 0, nullptr, 0},
+	{"ClipSize", "8B 43 2C 56 8B B0 C8 00 00 00 51 E8 ? ? ? ? 83 C4 04 85 C0 74 ? 8B 4B 28 85 C9 74 ? 8B 81 68 07 00 00", -6, 1, 0,
+	 nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole

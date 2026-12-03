@@ -7,6 +7,7 @@
 
 #include "core/Log.h"
 #include "game/EngineLayout.h"
+#include "vr/GameAmmoGame.h"
 #include "vr/GazeHooks.h"
 #include "vr/HandGun.h"
 #include "vr/HandInput.h"
@@ -137,6 +138,11 @@ SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure) {
 		s_given = given;
 		BLVR_LOG(given ? "Hands: the runtime says what the player's hands ask for - it goes to the game as a gamepad's input"
 		               : "Hands: the runtime gives no hands - nothing of them reaches the game");
+	}
+	if (given) {
+		// Before the gun's state is read: the runtime's pistol holds the
+		// rounds of the game's weapon in the hand (vr/GameAmmoGame.h).
+		RuntimeGunAmmo(GameAmmoNow(figure));
 	}
 	const DWORD now = GetTickCount();
 	const float seconds = g_lastTick != 0 ? static_cast<float>(now - g_lastTick) / 1000.0f : 0.0f;

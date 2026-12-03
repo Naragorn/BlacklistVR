@@ -14,9 +14,9 @@
 //!
 //! Whose rounds: where the plugin reads the game's ammunition ([`GameAmmo`]) the gun carries the
 //! protocol's `OBJF_GAME_AMMO` - it arrives holding what the game's gun holds, and the pouch
-//! hands what the game's reload would load ([`pouch_rounds`]), nothing once the game's reserve
-//! is gone. Without it the runtime keeps its own count: a full magazine, and as many more as the
-//! hand takes.
+//! hands what the game's reload leaves in the magazine ([`pouch_rounds`]), nothing once the
+//! game's reserve is gone. Without it the runtime keeps its own count: a full magazine, and as
+//! many more as the hand takes.
 
 use bytemuck::Zeroable;
 use rustvr_protocol::{
@@ -55,11 +55,12 @@ pub struct GunState {
 const _: () = assert!(size_of::<GunState>() == 56);
 
 /// The game's ammunition for its gun, as the plugin reads it ([`crate::blvr_chasm_gun_ammo`]):
-/// the rounds in the gun - the chambered one among them -, those in reserve, and what a full
-/// magazine holds.
+/// the rounds in its magazine, whether the game counts one more in its chamber, those in reserve,
+/// and what a full magazine holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GameAmmo {
-    pub clip: u32,
+    pub magazine: u32,
+    pub chambered: bool,
     pub reserve: u32,
     pub capacity: u32,
 }
@@ -75,24 +76,27 @@ pub struct Rounds {
     pub capacity: u32,
 }
 
-/// What a magazine from the pouch holds: what the game's own reload would load now, less the round
-/// the runtime's gun keeps in its chamber (`chambered`). The game's reload tops the magazine up
-/// from the reserve - MEASURED 2026-12-03 (run chasm-linux-ammo of 15:41): 7 in the gun and 23 in
-/// reserve became 12 and 18 - so after it the gun holds a full magazine, or all there is. Nothing
-/// in reserve: the pouch is empty, as the game's reload would load nothing.
-pub fn pouch_rounds(ammo: GameAmmo, chambered: bool) -> u32 {
+/// What a magazine from the pouch holds: what the game's own reload would leave in the gun's
+/// magazine. That reload tops the magazine up from the reserve and keeps the round in the chamber
+/// - MEASURED 2026-12-03 (run chasm-linux-game-ammo of 17:28): 7 in the magazine, one in the
+/// chamber and 23 in reserve became 12, one and 18 - so a magazine seated beside the runtime's
+/// chambered round makes the game's count. Into an empty gun the runtime chambers one of the
+/// magazine's, and the game's reload of an empty gun counts none in the chamber (READ: 0x00E374F0
+/// counts one more only where rounds are left): the same count again. Nothing in reserve: the
+/// pouch is empty, as the game's reload would load nothing.
+pub fn pouch_rounds(ammo: GameAmmo) -> u32 {
     if ammo.reserve == 0 {
         return 0;
     }
-    let loaded = ammo.capacity.min(ammo.clip.saturating_add(ammo.reserve));
-    loaded.saturating_sub(u32::from(chambered))
+    ammo.capacity.min(ammo.magazine.saturating_add(ammo.reserve))
 }
 
 /// The table's rounds for the game's ammunition. None where it is not known (no magazine size):
 /// the runtime keeps its own, as it does without the game's.
-pub fn rounds_of(ammo: Option<GameAmmo>, chambered: bool) -> Option<Rounds> {
+pub fn rounds_of(ammo: Option<GameAmmo>) -> Option<Rounds> {
     let ammo = ammo.filter(|ammo| ammo.capacity != 0)?;
-    Some(Rounds { gun: ammo.clip, pouch: pouch_rounds(ammo, chambered), capacity: ammo.capacity })
+    let gun = ammo.magazine.saturating_add(u32::from(ammo.chambered));
+    Some(Rounds { gun, pouch: pouch_rounds(ammo), capacity: ammo.capacity })
 }
 
 /// The pistol. No rack and no slide lock: a magazine seated chambers by itself, the simplest
@@ -304,43 +308,55 @@ mod tests {
         assert_ne!(table_of(GUN_PISTOL, 8, 10, None).descs[0].spawn_seq, gun.spawn_seq, "registered anew: placed anew");
     }
 
-    const AMMO_12: GameAmmo = GameAmmo { clip: 12, reserve: 23, capacity: 12 };
+    /// MEASURED (run chasm-linux-game-ammo, 17:28): the pistol at the mission's start - 12 in the
+    /// magazine, one in the chamber, 23 in reserve.
+    const AMMO_12: GameAmmo = GameAmmo { magazine: 12, chambered: true, reserve: 23, capacity: 12 };
+
+    fn ammo(magazine: u32, chambered: bool, reserve: u32) -> GameAmmo {
+        GameAmmo { magazine, chambered, reserve, capacity: 12 }
+    }
 
     #[test]
     fn with_the_games_ammunition_the_pistol_holds_what_the_games_gun_does() {
-        let rounds = rounds_of(Some(AMMO_12), true).expect("known");
+        let rounds = rounds_of(Some(AMMO_12)).expect("known");
         let table = table_of(GUN_PISTOL, 7, 9, Some(rounds));
         let (gun, mag) = (&table.descs[0], &table.descs[1]);
         assert_ne!(gun.flags & OBJF_GAME_AMMO, 0);
-        assert_eq!((gun.rounds, gun.capacity), (12, 12), "every round of the game's gun, its magazine's size");
-        assert_eq!((mag.rounds, mag.capacity), (11, 12), "the pouch: a full magazine, less the round in the chamber");
+        assert_eq!((gun.rounds, gun.capacity), (13, 12), "every round of the game's gun, the chambered one among them");
+        assert_eq!((mag.rounds, mag.capacity), (12, 12), "the pouch: a full magazine, as the game's reload would leave it");
         assert_eq!(mag.flags & OBJF_GAME_AMMO, 0, "the flag is the gun's");
     }
 
     #[test]
+    fn a_magazine_from_the_pouch_holds_what_the_games_reload_leaves_in_the_magazine() {
+        // MEASURED (run chasm-linux-game-ammo, 17:28): 7 in the magazine and one in the chamber,
+        // 23 in reserve; the game's reload made them 12, one and 18. A magazine from the pouch
+        // goes in beside the chambered round: it has to hold 12, and after the reload still does.
+        assert_eq!(pouch_rounds(ammo(7, true, 23)), 12);
+        assert_eq!(pouch_rounds(ammo(12, true, 18)), 12);
+    }
+
+    #[test]
     fn the_pouch_holds_what_the_games_reload_would_load() {
-        // MEASURED (run chasm-linux-ammo, 15:41): 7 in the gun and 23 in reserve, the reload
-        // makes them 12 and 18 - it tops the magazine up from the reserve.
-        let ammo = GameAmmo { clip: 7, reserve: 23, capacity: 12 };
-        assert_eq!(pouch_rounds(ammo, true), 11, "the gun keeps its chambered round: 1 + 11 = 12");
-        assert_eq!(pouch_rounds(ammo, false), 12, "an empty chamber: the magazine chambers one of its 12");
-        let low = GameAmmo { clip: 2, reserve: 3, capacity: 12 };
-        assert_eq!(pouch_rounds(low, true), 4, "all there is: 2 + 3, one of them in the chamber");
-        assert_eq!(pouch_rounds(GameAmmo { clip: 0, reserve: 5, capacity: 12 }, false), 5);
-        assert_eq!(pouch_rounds(GameAmmo { clip: 4, reserve: 0, capacity: 12 }, true), 0, "nothing in reserve: the pouch is empty");
-        assert_eq!(pouch_rounds(GameAmmo { clip: 0, reserve: 0, capacity: 12 }, false), 0);
-        assert_eq!(pouch_rounds(GameAmmo { clip: u32::MAX, reserve: 9, capacity: 12 }, false), 12, "no sum runs over");
-        assert_eq!(pouch_rounds(GameAmmo { clip: 0, reserve: 1, capacity: 12 }, true), 0, "one round, and it is in the chamber");
+        assert_eq!(pouch_rounds(ammo(0, false, 23)), 12, "an empty gun: the runtime chambers one of the 12, the game counts none more");
+        assert_eq!(pouch_rounds(ammo(2, true, 3)), 5, "all there is: 2 + 3 beside the chambered round");
+        assert_eq!(pouch_rounds(ammo(0, true, 1)), 1, "the magazine empty, a round in the chamber: the last one goes in");
+        assert_eq!(pouch_rounds(ammo(0, false, 5)), 5);
+        assert_eq!(pouch_rounds(ammo(4, true, 0)), 0, "nothing in reserve: the pouch is empty");
+        assert_eq!(pouch_rounds(ammo(0, false, 0)), 0);
+        assert_eq!(pouch_rounds(ammo(u32::MAX, false, 9)), 12, "no sum runs over");
     }
 
     #[test]
     fn ammunition_without_a_magazine_size_is_not_known() {
-        assert_eq!(rounds_of(None, true), None);
-        assert_eq!(rounds_of(Some(GameAmmo { clip: 12, reserve: 23, capacity: 0 }), true), None);
-        assert_eq!(rounds_of(Some(AMMO_12), false), Some(Rounds { gun: 12, pouch: 12, capacity: 12 }));
+        assert_eq!(rounds_of(None), None);
+        assert_eq!(rounds_of(Some(GameAmmo { capacity: 0, ..AMMO_12 })), None);
+        assert_eq!(rounds_of(Some(AMMO_12)), Some(Rounds { gun: 13, pouch: 12, capacity: 12 }));
+        assert_eq!(rounds_of(Some(ammo(12, false, 23))), Some(Rounds { gun: 12, pouch: 12, capacity: 12 }), "none in the chamber");
+        assert_eq!(rounds_of(Some(ammo(u32::MAX, true, 0))).map(|rounds| rounds.gun), Some(u32::MAX), "no sum runs over");
     }
 
-    const ROUNDS: Rounds = Rounds { gun: 12, pouch: 11, capacity: 12 };
+    const ROUNDS: Rounds = Rounds { gun: 13, pouch: 12, capacity: 12 };
 
     fn written(gun: u32, on: u32, rounds: Option<Rounds>) -> Option<Written> {
         Some(Written { gun, on, rounds })
@@ -360,7 +376,7 @@ mod tests {
 
     #[test]
     fn the_games_counts_rewrite_the_table_and_its_magazine_size_registers_the_gun_anew() {
-        let fired = Rounds { gun: 11, ..ROUNDS };
+        let fired = Rounds { gun: 12, ..ROUNDS };
         let fewer = Rounds { pouch: 4, ..ROUNDS };
         let bigger = Rounds { capacity: 20, ..ROUNDS };
         let had = written(GUN_PISTOL, 1, Some(ROUNDS));

@@ -1,20 +1,21 @@
 #pragma once
 
 #include "core/Types.h"
+#include "game/EngineLayout.h"
 
 namespace blvr::vr {
 
 // What the Chasms VR Framework's runtime is told of the game's ammunition
-// (blvr_chasm_gun_ammo, chasm/src/gun.rs): the rounds in the game's gun, the
-// chambered one among them, those in reserve, and what a full magazine holds.
-// The runtime's pistol then holds what the game's does, and a magazine from
-// its pouch what the game's reload would load.
+// (blvr_chasm_gun_ammo, chasm/src/gun.rs): the rounds in the game's magazine,
+// whether the game counts one more in the chamber, those in reserve, and what
+// a full magazine holds. The runtime's pistol then holds what the game's
+// does, and a magazine from its pouch what the game's reload would leave in
+// the magazine.
 //
 // What was read is taken only where it looks like a gun's counts: a magazine
-// of 1 to kAmmoMostInMagazine rounds, the gun holding no more than a full
-// magazine and one in the chamber, a reserve below kAmmoMostInReserve. Else
-// the runtime hears "not known now" - a capacity of 0 - and keeps what it was
-// told last.
+// of 1 to kAmmoMostInMagazine rounds holding no more than that, a reserve
+// below kAmmoMostInReserve. Else the runtime hears "not known now" - a
+// capacity of 0 - and keeps what it was told last.
 //
 // Pure; tests/GameAmmoTest.cpp.
 
@@ -22,17 +23,81 @@ constexpr SInt32 kAmmoMostInMagazine = 200;
 constexpr SInt32 kAmmoMostInReserve = 10000;
 
 struct AmmoCounts {
-	UInt32 clip = 0;
+	UInt32 magazine = 0;
+	bool chambered = false;
 	UInt32 reserve = 0;
 	UInt32 capacity = 0;  // 0: not known now
 };
 
-inline AmmoCounts AmmoToTell(bool read, SInt32 clip, SInt32 reserve, SInt32 capacity) {
-	if (!read || capacity < 1 || capacity > kAmmoMostInMagazine || clip < 0 || clip > capacity + 1 || reserve < 0 ||
+inline AmmoCounts AmmoToTell(bool read, SInt32 magazine, bool chambered, SInt32 reserve, SInt32 capacity) {
+	if (!read || capacity < 1 || capacity > kAmmoMostInMagazine || magazine < 0 || magazine > capacity || reserve < 0 ||
 	    reserve >= kAmmoMostInReserve) {
 		return {};
 	}
-	return {static_cast<UInt32>(clip), static_cast<UInt32>(reserve), static_cast<UInt32>(capacity)};
+	return {static_cast<UInt32>(magazine), chambered, static_cast<UInt32>(reserve), static_cast<UInt32>(capacity)};
+}
+
+// The ammunition of the weapon in the pawn's hand as the game keeps it
+// (game/EngineLayout.h, kWeaponAmmo), read the way the game's own getters
+// read it (0x00E005F0, 0x00E07F80): the holder's entry of the loaded kind.
+struct AmmoHeld {
+	bool read = false;
+	UInt32 weapon = 0;
+	UInt32 holder = 0;
+	SInt32 magazine = 0;     // the entry's count of the rounds in the magazine
+	SInt32 reserve = 0;
+	bool chambered = false;  // the holder's flag bit 5 (kAmmoFlagChambered)
+};
+
+// More entries than this is no holder's: the crossbow, with the most kinds of
+// ammunition, has a handful.
+constexpr UInt32 kAmmoMostKinds = 16;
+
+// `Memory`: bool Word(address, UInt32&), false where nothing can be read (as
+// for vr/FigureHide.h). Nothing read where the game would find no entry - no
+// weapon in the hand, no holder, no kind loaded, no entry of its key - or
+// where a word on the way cannot be read, and where the holder's weapon is
+// not the one in the hand: then it is no holder of that weapon's.
+template <class Memory>
+AmmoHeld AmmoInHand(const Memory& memory, UInt32 pawn) {
+	AmmoHeld held;
+	UInt32 weapon = 0, holder = 0, back = 0, kind = 0, key = 0, entries = 0, count = 0, flags = 0;
+	if (pawn == 0 || !memory.Word(pawn + game::kPawnItemInHand, weapon) || weapon == 0 ||
+	    !memory.Word(weapon + game::kWeaponAmmo, holder) || holder == 0 || !memory.Word(holder + game::kAmmoWeapon, back) ||
+	    back != weapon || !memory.Word(holder + game::kAmmoLoaded, kind) || kind == 0 ||
+	    !memory.Word(kind + game::kAmmoKindKey, key) || !memory.Word(holder + game::kAmmoEntries, entries) || entries == 0 ||
+	    !memory.Word(holder + game::kAmmoEntryCount, count) || count == 0 || count > kAmmoMostKinds ||
+	    !memory.Word(holder + game::kAmmoFlags, flags)) {
+		return held;
+	}
+	for (UInt32 i = 0; i < count; ++i) {
+		const UInt32 entry = entries + i * game::kAmmoEntrySize;
+		UInt32 entryKey = 0, magazine = 0, reserve = 0;
+		if (!memory.Word(entry, entryKey)) {
+			return held;
+		}
+		if (entryKey != key) {
+			continue;
+		}
+		if (!memory.Word(entry + game::kAmmoEntryMagazine, magazine) ||
+		    !memory.Word(entry + game::kAmmoEntryReserve, reserve)) {
+			return held;
+		}
+		held.read = true;
+		held.weapon = weapon;
+		held.holder = holder;
+		held.magazine = static_cast<SInt32>(magazine);
+		held.reserve = static_cast<SInt32>(reserve);
+		held.chambered = (flags & game::kAmmoFlagChambered) != 0;
+		return held;
+	}
+	return held;
+}
+
+// What the runtime is told of what was read, with the clip size the game
+// gave for the holder (game/Sites.h, ClipSize; 0: none).
+inline AmmoCounts AmmoOf(const AmmoHeld& held, SInt32 capacity) {
+	return AmmoToTell(held.read, held.magazine, held.chambered, held.reserve, capacity);
 }
 
 }  // namespace blvr::vr

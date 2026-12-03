@@ -75,7 +75,7 @@ How it is built: docs/architecture.md, "The framework's runtime in SteamVR's pla
 | --- | --- | --- |
 | 0 | The framework's runtime shows the game's two pictures | built; measured on the emulated headset at the start screen (below) |
 | 1 | First person with the runtime's body and hands, Sam hidden | measured on the emulated headset in the mission (below): Sam and what he carries are gone, the runtime's body and hands are drawn; menus, films and the HUD are the runtime's panels. Open: where the body stands against the ground, a real headset |
-| 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | the controllers reach the game as a gamepad, measured on the emulated headset in the mission (below): walking, turning, the menu in both views, shots in third person; a pistol in the hand in first person that fires the game's gun along its own line (below). The game aims with the sight at the eye, and a shot's trace starts at the pistol's sight. The game's own pistol is drawn in the hand and in the holster (below). Open: its rounds are not the game's, its fit in the hand is judged from pictures only. Not started: back to third person for what the game animates |
+| 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | the controllers reach the game as a gamepad, measured on the emulated headset in the mission (below): walking, turning, the menu in both views, shots in third person; a pistol in the hand in first person that fires the game's gun along its own line (below). The game aims with the sight at the eye, and a shot's trace starts at the pistol's sight. The game's own pistol is drawn in the hand and in the holster (below). Its rounds are the game's (below). Open: a magazine seated by the hand is not run, its fit in the hand is judged from pictures only. Not started: back to third person for what the game animates |
 | 3 | The game's own gun models, a rig a weapon, collision | not started |
 
 **Measured** (run `win-chasm`, 2026-12-02, 17:50, Windows, the framework's runtime at
@@ -331,9 +331,9 @@ Not measured, not there:
   aim all the time a gun is in the hand - its shots from the hip scatter - is open.
 - The other keys held: sprint, the gadget, and a press of 120 ms that the game may
   now take for a hold where it took it for a tap before. Not run.
-- **The rounds are two counts.** The runtime's magazine holds 15 and fills from its own
-  pouches without end; the game's held 19. An empty magazine in the hand fires nothing
-  though the game has rounds, and the other way round the trigger clicks in the game.
+- **The rounds were two counts** - the runtime's magazine held 15 and filled from its
+  own pouches without end. Since 2026-12-03 they are the game's (below, "The game's
+  rounds in the runtime's gun"); not run on Windows yet.
 - A reload: a magazine seated is a press of the game's reload key in the unit test
   only; the script seats none.
 - Which of the game's weapons fires is whatever Sam holds - the pistol at this
@@ -413,11 +413,37 @@ machine, it came every few seconds. No single frame of such a tick was looked at
 | The sight at the eye for 5.2 s | the pad's left trigger (D3h) down for that long; the camera's mode went from 2 to 3, 0.22 s after the key, and back to 2 0.32 s after its release. The Windows runs had 10 to 11 with the same times: there the figure stood, at the Linux save's checkpoint it crouches (mode 2). Derived: 3 is aiming from the crouch, and the game aims |
 | The pistol in the pictures | in the runtime's fist, the barrel ahead (`chasm/captures/gun-drawn.png`); out of the pictures for no tick (the link carried the gun's state twice) |
 
-Not done on Linux: the game's own magazine count against the shots, a reload, third
-person and back. A key tapped by the plugin (`[Debug] TapKeys=75:F8`)
+Not done on Linux: a reload by the hand, third person and back. A key tapped by the plugin (`[Debug] TapKeys=75:F8`)
 does not switch to first person - it goes past the plugin's own listening (run of
 11:23: the key goes down and up, no "Figure:" line). The eyes' order in the captures is
 not checked here (`tools/blvr_eyes.py` measures with a PowerShell script).
+
+**The game's rounds in the runtime's gun** (`chasm-linux-game-ammo`, 17:28 and 17:57;
+the same script, and the game's reload key tapped at 60 s, `[Debug] TapKeys=60:PadR3`).
+Each tick the plugin reads the ammunition of the weapon in Sam's hand (`vr/GameAmmo.h`;
+docs/engine.md, "A weapon's ammunition") and tells the link. The runtime's pistol
+arrives holding the game's rounds, and a magazine from its pouch holds what the game's
+reload would leave in the magazine (`chasm/src/gun.rs`, `pouch_rounds`).
+
+| | Before (`chasm-linux-ammo-watch`, 16:17) | 17:28, the link's interface 4 | 17:57, interface 5 |
+| --- | --- | --- | --- |
+| The game's pistol at the start | 12 in the magazine, 23 in reserve (object dumps of 15:41) | 12, one in the chamber, 23 | the same |
+| The runtime's pistol arrives with | 15, its own | 12 and one in the chamber | the same |
+| Five shots: the runtime's magazine / the game's | 15 to 10 / 12 to 7 (dumps of 15:41) | 11 to 7 / 11 to 7, both with one in the chamber | the same |
+| A magazine from the pouch holds | 15, as many as the hand takes | 12 at the start, then 11 (derived from the link's sum once the chamber was read; not in the log) | 12 all through (the link logs a change: none) |
+| After the game's own reload (the tapped key) | | the game 12, one in the chamber, 18; the runtime's gun still 7 | the same |
+
+The 11 was one short: the game's reload fills the magazine and keeps the round in the
+chamber, so a magazine seated beside the runtime's chambered round has to hold 12. The
+link now gets the magazine and the chamber apart (interface 5) and no longer subtracts
+the runtime's chamber; its test with the run's numbers failed with 11 before the change
+and passes after it.
+
+Open: a magazine seated by the hand (the plugin presses the game's reload then,
+`vr/HandGun.h`) is not run. A reload the game makes by its own key does not reach the
+runtime's gun: the framework gives a gun its rounds only as it arrives (its
+`rig/mod.rs`, `load_game_magazine`). Not run either: the reload of an empty gun, other
+weapons, and the game modes the reload treats apart.
 
 **Not measured, not seen:**
 

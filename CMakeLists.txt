@@ -52,6 +52,7 @@ add_library(BlacklistVR SHARED
 	src/vr/TickTimes.cpp
 	src/vr/FigureHideGame.cpp
 	src/vr/HandInputGame.cpp
+	src/vr/GameAmmoGame.cpp
 	src/vr/HandWeaponGame.cpp
 	src/vr/ViewNotes.cpp
 	assets/settings/BlacklistVR.rc

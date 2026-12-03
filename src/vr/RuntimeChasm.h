@@ -45,6 +45,11 @@ void Finish(const FrameReport& report, const HeadsetInfo& headset);
 // Whether the runtime's recenter count changed since this was last asked.
 bool TakeRecenter();
 
+// The game's ammunition for the runtime's gun (blvr_chasm_gun_ammo): told
+// each tick, before the gun is asked for, so that it arrives holding the
+// game's rounds.
+void GunAmmo(const AmmoCounts& counts);
+
 // What the player's hands ask for in the newest frame taken, and the turning
 // the runtime asks for so far. False before the runtime acknowledged the game.
 bool Hands(LinkHands& hands, float& turnTotal);

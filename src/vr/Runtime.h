@@ -4,6 +4,7 @@
 #include "game/EngineTypes.h"
 #include "vr/ChasmLink.h"
 #include "vr/EyeProjection.h"
+#include "vr/GameAmmo.h"
 #include "vr/OpenVRTypes.h"
 #include "vr/VrMath.h"
 
@@ -86,6 +87,9 @@ void NoteTurnApplied(float total);
 // The gun the runtime's hands have (vr/HandGun.h). False with OpenVR, and
 // while the framework's runtime has no gun of the game's in its world.
 bool RuntimeGun(chasm::LinkGun& gun);
+// The game's ammunition for that gun, each tick (vr/GameAmmoGame.h): the
+// runtime's pistol holds what the game's does. Nothing with OpenVR.
+void RuntimeGunAmmo(const AmmoCounts& counts);
 RuntimeKind ActiveRuntime();
 const HeadsetInfo& Headset();
 
