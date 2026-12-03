@@ -41,6 +41,7 @@ mod gun;
 mod log;
 
 pub use gun::{GUN_NONE, GUN_PISTOL, GunState};
+use gun::GunMemory;
 
 /// Changes whenever a structure or a function below does: the plugin refuses another.
 pub const ABI: u32 = 3;
@@ -221,6 +222,9 @@ struct Chasm {
     gun_written: Option<(u32, u32)>,
     gun_generation: u32,
     objects: Box<ObjectStates>,
+    /// The gun's last state, for a tick in which it cannot be read.
+    gun_memory: GunMemory,
+    started: Instant,
 }
 
 // The link is shared memory read through atomics; the adapter's device is the game's, used where
@@ -293,6 +297,8 @@ pub unsafe extern "C" fn blvr_chasm_open(name: *const c_char, log: Option<unsafe
         gun_written: None,
         gun_generation: 0,
         objects: bytemuck::allocation::zeroed_box(),
+        gun_memory: GunMemory::default(),
+        started: Instant::now(),
     };
     *CHASM.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(chasm);
     1
@@ -392,12 +398,27 @@ pub unsafe extern "C" fn blvr_chasm_gun_state(out: *mut GunState) -> i32 {
     with(0, |chasm| {
         let Some(adapter) = chasm.adapter.as_ref() else { return 0 };
         if !matches!(chasm.gun_written, Some((GUN_PISTOL, on)) if on == adapter.connections()) {
+            chasm.gun_memory.forget();
             return 0;
         }
-        if !adapter.read_object_states(&mut chasm.objects) {
-            return 0;
+        // A state that cannot be read in this tick - the runtime in the middle of writing it, or
+        // its table without the gun for a moment - is the last one's for a while (gun.rs).
+        let (read, why) = if !adapter.read_object_states(&mut chasm.objects) {
+            (None, "its objects' states could not be read")
+        } else {
+            (gun::state_of(&chasm.objects, chasm.gun_generation), "its objects' states have no gun")
+        };
+        let now_ms = chasm.started.elapsed().as_millis() as u64;
+        let was_carried = chasm.gun_memory.carried();
+        let state = chasm.gun_memory.read(read, now_ms);
+        if read.is_none() && state.is_some() && was_carried == 0 {
+            tracing::info!("blvr_chasm: the gun's state stands in from the tick before - {why}");
+        } else if read.is_some() && was_carried > 1 {
+            tracing::info!("blvr_chasm: the gun's state is read again, after {was_carried} tick(s) on the last one");
+        } else if read.is_none() && state.is_none() && was_carried > 0 {
+            tracing::info!("blvr_chasm: the gun's state stayed away for more than {} ms - {why}", gun::GUN_CARRY_MS);
         }
-        match gun::state_of(&chasm.objects, chasm.gun_generation) {
+        match state {
             Some(state) => {
                 unsafe { out.write(state) };
                 1

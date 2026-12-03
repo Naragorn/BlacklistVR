@@ -38,4 +38,10 @@ export BLVR_CROSS_ARCH="$arch" BLVR_CROSS_SYSROOT="$sysroot"
 export CMAKE_GENERATOR=Ninja "CMAKE_TOOLCHAIN_FILE_${arch}_pc_windows_msvc=$here/cross/toolchain.cmake"
 export "CC_${arch}_pc_windows_msvc=clang-cl" "CXX_${arch}_pc_windows_msvc=clang-cl" "AR_${arch}_pc_windows_msvc=llvm-lib"
 export "CFLAGS_${arch}_pc_windows_msvc=/winsysroot $sysroot" "CXXFLAGS_${arch}_pc_windows_msvc=/winsysroot $sysroot"
+# cargo test: the test programs are Windows programs and run under Wine, in a prefix of
+# their own.
+if command -v wine >/dev/null 2>&1; then
+	export WINEPREFIX="$rust/wine-test" WINEDEBUG=-all
+	export "CARGO_TARGET_${upper}_PC_WINDOWS_MSVC_RUNNER=wine"
+fi
 exec cargo "$@"

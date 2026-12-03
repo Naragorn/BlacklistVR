@@ -64,9 +64,10 @@ cargo build --release --target i686-pc-windows-msvc
 ```
 
 On Linux through `chasm/cross-linux.sh` (its top has the one-time setup: a Rust of its
-own under `~/tools/rust-win` and a 64-bit xwin sysroot; `cargo test` is not run there):
+own under `~/tools/rust-win` and a 64-bit xwin sysroot; the tests run under Wine):
 
 ```
+chasm/cross-linux.sh i686 test --target i686-pc-windows-msvc
 chasm/cross-linux.sh i686 build --release --target i686-pc-windows-msvc
 ```
 

@@ -131,6 +131,60 @@ pub fn state_of(states: &ObjectStates, generation: u32) -> Option<GunState> {
     })
 }
 
+/// For how long the gun's last state stands in for one that could not be read, milliseconds.
+pub const GUN_CARRY_MS: u64 = 250;
+
+/// The gun's state over a read that fails.
+///
+/// The runtime writes its objects' states under a sequence lock, and a reader gives up after a
+/// few dozen tries (the protocol's `seq_read_into`): a runtime that is kept from its work in the
+/// middle of a write - a capture, a busy machine - leaves a tick of the game without the gun's
+/// state. MEASURED 2026-12-03 under Proton (run chasm-linux-first-person): the game's pistol was
+/// taken out of the eyes' pictures for one tick four times in 95 s, and the log said "the runtime
+/// has no gun" twice, 8 and 10 ms long. The last state stands in for [`GUN_CARRY_MS`]; a gun that
+/// is really gone is gone after that.
+#[derive(Default)]
+pub struct GunMemory {
+    last: Option<(GunState, u64)>,
+    carried: u32,
+}
+
+impl GunMemory {
+    /// What a tick is told: the state just read, or the last one read while it is young enough.
+    /// `now_ms` on any steady clock.
+    pub fn read(&mut self, read: Option<GunState>, now_ms: u64) -> Option<GunState> {
+        match read {
+            Some(state) => {
+                self.last = Some((state, now_ms));
+                self.carried = 0;
+                Some(state)
+            }
+            None => match self.last {
+                Some((state, at)) if now_ms.saturating_sub(at) <= GUN_CARRY_MS => {
+                    self.carried += 1;
+                    Some(state)
+                }
+                _ => {
+                    self.last = None;
+                    self.carried = 0;
+                    None
+                }
+            },
+        }
+    }
+
+    /// How many reads in a row the last state has stood in for.
+    pub fn carried(&self) -> u32 {
+        self.carried
+    }
+
+    /// Another gun or another connection: what was read before says nothing about it.
+    pub fn forget(&mut self) {
+        self.last = None;
+        self.carried = 0;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,5 +250,64 @@ mod tests {
         assert_eq!(state_of(&states, 5), None, "beyond the count: not there");
         states.count = 100_000;
         assert!(state_of(&states, 5).is_some(), "a count beyond the table is cut to it");
+    }
+
+    fn a_state(shots: u32) -> GunState {
+        GunState { flags: OS_HELD_RIGHT | OS_TRACKING, shots, rounds: 15, chambered: 1, pose: Pose::zeroed(), generation: 1, _pad: 0 }
+    }
+
+    #[test]
+    fn a_state_read_is_given_and_kept() {
+        let mut memory = GunMemory::default();
+        assert_eq!(memory.read(Some(a_state(3)), 1000), Some(a_state(3)));
+        assert_eq!(memory.read(Some(a_state(4)), 1010), Some(a_state(4)), "the newest one each time");
+    }
+
+    #[test]
+    fn a_read_that_fails_gives_the_last_state_for_a_while() {
+        let mut memory = GunMemory::default();
+        memory.read(Some(a_state(3)), 1000);
+        assert_eq!(memory.read(None, 1008), Some(a_state(3)), "the tick after");
+        assert_eq!(memory.read(None, 1000 + GUN_CARRY_MS), Some(a_state(3)), "to the end of the while");
+        assert_eq!(memory.read(None, 1001 + GUN_CARRY_MS), None, "past it: the runtime has no gun");
+        assert_eq!(memory.read(None, 1002 + GUN_CARRY_MS), None);
+        assert_eq!(memory.read(Some(a_state(5)), 2000), Some(a_state(5)), "and there again when it is read again");
+    }
+
+    #[test]
+    fn the_while_counts_from_the_last_state_read_not_from_the_first_failure() {
+        let mut memory = GunMemory::default();
+        memory.read(Some(a_state(3)), 1000);
+        memory.read(None, 1200);
+        memory.read(Some(a_state(3)), 1240);
+        assert_eq!(memory.read(None, 1240 + GUN_CARRY_MS), Some(a_state(3)));
+    }
+
+    #[test]
+    fn nothing_read_yet_or_forgotten_gives_nothing() {
+        let mut memory = GunMemory::default();
+        assert_eq!(memory.read(None, 1000), None, "never read");
+        memory.read(Some(a_state(3)), 1000);
+        memory.forget();
+        assert_eq!(memory.read(None, 1001), None, "forgotten: another gun, another connection");
+    }
+
+    #[test]
+    fn a_clock_that_went_back_does_not_keep_a_state_for_ever() {
+        let mut memory = GunMemory::default();
+        memory.read(Some(a_state(3)), 5000);
+        assert_eq!(memory.read(None, 4000), Some(a_state(3)), "counted as no time gone");
+    }
+
+    #[test]
+    fn carried_says_how_often_in_a_row() {
+        let mut memory = GunMemory::default();
+        memory.read(Some(a_state(3)), 1000);
+        assert_eq!(memory.carried(), 0);
+        memory.read(None, 1008);
+        memory.read(None, 1016);
+        assert_eq!(memory.carried(), 2);
+        memory.read(Some(a_state(3)), 1024);
+        assert_eq!(memory.carried(), 0);
     }
 }

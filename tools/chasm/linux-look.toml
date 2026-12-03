@@ -1,0 +1,66 @@
+# The emulated headset's script for a first-person run in the Linux harness:
+#
+#   tools/blvr-run.py --name chasm-linux-first-person --chasm <the framework's programs> --chasm-script tools/chasm/linux-look.toml \
+#       --seconds 95 --shot-every 60 --ini Debug.FrameMode=2 --ini VR.FirstPerson=1
+#
+# On Linux the game is in the mission about 20 s after the runtime's start with no
+# key (docs/harness.md), and first person is on from the start ([VR] FirstPerson=1:
+# the Linux harness posts no keys, and a key tapped by the plugin does not switch).
+# The same looks as mission-look.toml: ahead, down at the body, the right hand
+# raised, the head turned. The script's clock stands still while a capture is
+# written (about a second each).
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+
+[[capture]]
+t = 40
+name = "first-person-ahead"
+
+[[key]]
+t = 42
+head = { pitch = 0 }
+
+[[key]]
+t = 46
+head = { pitch = -55 }
+
+[[capture]]
+t = 50
+name = "first-person-looking-down"
+
+# The right hand before the face, the left stays at rest.
+[[key]]
+t = 51
+right = { pos = [0.2, -0.55, 0.25] }
+
+[[key]]
+t = 54
+right = { pos = [0.12, -0.28, 0.42] }
+
+[[capture]]
+t = 57
+name = "first-person-hand-raised"
+
+[[key]]
+t = 59
+head = { pitch = -55, yaw = 0 }
+
+[[key]]
+t = 64
+head = { pitch = -10, yaw = 45 }
+
+[[capture]]
+t = 68
+name = "first-person-turned-right"
+
+[[key]]
+t = 71
+head = { pitch = -10, yaw = 45 }
+
+[[key]]
+t = 75
+head = { pitch = 0, yaw = 0 }

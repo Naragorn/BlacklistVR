@@ -380,12 +380,33 @@ not a language model's, so the report is the player's to write. Opening by name
 through the kernel is the plugin's own, for as long as DXVK does not do it, and only
 where the device answers "not implemented" - never on Windows.
 
-Not done on Linux: first person, the hands, the gun (the runs above are third person,
-the head still). A key tapped by the plugin (`[Debug] TapKeys=75:F8`) does not switch
-to first person - it goes past the plugin's own listening (run of 11:23: the key goes
-down and up, no "Figure:" line); `[VR] FirstPerson=1` from the start is the way to try.
-The eyes' order in the captures is not checked here (`tools/blvr_eyes.py` measures
-with a PowerShell script). `cargo test` in `chasm/` was not run on Linux.
+**First person on Linux** (`chasm-linux-first-person`, 11:37 and 11:42, `[VR]
+FirstPerson=1` from the start, the emulated headset's script `tools/chasm/linux-look.toml`):
+Sam and what he carries are kept out of the eyes' pictures 0.03 s before the world
+comes; the runtime's arms, legs and hands are drawn, the game's pistol hangs at the
+right hip, the right hand follows the script (`chasm/captures/first-person-*.png`).
+
+One fault found there and put right - the pistol went out of the pictures for a tick:
+
+| | Before (11:37) | After (11:42) |
+| --- | --- | --- |
+| "Weapon: the one in the hand is hidden again", then drawn again 8 to 20 ms later | 4 times in 95 s | 0 |
+| "Gun: the runtime has no gun of the game's", back 8 and 10 ms later | 2 | 0 |
+| What the link says | nothing | 3 times "the gun's state stands in from the tick before - its objects' states could not be read" |
+
+Why: the runtime writes its objects' states under a sequence lock and a reader gives up
+after 64 tries (READ: the protocol's `seq_read_into`); a runtime kept from its work in
+the middle of a write left a tick without the gun's state, and the plugin took that for
+"no gun". The link now gives the last state for up to 250 ms (`chasm/src/gun.rs`,
+`GunMemory`). The Windows run looked at shows no such tick (`win-chasm-eye-order` of
+23:09: none in its 32 s of first person); under Proton, with other sessions' work on the
+machine, it came every few seconds. No single frame of such a tick was looked at, before or after.
+
+Not done on Linux: the hands' input, the gun in the hand, a shot (the script raises a
+hand and turns the head, no more). A key tapped by the plugin (`[Debug] TapKeys=75:F8`)
+does not switch to first person - it goes past the plugin's own listening (run of
+11:23: the key goes down and up, no "Figure:" line). The eyes' order in the captures is
+not checked here (`tools/blvr_eyes.py` measures with a PowerShell script).
 
 **Not measured, not seen:**
 
