@@ -1,0 +1,937 @@
+# The emulated headset's script for reloads by hand in the Linux harness: the moves of
+# linux-gun.toml (the pistol drawn, five shots), then the magazine out with A, a fresh
+# one from the pouch at the left of the belt, into the pistol from below, and two shots;
+# then the pistol shot empty (eleven shots and a pull on nothing) and reloaded the same
+# way, and two shots again; a third reload with rounds left, the pistol shot empty again
+# (the game's reserve runs out with it), a fourth reload and its rounds shot, and a last
+# reach into the pouch with nothing left anywhere.
+#
+#   RUSTVR_DEBUG_COMBAT=1 tools/blvr-run.py --name chasm-linux-hand-reload --chasm <the framework's programs> \
+#       --chasm-script tools/chasm/linux-reload.toml --seconds 175 --shot-every 250 \
+#       --ini Debug.FrameMode=2 --ini VR.FirstPerson=1
+#
+# A hand's place is [right, up, forward] in metres from the head, its turn as the head's.
+# Where things are (READ: the framework's rig at ec7ea6f; for eyes at 1.70 m):
+# - The magazine pouch on the belt's left front: 13 cm round [-0.10, -0.50, 0.13] from
+#   the eyes looking level (rig/zones.rs, ammo_zones). Any empty slot hands magazines too.
+# - A magazine from the pouch sits along the fist's axis, its top 6 cm out past the
+#   thumb (rig/mod.rs, held_mag_rot, HELD_MAG_TOP): the hand turned 90 degrees up holds
+#   it upright, its top 6 cm above the hand.
+# - It seats once its top is within 9 cm of the gun's magazine well, upright within 45
+#   degrees of the gun's own up, after it was more than 12 cm away (try_seat, easy_mag).
+# - The pistol hangs from the hand by its grip, its barrel along the hand (the link's
+#   chasm/src/gun.rs: grip [0, -0.04, -0.0275], well [0, -0.02, -0.02]): with the
+#   right hand at [0.15, -0.25, 0.40] turned nowhere, the well is at [0.15, -0.23, 0.41]
+#   (DERIVED). The left hand comes up from below along that line; the magazine should
+#   seat with the hand near [0.15, -0.38, 0.41].
+# The plugin presses the game's reload once the runtime's magazine has more rounds than
+# a tick before (vr/HandGun.h, ReloadWatch).
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+
+# A few steps forward first: after the mission's entry the
+# game's camera rests behind the figure (kind 4, mode 0) and goes to its walking state
+# (kind 2, mode 10) about 1.4 s after the stick is pushed (MEASURED: runs
+# win-chasm-hands). In its rest the left trigger made the game aim in no run.
+[[key]]
+t = 30
+left = { stick = [0, 0] }
+[[key]]
+t = 30.01
+left = { stick = [0, 1] }
+[[key]]
+t = 32.5
+left = { stick = [0, 1] }
+[[key]]
+t = 32.51
+left = { stick = [0, 0] }
+
+# A look down at the right hip: the game's pistol hangs there, where the runtime has
+# its gun in the holster ([VR] HandWeapon).
+[[key]]
+t = 37.6
+head = { yaw = 0, pitch = 0 }
+[[key]]
+t = 38.2
+head = { yaw = 25, pitch = -65 }
+
+[[capture]]
+t = 39
+name = "pistol-in-the-holster"
+
+[[key]]
+t = 39.3
+head = { yaw = 25, pitch = -65 }
+[[key]]
+t = 39.9
+head = { yaw = 0, pitch = 0 }
+
+[[capture]]
+t = 40.5
+name = "first-person-before-the-gun"
+
+# To the holster, close the hand, lift the gun before the body.
+[[key]]
+t = 41
+right = { pos = [0.2, -0.55, 0.25], yaw = 0, pitch = 0, squeeze = 0, trigger = 0 }
+[[key]]
+t = 42
+right = { pos = [0.19, -0.55, 0.0] }
+[[key]]
+t = 42.5
+right = { squeeze = 0 }
+[[key]]
+t = 42.52
+right = { squeeze = 1 }
+[[key]]
+t = 43.5
+right = { pos = [0.19, -0.55, 0.0] }
+[[key]]
+t = 44.5
+right = { pos = [0.15, -0.25, 0.40] }
+
+[[capture]]
+t = 45.2
+name = "gun-drawn"
+
+# Three shots.
+[[key]]
+t = 46
+right = { trigger = 0 }
+[[key]]
+t = 46.02
+right = { trigger = 1 }
+[[key]]
+t = 46.2
+right = { trigger = 1 }
+[[key]]
+t = 46.22
+right = { trigger = 0 }
+[[key]]
+t = 46.6
+right = { trigger = 0 }
+[[key]]
+t = 46.62
+right = { trigger = 1 }
+[[key]]
+t = 46.8
+right = { trigger = 1 }
+[[key]]
+t = 46.82
+right = { trigger = 0 }
+[[key]]
+t = 47.2
+right = { trigger = 0 }
+[[key]]
+t = 47.22
+right = { trigger = 1 }
+[[key]]
+t = 47.4
+right = { trigger = 1 }
+[[key]]
+t = 47.42
+right = { trigger = 0 }
+
+# The gun 30 degrees to the right, a shot, and back.
+[[key]]
+t = 49
+right = { yaw = 0 }
+[[key]]
+t = 50
+right = { yaw = 30 }
+[[key]]
+t = 51
+right = { trigger = 0 }
+[[key]]
+t = 51.02
+right = { trigger = 1 }
+[[key]]
+t = 51.2
+right = { trigger = 1 }
+[[key]]
+t = 51.22
+right = { trigger = 0 }
+
+[[capture]]
+t = 51.6
+name = "gun-turned"
+
+[[key]]
+t = 52.5
+right = { yaw = 30 }
+[[key]]
+t = 53.5
+right = { yaw = 0 }
+
+# The sight to the right eye, a shot, and down again.
+[[key]]
+t = 54
+right = { pos = [0.15, -0.25, 0.40] }
+[[key]]
+t = 55
+right = { pos = [0.04, -0.07, 0.38] }
+[[key]]
+t = 56.5
+right = { trigger = 0 }
+[[key]]
+t = 56.52
+right = { trigger = 1 }
+[[key]]
+t = 56.7
+right = { trigger = 1 }
+[[key]]
+t = 56.72
+right = { trigger = 0 }
+
+[[capture]]
+t = 57.2
+name = "gun-at-the-eye"
+
+[[key]]
+t = 58
+right = { pos = [0.04, -0.07, 0.38] }
+[[key]]
+t = 59
+right = { pos = [0.15, -0.25, 0.40] }
+
+[[capture]]
+t = 61
+name = "after-the-gun"
+
+# The magazine out: A on the gun hand.
+[[key]]
+t = 62
+right = { a = false }
+[[key]]
+t = 62.01
+right = { a = true }
+[[key]]
+t = 62.25
+right = { a = false }
+
+[[capture]]
+t = 63.5
+name = "magazine-out"
+
+# The left hand to the pouch on the belt, close it: a magazine.
+[[key]]
+t = 64
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
+[[key]]
+t = 65.5
+left = { pos = [-0.10, -0.50, 0.13] }
+[[key]]
+t = 66
+left = { squeeze = 0 }
+[[key]]
+t = 66.02
+left = { squeeze = 1 }
+
+# Below the gun, the hand turned up (the magazine upright), the head looking down at it -
+# only now: the zones hang from the eyes as they would look level, and a head the script
+# turns about the eyes moves them (rig/zones.rs, BodyAnchor::update).
+[[key]]
+t = 67
+left = { pos = [-0.10, -0.50, 0.13], pitch = 0 }
+head = { yaw = 0, pitch = 0 }
+[[key]]
+t = 68.5
+left = { pos = [0.15, -0.52, 0.41], pitch = 90 }
+head = { yaw = 0, pitch = -35 }
+
+[[capture]]
+t = 69
+name = "magazine-in-the-hand"
+
+# Up into the well.
+[[key]]
+t = 69.5
+left = { pos = [0.15, -0.52, 0.41] }
+[[key]]
+t = 71.5
+left = { pos = [0.15, -0.30, 0.41] }
+
+[[capture]]
+t = 72
+name = "magazine-seated"
+
+# Let go, the hand away, the head up again.
+[[key]]
+t = 72.5
+left = { squeeze = 1 }
+[[key]]
+t = 72.52
+left = { squeeze = 0 }
+[[key]]
+t = 73
+left = { pos = [0.15, -0.30, 0.41], pitch = 90 }
+head = { yaw = 0, pitch = -35 }
+[[key]]
+t = 74.5
+left = { pos = [-0.2, -0.55, 0.25], pitch = 0 }
+head = { yaw = 0, pitch = 0 }
+
+# Two shots from the new magazine, once the game's reload is over.
+[[key]]
+t = 76
+right = { trigger = 0 }
+[[key]]
+t = 76.02
+right = { trigger = 1 }
+[[key]]
+t = 76.2
+right = { trigger = 1 }
+[[key]]
+t = 76.22
+right = { trigger = 0 }
+[[key]]
+t = 76.6
+right = { trigger = 0 }
+[[key]]
+t = 76.62
+right = { trigger = 1 }
+[[key]]
+t = 76.8
+right = { trigger = 1 }
+[[key]]
+t = 76.82
+right = { trigger = 0 }
+
+[[capture]]
+t = 77.5
+name = "after-the-reload"
+
+# The pistol shot empty: eleven more shots, then a pull with nothing in it.
+[[key]]
+t = 78
+right = { trigger = 0 }
+[[key]]
+t = 78.02
+right = { trigger = 1 }
+[[key]]
+t = 78.2
+right = { trigger = 1 }
+[[key]]
+t = 78.22
+right = { trigger = 0 }
+[[key]]
+t = 78.6
+right = { trigger = 0 }
+[[key]]
+t = 78.62
+right = { trigger = 1 }
+[[key]]
+t = 78.8
+right = { trigger = 1 }
+[[key]]
+t = 78.82
+right = { trigger = 0 }
+[[key]]
+t = 79.2
+right = { trigger = 0 }
+[[key]]
+t = 79.22
+right = { trigger = 1 }
+[[key]]
+t = 79.4
+right = { trigger = 1 }
+[[key]]
+t = 79.42
+right = { trigger = 0 }
+[[key]]
+t = 79.8
+right = { trigger = 0 }
+[[key]]
+t = 79.82
+right = { trigger = 1 }
+[[key]]
+t = 80
+right = { trigger = 1 }
+[[key]]
+t = 80.02
+right = { trigger = 0 }
+[[key]]
+t = 80.4
+right = { trigger = 0 }
+[[key]]
+t = 80.42
+right = { trigger = 1 }
+[[key]]
+t = 80.6
+right = { trigger = 1 }
+[[key]]
+t = 80.62
+right = { trigger = 0 }
+[[key]]
+t = 81
+right = { trigger = 0 }
+[[key]]
+t = 81.02
+right = { trigger = 1 }
+[[key]]
+t = 81.2
+right = { trigger = 1 }
+[[key]]
+t = 81.22
+right = { trigger = 0 }
+[[key]]
+t = 81.6
+right = { trigger = 0 }
+[[key]]
+t = 81.62
+right = { trigger = 1 }
+[[key]]
+t = 81.8
+right = { trigger = 1 }
+[[key]]
+t = 81.82
+right = { trigger = 0 }
+[[key]]
+t = 82.2
+right = { trigger = 0 }
+[[key]]
+t = 82.22
+right = { trigger = 1 }
+[[key]]
+t = 82.4
+right = { trigger = 1 }
+[[key]]
+t = 82.42
+right = { trigger = 0 }
+[[key]]
+t = 82.8
+right = { trigger = 0 }
+[[key]]
+t = 82.82
+right = { trigger = 1 }
+[[key]]
+t = 83
+right = { trigger = 1 }
+[[key]]
+t = 83.02
+right = { trigger = 0 }
+[[key]]
+t = 83.4
+right = { trigger = 0 }
+[[key]]
+t = 83.42
+right = { trigger = 1 }
+[[key]]
+t = 83.6
+right = { trigger = 1 }
+[[key]]
+t = 83.62
+right = { trigger = 0 }
+[[key]]
+t = 84
+right = { trigger = 0 }
+[[key]]
+t = 84.02
+right = { trigger = 1 }
+[[key]]
+t = 84.2
+right = { trigger = 1 }
+[[key]]
+t = 84.22
+right = { trigger = 0 }
+[[key]]
+t = 85
+right = { trigger = 0 }
+[[key]]
+t = 85.02
+right = { trigger = 1 }
+[[key]]
+t = 85.2
+right = { trigger = 1 }
+[[key]]
+t = 85.22
+right = { trigger = 0 }
+
+[[capture]]
+t = 86
+name = "empty"
+
+# The empty magazine out, a fresh one from the pouch, into the well, as before.
+[[key]]
+t = 87
+right = { a = false }
+[[key]]
+t = 87.01
+right = { a = true }
+[[key]]
+t = 87.25
+right = { a = false }
+[[key]]
+t = 88
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
+[[key]]
+t = 89.5
+left = { pos = [-0.10, -0.50, 0.13] }
+[[key]]
+t = 90
+left = { squeeze = 0 }
+[[key]]
+t = 90.02
+left = { squeeze = 1 }
+[[key]]
+t = 91
+left = { pos = [-0.10, -0.50, 0.13], pitch = 0 }
+head = { yaw = 0, pitch = 0 }
+[[key]]
+t = 92.5
+left = { pos = [0.15, -0.52, 0.41], pitch = 90 }
+head = { yaw = 0, pitch = -35 }
+[[key]]
+t = 93.5
+left = { pos = [0.15, -0.52, 0.41] }
+[[key]]
+t = 95.5
+left = { pos = [0.15, -0.30, 0.41] }
+
+[[capture]]
+t = 96
+name = "second-magazine-seated"
+
+[[key]]
+t = 96.5
+left = { squeeze = 1 }
+[[key]]
+t = 96.52
+left = { squeeze = 0 }
+[[key]]
+t = 97
+left = { pos = [0.15, -0.30, 0.41], pitch = 90 }
+head = { yaw = 0, pitch = -35 }
+[[key]]
+t = 98.5
+left = { pos = [-0.2, -0.55, 0.25], pitch = 0 }
+head = { yaw = 0, pitch = 0 }
+
+# Two shots from it.
+[[key]]
+t = 100
+right = { trigger = 0 }
+[[key]]
+t = 100.02
+right = { trigger = 1 }
+[[key]]
+t = 100.2
+right = { trigger = 1 }
+[[key]]
+t = 100.22
+right = { trigger = 0 }
+[[key]]
+t = 100.6
+right = { trigger = 0 }
+[[key]]
+t = 100.62
+right = { trigger = 1 }
+[[key]]
+t = 100.8
+right = { trigger = 1 }
+[[key]]
+t = 100.82
+right = { trigger = 0 }
+
+[[capture]]
+t = 101.5
+name = "after-the-second-reload"
+
+
+# The third reload, with rounds left: the game counts none in its chamber since it
+# reloaded the empty gun, the runtime's gun has one there.
+
+[[key]]
+t = 103
+right = { a = false }
+[[key]]
+t = 103.01
+right = { a = true }
+[[key]]
+t = 103.25
+right = { a = false }
+[[key]]
+t = 104
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
+[[key]]
+t = 105.5
+left = { pos = [-0.10, -0.50, 0.13] }
+[[key]]
+t = 106
+left = { squeeze = 0 }
+[[key]]
+t = 106.02
+left = { squeeze = 1 }
+[[key]]
+t = 107
+left = { pos = [-0.10, -0.50, 0.13], pitch = 0 }
+head = { yaw = 0, pitch = 0 }
+[[key]]
+t = 108.5
+left = { pos = [0.15, -0.52, 0.41], pitch = 90 }
+head = { yaw = 0, pitch = -35 }
+[[key]]
+t = 109.5
+left = { pos = [0.15, -0.52, 0.41] }
+[[key]]
+t = 111.5
+left = { pos = [0.15, -0.30, 0.41] }
+
+[[capture]]
+t = 112
+name = "third-magazine-seated"
+
+[[key]]
+t = 112.5
+left = { squeeze = 1 }
+[[key]]
+t = 112.52
+left = { squeeze = 0 }
+[[key]]
+t = 113
+left = { pos = [0.15, -0.30, 0.41], pitch = 90 }
+head = { yaw = 0, pitch = -35 }
+[[key]]
+t = 114.5
+left = { pos = [-0.2, -0.55, 0.25], pitch = 0 }
+head = { yaw = 0, pitch = 0 }
+
+# Shot empty again (thirteen shots and a pull on nothing): the game reloads by itself
+# with what its reserve has left.
+
+[[key]]
+t = 116
+right = { trigger = 0 }
+[[key]]
+t = 116.02
+right = { trigger = 1 }
+[[key]]
+t = 116.2
+right = { trigger = 1 }
+[[key]]
+t = 116.22
+right = { trigger = 0 }
+[[key]]
+t = 116.6
+right = { trigger = 0 }
+[[key]]
+t = 116.62
+right = { trigger = 1 }
+[[key]]
+t = 116.8
+right = { trigger = 1 }
+[[key]]
+t = 116.82
+right = { trigger = 0 }
+[[key]]
+t = 117.2
+right = { trigger = 0 }
+[[key]]
+t = 117.22
+right = { trigger = 1 }
+[[key]]
+t = 117.4
+right = { trigger = 1 }
+[[key]]
+t = 117.42
+right = { trigger = 0 }
+[[key]]
+t = 117.8
+right = { trigger = 0 }
+[[key]]
+t = 117.82
+right = { trigger = 1 }
+[[key]]
+t = 118
+right = { trigger = 1 }
+[[key]]
+t = 118.02
+right = { trigger = 0 }
+[[key]]
+t = 118.4
+right = { trigger = 0 }
+[[key]]
+t = 118.42
+right = { trigger = 1 }
+[[key]]
+t = 118.6
+right = { trigger = 1 }
+[[key]]
+t = 118.62
+right = { trigger = 0 }
+[[key]]
+t = 119
+right = { trigger = 0 }
+[[key]]
+t = 119.02
+right = { trigger = 1 }
+[[key]]
+t = 119.2
+right = { trigger = 1 }
+[[key]]
+t = 119.22
+right = { trigger = 0 }
+[[key]]
+t = 119.6
+right = { trigger = 0 }
+[[key]]
+t = 119.62
+right = { trigger = 1 }
+[[key]]
+t = 119.8
+right = { trigger = 1 }
+[[key]]
+t = 119.82
+right = { trigger = 0 }
+[[key]]
+t = 120.2
+right = { trigger = 0 }
+[[key]]
+t = 120.22
+right = { trigger = 1 }
+[[key]]
+t = 120.4
+right = { trigger = 1 }
+[[key]]
+t = 120.42
+right = { trigger = 0 }
+[[key]]
+t = 120.8
+right = { trigger = 0 }
+[[key]]
+t = 120.82
+right = { trigger = 1 }
+[[key]]
+t = 121
+right = { trigger = 1 }
+[[key]]
+t = 121.02
+right = { trigger = 0 }
+[[key]]
+t = 121.4
+right = { trigger = 0 }
+[[key]]
+t = 121.42
+right = { trigger = 1 }
+[[key]]
+t = 121.6
+right = { trigger = 1 }
+[[key]]
+t = 121.62
+right = { trigger = 0 }
+[[key]]
+t = 122
+right = { trigger = 0 }
+[[key]]
+t = 122.02
+right = { trigger = 1 }
+[[key]]
+t = 122.2
+right = { trigger = 1 }
+[[key]]
+t = 122.22
+right = { trigger = 0 }
+[[key]]
+t = 122.6
+right = { trigger = 0 }
+[[key]]
+t = 122.62
+right = { trigger = 1 }
+[[key]]
+t = 122.8
+right = { trigger = 1 }
+[[key]]
+t = 122.82
+right = { trigger = 0 }
+[[key]]
+t = 123.2
+right = { trigger = 0 }
+[[key]]
+t = 123.22
+right = { trigger = 1 }
+[[key]]
+t = 123.4
+right = { trigger = 1 }
+[[key]]
+t = 123.42
+right = { trigger = 0 }
+[[key]]
+t = 124.2
+right = { trigger = 0 }
+[[key]]
+t = 124.22
+right = { trigger = 1 }
+[[key]]
+t = 124.4
+right = { trigger = 1 }
+[[key]]
+t = 124.42
+right = { trigger = 0 }
+
+[[capture]]
+t = 126.5
+name = "empty-again"
+
+# The fourth reload: what the game's magazine holds now, its reserve gone.
+
+[[key]]
+t = 128
+right = { a = false }
+[[key]]
+t = 128.01
+right = { a = true }
+[[key]]
+t = 128.25
+right = { a = false }
+[[key]]
+t = 129
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
+[[key]]
+t = 130.5
+left = { pos = [-0.10, -0.50, 0.13] }
+[[key]]
+t = 131
+left = { squeeze = 0 }
+[[key]]
+t = 131.02
+left = { squeeze = 1 }
+[[key]]
+t = 132
+left = { pos = [-0.10, -0.50, 0.13], pitch = 0 }
+head = { yaw = 0, pitch = 0 }
+[[key]]
+t = 133.5
+left = { pos = [0.15, -0.52, 0.41], pitch = 90 }
+head = { yaw = 0, pitch = -35 }
+[[key]]
+t = 134.5
+left = { pos = [0.15, -0.52, 0.41] }
+[[key]]
+t = 136.5
+left = { pos = [0.15, -0.30, 0.41] }
+
+[[capture]]
+t = 137
+name = "fourth-magazine-seated"
+
+[[key]]
+t = 137.5
+left = { squeeze = 1 }
+[[key]]
+t = 137.52
+left = { squeeze = 0 }
+[[key]]
+t = 138
+left = { pos = [0.15, -0.30, 0.41], pitch = 90 }
+head = { yaw = 0, pitch = -35 }
+[[key]]
+t = 139.5
+left = { pos = [-0.2, -0.55, 0.25], pitch = 0 }
+head = { yaw = 0, pitch = 0 }
+
+# Its rounds shot, and a pull more.
+
+[[key]]
+t = 141
+right = { trigger = 0 }
+[[key]]
+t = 141.02
+right = { trigger = 1 }
+[[key]]
+t = 141.2
+right = { trigger = 1 }
+[[key]]
+t = 141.22
+right = { trigger = 0 }
+[[key]]
+t = 141.6
+right = { trigger = 0 }
+[[key]]
+t = 141.62
+right = { trigger = 1 }
+[[key]]
+t = 141.8
+right = { trigger = 1 }
+[[key]]
+t = 141.82
+right = { trigger = 0 }
+[[key]]
+t = 142.2
+right = { trigger = 0 }
+[[key]]
+t = 142.22
+right = { trigger = 1 }
+[[key]]
+t = 142.4
+right = { trigger = 1 }
+[[key]]
+t = 142.42
+right = { trigger = 0 }
+[[key]]
+t = 142.8
+right = { trigger = 0 }
+[[key]]
+t = 142.82
+right = { trigger = 1 }
+[[key]]
+t = 143
+right = { trigger = 1 }
+[[key]]
+t = 143.02
+right = { trigger = 0 }
+[[key]]
+t = 143.4
+right = { trigger = 0 }
+[[key]]
+t = 143.42
+right = { trigger = 1 }
+[[key]]
+t = 143.6
+right = { trigger = 1 }
+[[key]]
+t = 143.62
+right = { trigger = 0 }
+
+[[capture]]
+t = 144.5
+name = "out-of-rounds"
+
+# A last reach into the pouch: nothing left anywhere, nothing in it.
+
+[[key]]
+t = 146
+right = { a = false }
+[[key]]
+t = 146.01
+right = { a = true }
+[[key]]
+t = 146.25
+right = { a = false }
+[[key]]
+t = 147
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
+[[key]]
+t = 148.5
+left = { pos = [-0.10, -0.50, 0.13] }
+[[key]]
+t = 149
+left = { squeeze = 0 }
+[[key]]
+t = 149.02
+left = { squeeze = 1 }
+[[key]]
+t = 149.5
+left = { squeeze = 1 }
+[[key]]
+t = 149.52
+left = { squeeze = 0 }
+[[key]]
+t = 150
+left = { pos = [-0.10, -0.50, 0.13] }
+[[key]]
+t = 151.5
+left = { pos = [-0.2, -0.55, 0.25] }

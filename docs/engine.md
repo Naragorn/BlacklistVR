@@ -638,9 +638,22 @@ Offsets in `game/EngineLayout.h`, the clip size's function in `game/Sites.h`
   has 12 in the magazine, the bit set, 23 in reserve, and the game's `ClipSize` gives
   12. Five shots take the magazine to 7 with the bit kept. The game's reload (the
   right stick's press, tapped) makes it 12 with the bit and 18 in reserve. So the
-  pistol holds 13 when full: 12 in the magazine and one in the chamber. Not measured:
-  a reload of an empty gun, the three kinds of weapon and the game modes the reload
-  treats apart.
+  pistol holds 13 when full: 12 in the magazine and one in the chamber.
+- **Measured: the reload of an empty gun, and the game's own** (runs
+  `chasm-linux-hand-reload` of 18:24, 18:29, 19:56 and 20:05, the plugin pressing the
+  reload key for a magazine seated by the runtime's hand). With rounds left the key makes 7,
+  the bit and 23 into 12, the bit and 18, 1.5 s after it. Shot empty - the 13th shot
+  leaves 0, no bit, 18 in reserve - **the game reloads by itself**, with no key: 1.7 s
+  later 12, no bit, 6 in reserve. The gun fires from that magazine without the bit (11,
+  then 10, no bit). The key pressed on that full magazine changed nothing. **A reload
+  with rounds left sets the bit even where it was clear**: 10, no bit, 6 became 12, the
+  bit, 4 (19:56) - one round more than the gun and the reserve held before. With the
+  reserve's last 4 the game's own reload made 0, no bit, 4 into 4, no bit, 0 (19:56).
+  The key on those 4 with nothing in reserve changed nothing - 4, no bit, 0 until the
+  next shot (run of 20:05, the key in the log) - and the game's HUD showed "NO SPARE
+  MAGS" (the capture `fourth-magazine-seated`; the string's place in the game's files
+  was not found). Not measured: the three kinds of weapon and the game modes the
+  reload treats apart.
 
 ## Units
 

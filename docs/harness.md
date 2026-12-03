@@ -128,7 +128,10 @@ python tools/blvr-run-win.py --name win-chasm --chasm D:\Modding\BlacklistVR-dep
   `mission-hands.toml` and `mission-hands-head.toml` (sticks, triggers and buttons,
   for what reaches the game) and `mission-gun.toml` (a look down at the pistol in
   its holster, then the pistol drawn from the hip and fired; its head says which keys
-  the run needs).
+  the run needs). Three more are for the Linux save, which is in the mission sooner
+  and in first person from the start: `linux-look.toml`, `linux-gun.toml`
+  (mission-gun.toml's moves) and `linux-reload.toml` (those, then five reloads by hand
+  until the game's rounds are gone). Each one's head says how it is run.
 - The runtime gets the environment of the shell the run is started from. With
   `RUSTVR_DEBUG_COMBAT=1` set there it draws its colliders over the picture - the
   runtime's own gun as a box, beside which the game's weapon drawn there

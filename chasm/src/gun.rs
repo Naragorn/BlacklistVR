@@ -15,8 +15,8 @@
 //! Whose rounds: where the plugin reads the game's ammunition ([`GameAmmo`]) the gun carries the
 //! protocol's `OBJF_GAME_AMMO` - it arrives holding what the game's gun holds, and the pouch
 //! hands what the game's reload leaves in the magazine ([`pouch_rounds`]), nothing once the
-//! game's reserve is gone. Without it the runtime keeps its own count: a full magazine, and as
-//! many more as the hand takes.
+//! game has no round left but the one in the chamber. Without it the runtime keeps its own
+//! count: a full magazine, and as many more as the hand takes.
 
 use bytemuck::Zeroable;
 use rustvr_protocol::{
@@ -81,13 +81,15 @@ pub struct Rounds {
 /// - MEASURED 2026-12-03 (run chasm-linux-game-ammo of 17:28): 7 in the magazine, one in the
 /// chamber and 23 in reserve became 12, one and 18 - so a magazine seated beside the runtime's
 /// chambered round makes the game's count. Into an empty gun the runtime chambers one of the
-/// magazine's, and the game's reload of an empty gun counts none in the chamber (READ: 0x00E374F0
-/// counts one more only where rounds are left): the same count again. Nothing in reserve: the
-/// pouch is empty, as the game's reload would load nothing.
+/// magazine's, and the game's reload of an empty gun counts none in the chamber (MEASURED, run
+/// chasm-linux-hand-reload of 18:29: 12 and none): the same count again.
+///
+/// The game's magazine counts even with nothing in reserve. The game reloads an emptied gun by
+/// itself (MEASURED, the same runs: with 4 left in reserve it made 4 in the magazine and none in
+/// reserve, run of 19:56), and a magazine the hand throws out keeps its rounds in the game: they
+/// reach the runtime's gun only through the pouch. Empty only when the game has no round left but
+/// the one in the chamber.
 pub fn pouch_rounds(ammo: GameAmmo) -> u32 {
-    if ammo.reserve == 0 {
-        return 0;
-    }
     ammo.capacity.min(ammo.magazine.saturating_add(ammo.reserve))
 }
 
@@ -342,9 +344,21 @@ mod tests {
         assert_eq!(pouch_rounds(ammo(2, true, 3)), 5, "all there is: 2 + 3 beside the chambered round");
         assert_eq!(pouch_rounds(ammo(0, true, 1)), 1, "the magazine empty, a round in the chamber: the last one goes in");
         assert_eq!(pouch_rounds(ammo(0, false, 5)), 5);
-        assert_eq!(pouch_rounds(ammo(4, true, 0)), 0, "nothing in reserve: the pouch is empty");
-        assert_eq!(pouch_rounds(ammo(0, false, 0)), 0);
         assert_eq!(pouch_rounds(ammo(u32::MAX, false, 9)), 12, "no sum runs over");
+    }
+
+    #[test]
+    fn the_games_magazine_comes_from_the_pouch_when_its_reserve_is_gone() {
+        // The game reloads an emptied gun by itself (MEASURED, runs chasm-linux-hand-reload: at
+        // 18:29 the 13th shot left 0 and 18 in reserve, 1.7 s later, with no key, 12 and 6; at
+        // 19:56 the same with 4 in reserve made 4 and 0). The runtime's gun stays empty: the
+        // game's rounds reach it only through the pouch. At 19:56 the pouch handed nothing and
+        // the game kept its 4 out of reach.
+        assert_eq!(pouch_rounds(ammo(12, false, 6)), 12, "the reload by itself of 18:29");
+        assert_eq!(pouch_rounds(ammo(4, false, 0)), 4, "the reload by itself of 19:56, the reserve's last 4");
+        assert_eq!(pouch_rounds(ammo(4, true, 0)), 4, "a magazine of 4 thrown out with nothing in reserve: the game still has them");
+        assert_eq!(pouch_rounds(ammo(0, true, 0)), 0, "the last round in the chamber: none for a magazine");
+        assert_eq!(pouch_rounds(ammo(0, false, 0)), 0, "nothing left anywhere: the pouch is empty");
     }
 
     #[test]

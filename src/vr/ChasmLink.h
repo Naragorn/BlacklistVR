@@ -93,6 +93,9 @@ constexpr UInt32 kGunTracking = 1u << 1;   // its pose is in tracking space
 constexpr UInt32 kGunHeldLeft = 1u << 2;
 constexpr UInt32 kGunHeldRight = 1u << 3;
 constexpr UInt32 kGunHolstered = 1u << 4;
+// LinkGun::chambered: a live round in a chamber (READ: the protocol's
+// world.rs, CHAMBER_LIVE_MASK; a gun that cycles itself sets bit 0 alone).
+constexpr UInt32 kChamberLive = 0xFFFFu;
 
 struct LinkGun {
 	UInt32 flags = 0;

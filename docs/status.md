@@ -75,7 +75,7 @@ How it is built: docs/architecture.md, "The framework's runtime in SteamVR's pla
 | --- | --- | --- |
 | 0 | The framework's runtime shows the game's two pictures | built; measured on the emulated headset at the start screen (below) |
 | 1 | First person with the runtime's body and hands, Sam hidden | measured on the emulated headset in the mission (below): Sam and what he carries are gone, the runtime's body and hands are drawn; menus, films and the HUD are the runtime's panels. Open: where the body stands against the ground, a real headset |
-| 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | the controllers reach the game as a gamepad, measured on the emulated headset in the mission (below): walking, turning, the menu in both views, shots in third person; a pistol in the hand in first person that fires the game's gun along its own line (below). The game aims with the sight at the eye, and a shot's trace starts at the pistol's sight. The game's own pistol is drawn in the hand and in the holster (below). Its rounds are the game's (below). Open: a magazine seated by the hand is not run, its fit in the hand is judged from pictures only. Not started: back to third person for what the game animates |
+| 2 | Controllers reach the game, a gun in the hand, back to third person for what the game animates | the controllers reach the game as a gamepad, measured on the emulated headset in the mission (below): walking, turning, the menu in both views, shots in third person; a pistol in the hand in first person that fires the game's gun along its own line (below). The game aims with the sight at the eye, and a shot's trace starts at the pistol's sight. The game's own pistol is drawn in the hand and in the holster (below). Its rounds are the game's, and a magazine seated by the hand reloads both (below, on Linux). Open: the magazine's fit in the hand is judged from pictures only. Not started: back to third person for what the game animates |
 | 3 | The game's own gun models, a rig a weapon, collision | not started |
 
 **Measured** (run `win-chasm`, 2026-12-02, 17:50, Windows, the framework's runtime at
@@ -335,7 +335,7 @@ Not measured, not there:
   own pouches without end. Since 2026-12-03 they are the game's (below, "The game's
   rounds in the runtime's gun"); not run on Windows yet.
 - A reload: a magazine seated is a press of the game's reload key in the unit test
-  only; the script seats none.
+  only; the Windows script seats none. On Linux one does (below, "Reloads by hand").
 - Which of the game's weapons fires is whatever Sam holds - the pistol at this
   checkpoint. A change of weapon does not change the gun in the hand.
 - What else the game picks by its camera's look (a thing to use, a mark) goes by the
@@ -413,7 +413,7 @@ machine, it came every few seconds. No single frame of such a tick was looked at
 | The sight at the eye for 5.2 s | the pad's left trigger (D3h) down for that long; the camera's mode went from 2 to 3, 0.22 s after the key, and back to 2 0.32 s after its release. The Windows runs had 10 to 11 with the same times: there the figure stood, at the Linux save's checkpoint it crouches (mode 2). Derived: 3 is aiming from the crouch, and the game aims |
 | The pistol in the pictures | in the runtime's fist, the barrel ahead (`chasm/captures/gun-drawn.png`); out of the pictures for no tick (the link carried the gun's state twice) |
 
-Not done on Linux: a reload by the hand, third person and back. A key tapped by the plugin (`[Debug] TapKeys=75:F8`)
+Not done on Linux: third person and back. A key tapped by the plugin (`[Debug] TapKeys=75:F8`)
 does not switch to first person - it goes past the plugin's own listening (run of
 11:23: the key goes down and up, no "Figure:" line). The eyes' order in the captures is
 not checked here (`tools/blvr_eyes.py` measures with a PowerShell script).
@@ -439,11 +439,50 @@ link now gets the magazine and the chamber apart (interface 5) and no longer sub
 the runtime's chamber; its test with the run's numbers failed with 11 before the change
 and passes after it.
 
-Open: a magazine seated by the hand (the plugin presses the game's reload then,
-`vr/HandGun.h`) is not run. A reload the game makes by its own key does not reach the
-runtime's gun: the framework gives a gun its rounds only as it arrives (its
-`rig/mod.rs`, `load_game_magazine`). Not run either: the reload of an empty gun, other
-weapons, and the game modes the reload treats apart.
+A reload the game makes by its own key, or by itself, does not reach the runtime's
+gun: the framework gives a gun its rounds only as it arrives (its `rig/mod.rs`,
+`load_game_magazine`). The game's rounds reach the hand through the pouch.
+
+**Reloads by hand** (`chasm-linux-hand-reload`, the script
+`tools/chasm/linux-reload.toml`: linux-gun.toml's moves, then the magazine out with A,
+a fresh one from the pouch at the left of the belt and up into the pistol, four times
+until the game's rounds are gone, and a last reach into the pouch). The plugin presses
+the game's reload key in the tick a magazine is seated (`vr/HandGun.h`). Runs of 18:24
+and 18:29 (the first two reloads), of 19:56 with the link before the fix below, and of
+20:01 and 20:05 with it. The counts are the plugin's log: the runtime's as magazine +
+chamber, the game's as magazine + chamber / reserve.
+
+| What the hands did | The runtime's pistol | The game's pistol |
+| --- | --- | --- |
+| Five shots | 7 + 1 | 7 + 1 / 23 |
+| A: the magazine out | 0 + 1 | 7 + 1 / 23; the game knows nothing of it |
+| A magazine from the pouch seated | 12 + 1, the reload key in the same tick | 12 + 1 / 18, 1.5 s later |
+| Thirteen shots | 0 + 0 | 0 + 0 / 18, and 1.7 s later, with no key, 12 + 0 / 6: the game reloads by itself |
+| A magazine from the pouch (12) seated | 11 + 1, the key | 12 + 0 / 6 still: the key changes nothing on a full magazine |
+| Two shots, then the third reload | 9 + 1, then 12 + 1 | 10 + 0 / 6, then 12 + 1 / 4: the reload put a round in the chamber |
+| Thirteen shots | 0 + 0 | 0 + 0 / 4, then by itself 4 + 0 / 0 |
+| The fourth reach into the pouch, 19:56 | the hand comes back empty: the pouch hands 0 | 4 + 0 / 0, out of the hand's reach |
+| The same, 20:01 and 20:05 | 3 + 1, the key | 4 + 0 / 0 still; the game's HUD says "NO SPARE MAGS" |
+| Four shots | 0 + 0 | 0 + 0 / 0 |
+| The last reach | the hand comes back empty: nothing is left | |
+
+Between a magazine thrown out and the game's reload the two counts differ, as they
+should: the game knows nothing of the throw, and it reloads an emptied gun by itself
+while the runtime's waits for the hand. Outside those spans they differed for no more
+than the tick the game takes to fire, under 20 ms (the 37 shots of 20:05). The HUD
+showed the game's counts: 11 and 18 after the first reload, 10 and 6 after the second
+(pictures of 18:29).
+
+The pouch was empty once the game's reserve was gone, though the game's magazine still
+held rounds: the game had loaded the reserve's last 4 itself. `pouch_rounds` now gives
+what the game's magazine and reserve hold together, at most a magazine; it is empty
+only when the game has nothing left but a round in the chamber. Its test with the run's
+numbers (4, none in the chamber, 0) failed with 0 before the change and passes after it.
+
+Open: a shot while the game's reload runs (1.5 s). The magazine out, a shot from the
+chamber, then a reload: the game's reload then puts a round in its chamber that the
+runtime does not have, one round more for the game (derived from the third reload, not
+run). Other weapons, the game modes the reload treats apart, Windows.
 
 **Not measured, not seen:**
 

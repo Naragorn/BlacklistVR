@@ -31,9 +31,11 @@ TurnLedger g_turn;
 PadWish g_last;
 DWORD g_lastTick = 0;
 
-// The log's account: every key the first few dozen times, every walk and
-// every turn - enough for a run to show what reached the game.
-constexpr UInt32 kKeysSaid = 60;
+// The log's account: every key the first two hundred times, every walk and
+// every turn - enough for a run to show what reached the game. A shot is two
+// lines: at 60 the reload script's last reload was past the end (run
+// chasm-linux-hand-reload of 20:01, 37 shots).
+constexpr UInt32 kKeysSaid = 200;
 UInt32 g_keysSaid = 0;
 bool g_walking = false;
 Vector g_walkFrom{};
@@ -69,37 +71,40 @@ void SayWalk(const PadWish& wish, void* figure) {
 }
 
 // The gun's account in the log: when the runtime has it, where it is, and
-// every shot it counts (the first few dozen).
+// every shot it counts, magazine and chamber (the first few dozen).
 void SayGun(const chasm::LinkGun* gun) {
-	static bool s_there = false;
+	static bool s_there = false, s_live = false;
 	static UInt32 s_where = 0, s_shots = 0, s_rounds = 0, s_said = 0;
 	if ((gun != nullptr) != s_there) {
 		s_there = gun != nullptr;
 		s_where = ~0u;
 		s_shots = gun != nullptr ? gun->shots : 0;
 		s_rounds = gun != nullptr ? gun->rounds : 0;
+		s_live = gun != nullptr && (gun->chambered & chasm::kChamberLive) != 0;
 		BLVR_LOG(s_there ? "Gun: the runtime has the game's pistol in its world" : "Gun: the runtime has no gun of the game's");
 	}
 	if (gun == nullptr) {
 		return;
 	}
+	const bool live = (gun->chambered & chasm::kChamberLive) != 0;
 	const UInt32 where = gun->flags & (chasm::kGunHeldLeft | chasm::kGunHeldRight | chasm::kGunHolstered);
 	if (where != s_where) {
 		s_where = where;
-		BLVR_LOG("Gun: %s (registration %u, %u round(s) in its magazine)",
+		BLVR_LOG("Gun: %s (registration %u, %u round(s) in its magazine%s)",
 		         (where & chasm::kGunHeldRight) != 0  ? "in the right hand"
 		         : (where & chasm::kGunHeldLeft) != 0 ? "in the left hand"
 		         : (where & chasm::kGunHolstered) != 0 ? "in its holster"
 		                                              : "in no hand and no holster",
-		         gun->generation, gun->rounds);
+		         gun->generation, gun->rounds, live ? " and one in the chamber" : "");
 	}
-	if ((gun->shots != s_shots || gun->rounds != s_rounds) && s_said < 60) {
+	if ((gun->shots != s_shots || gun->rounds != s_rounds || live != s_live) && s_said < 60) {
 		++s_said;
-		BLVR_LOG("Gun: the runtime counts %u shot(s), %u round(s) in the magazine (before: %u, %u)", gun->shots, gun->rounds, s_shots,
-		         s_rounds);
+		BLVR_LOG("Gun: the runtime counts %u shot(s), %u round(s) in the magazine%s (before: %u, %u%s)", gun->shots, gun->rounds,
+		         live ? " and one in the chamber" : "", s_shots, s_rounds, s_live ? " and one" : "");
 	}
 	s_shots = gun->shots;
 	s_rounds = gun->rounds;
+	s_live = live;
 }
 
 // The left stick's axes and the triggers', as the game's input update hands a
