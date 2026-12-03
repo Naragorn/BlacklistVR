@@ -65,8 +65,18 @@ void OnTick(void* viewport) {
 	void* camera = actor != nullptr && mem::Readable(actor, game::kCameraActorObject + 4)
 	                   ? Field<void*>(actor, game::kCameraActorObject)
 	                   : nullptr;
+	void* figure = g_figure != nullptr ? g_figure() : nullptr;
+	// What the figure holds and carries (game/EngineLayout.h): where its
+	// ammunition is counted is looked for in these.
+	void* weapon = figure != nullptr && mem::Readable(figure, game::kPawnItemInHand + 4) ? Field<void*>(figure, game::kPawnItemInHand)
+	                                                                                    : nullptr;
+	void* inventory = figure != nullptr && mem::Readable(figure, game::kPawnInventory + 4)
+	                      ? Field<void*>(figure, game::kPawnInventory)
+	                      : nullptr;
 	Write(folder, g_index, "controller", controller, 0x1000);
-	Write(folder, g_index, "figure", g_figure != nullptr ? g_figure() : nullptr, 0x2000);
+	Write(folder, g_index, "figure", figure, 0x3000);
+	Write(folder, g_index, "weapon", weapon, 0x4000);
+	Write(folder, g_index, "inventory", inventory, 0x800);
 	Write(folder, g_index, "actor", actor, 0x1000);
 	Write(folder, g_index, "camera", camera, 0x1A00);
 	++g_index;

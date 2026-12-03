@@ -6,7 +6,8 @@
 namespace blvr::probe {
 
 // Reconnaissance: the memory of the player's controller, figure, camera
-// actor and camera object, written to BlacklistVR-dumps\object-<n>-<name>.bin
+// actor and camera object, the weapon in the figure's hand and its
+// inventory, written to BlacklistVR-dumps\object-<n>-<name>.bin
 // at given times:
 //   [Debug] ObjectDumpAtSecond=<seconds after the start>
 //           ObjectDumpCount=<how many, 1 by default>
