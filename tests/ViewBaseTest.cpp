@@ -190,10 +190,11 @@ int main() {
 		head.eyesKnown = true;
 		head.eyes = {30.0f, -5.0f, 68.0f};
 		at = ViewPlace(camera, 0.0f, figure, true, true, head, nearer, 100.0f);
-		Check(Near(at.x, 1030.0f) && Near(at.y, 1995.0f) && Near(at.z, 168.0f),
-		      "the eyes known: there, whatever the height and the hand ahead say");
+		Check(Near(at.z, 168.0f), "the eyes known: as high as they are, whatever the height says");
+		Check(Near(at.x, 1015.0f) && Near(at.y, 2000.0f),
+		      "but not where they are beside the place: the body's lean and sway do not move the view");
 		at = ViewPlace(camera, 1.5707963f, figure, true, true, head, nearer, 100.0f);
-		Check(Near(at.x, 1030.0f) && Near(at.y, 1995.0f), "the camera's heading does not turn them: they are the figure's own");
+		Check(Near(at.x, 1000.0f) && Near(at.y, 2015.0f) && Near(at.z, 168.0f), "the hand ahead along the camera's heading, as before");
 		nearer.share = 0.0f;
 		at = ViewPlace(camera, 0.0f, figure, true, false, head, nearer, 100.0f);
 		Check(at.x == camera.x && at.z == camera.z, "a shot the game directs: still the game's camera");

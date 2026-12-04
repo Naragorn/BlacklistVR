@@ -98,6 +98,28 @@ inline game::Vector ElbowFor(game::Vector s, float a, float b, game::Vector t, g
 	return s + d * x + p * h;
 }
 
+// The turn about the upright (the engine's z) that takes the figure's
+// shoulders' line to the runtime's: the torso turned with the player's,
+// where the game's animation turns it later or not at all. At most
+// `mostRadians` either way - the hips stay the game's, and a waist turned
+// further than a body turns looks broken. `turned`: false where either line
+// has no way across (one shoulder above the other) - then no turn.
+inline Quat TorsoTurn(game::Vector figureLeft, game::Vector figureRight, game::Vector runtimeLeft, game::Vector runtimeRight,
+                      float mostRadians, bool& turned) {
+	game::Vector from = figureRight - figureLeft, to = runtimeRight - runtimeLeft;
+	from.z = 0.0f;
+	to.z = 0.0f;
+	from = Normalized(from);
+	to = Normalized(to);
+	turned = Length(from) > 0.5f && Length(to) > 0.5f;
+	if (!turned) {
+		return {};
+	}
+	float angle = std::atan2(Cross(from, to).z, Dot(from, to));
+	angle = angle > mostRadians ? mostRadians : angle < -mostRadians ? -mostRadians : angle;
+	return {0.0f, 0.0f, std::sin(angle * 0.5f), std::cos(angle * 0.5f)};
+}
+
 // Poses the arm. Nothing is changed where a bone is not there or the
 // runtime's hand has no frame.
 inline ArmPosed PoseArm(WorldBone* bones, UInt32 count, const ArmBones& arm, const ArmMasks& masks, const ArmTarget& target) {

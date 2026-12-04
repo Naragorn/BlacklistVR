@@ -54,6 +54,10 @@ bool g_probed[kMostBones] = {};
 bool g_posed = false;
 bool g_head[kMostBones] = {};
 Arm g_arms[2];  // left, right
+int g_spine = -1;                  // the spine's first bone: the torso turns about it
+bool g_torso[kMostBones] = {};     // and the bones it carries: the chest, the neck, the head, the arms
+// The most the torso is turned from the hips the game's animation keeps.
+constexpr float kTorsoMostRadians = 1.22f;  // 70 degrees
 
 // Counted where the bones are worked out, taken by the game's thread.
 volatile LONG g_calls = 0;      // for the figure's model
@@ -139,6 +143,17 @@ void ChangeBones(void* model) {
 		return;
 	}
 	ScaleMarked(bones, g_head, 0.0f);
+	// The torso first: the arms hang on it.
+	const Arm& left = g_arms[0];
+	const Arm& right = g_arms[1];
+	if (g_spine >= 0 && left.known && left.aimed && right.known && right.aimed) {
+		bool turned = false;
+		const Quat torso = TorsoTurn(bones[left.bones.upper].place, bones[right.bones.upper].place, left.target.shoulder,
+		                             right.target.shoulder, kTorsoMostRadians, turned);
+		if (turned) {
+			TurnBones(bones, g_torso, g_count, torso, bones[g_spine].place);
+		}
+	}
 	for (int side = 0; side < 2; ++side) {
 		const Arm& arm = g_arms[side];
 		if (arm.known && arm.aimed) {
@@ -275,6 +290,8 @@ void TakeModel(void* model) {
 	const bool right = read && g_body && ArmOf(s, "Right", g_arms[1]);
 	g_model = marked != 0 || headBones != 0 ? model : nullptr;
 	g_headBone = head;
+	g_spine = read && g_body ? BoneNamed(s.named, s.count, "Spine") : -1;
+	SubtreeOf(s.parents, g_count, g_spine, g_torso);
 	g_eyeBones[0] = read ? BoneNamed(s.named, s.count, "LeftEye") : -1;
 	g_eyeBones[1] = read ? BoneNamed(s.named, s.count, "RightEye") : -1;
 	ReleaseSRWLockExclusive(&g_lock);
@@ -292,8 +309,8 @@ void TakeModel(void* model) {
 	}
 	if (g_body) {
 		BLVR_LOG("Body: the figure's head is bone %d, %u bone(s) with it hidden in first person; its left arm %s, its right arm %s; "
-		         "its eyes %d and %d",
-		         head, headBones, left ? "found" : "NOT found", right ? "found" : "NOT found", g_eyeBones[0], g_eyeBones[1]);
+		         "its eyes %d and %d; its spine %d",
+		         head, headBones, left ? "found" : "NOT found", right ? "found" : "NOT found", g_eyeBones[0], g_eyeBones[1], g_spine);
 	}
 }
 

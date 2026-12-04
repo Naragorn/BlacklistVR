@@ -151,6 +151,43 @@ void OutOfReach() {
 	Check(Near(untouched.bones[1].place, Vector{30, 0, 0}), "the arm as the game had it");
 }
 
+void Torso() {
+	std::printf("The torso turned with the runtime's\n");
+	// The figure's shoulders across y (its right towards -y), the runtime's
+	// turned a quarter to the left.
+	const Vector samLeft{0, 20, 150}, samRight{0, -20, 150};
+	bool turned = false;
+	Quat q = TorsoTurn(samLeft, samRight, Vector{20, 0, 140}, Vector{-20, 0, 140}, 1.6f, turned);
+	Check(turned && Near(Rotate(q, Vector{0, -1, 0}), Vector{-1, 0, 0}, 0.01f), "its right turned to where the runtime's right is");
+	Check(Near(Rotate(q, Vector{0, 0, 1}), Vector{0, 0, 1}, 0.01f), "about the upright only: the height of the shoulders is not the runtime's");
+	q = TorsoTurn(samLeft, samRight, Vector{20, 0, 140}, Vector{-20, 0, 140}, 0.5f, turned);
+	const Vector right = Rotate(q, Vector{0, -1, 0});
+	Check(turned && Near(std::acos(Dot(right, Vector{0, -1, 0})), 0.5f, 0.01f), "no further than the most it may");
+	q = TorsoTurn(samLeft, samRight, samLeft, samRight, 1.0f, turned);
+	Check(turned && Near(Rotate(q, Vector{1, 2, 3}), Vector{1, 2, 3}), "already turned so: no turn");
+	q = TorsoTurn(samLeft, samRight, Vector{0, 0, 140}, Vector{0, 0, 180}, 1.0f, turned);
+	Check(!turned && Near(q.w, 1.0f), "shoulders one above the other: no way across, no turn");
+}
+
+void TorsoPosed() {
+	std::printf("The torso and the arms together\n");
+	// A spine bone with the arm of the tests above under it.
+	WorldBone bones[8];
+	SInt16 parents[8] = {-1, 0, 1, 2, 3, 3, 3, 3};
+	bones[0].place = {0, 0, 0};    // spine
+	bones[1].place = {0, -20, 0};  // shoulder of the arm: to the spine's right
+	bones[2].place = {30, -20, 0};
+	bones[3].place = {55, -20, 0};
+	bones[4].place = {63, -20, 2};
+	bones[5].place = {63, -20, 0};
+	bones[6].place = {62, -20, -2};
+	bones[7].place = {58, -20, 4};
+	bool spine[8];
+	SubtreeOf(parents, 8, 0, spine);
+	TurnBones(bones, spine, 8, FromTo(Vector{0, -1, 0}, Vector{-1, 0, 0}), bones[0].place);
+	Check(Near(bones[1].place, Vector{-20, 0, 0}) && Near(bones[3].place, Vector{-20, -55, 0}), "the spine turned: the arm on it goes along");
+}
+
 }  // namespace
 
 int main() {
@@ -159,6 +196,8 @@ int main() {
 	Elbow();
 	Posed();
 	OutOfReach();
+	Torso();
+	TorsoPosed();
 	std::printf(g_failed == 0 ? "all passed\n" : "%d failed\n", g_failed);
 	return g_failed == 0 ? 0 : 1;
 }
