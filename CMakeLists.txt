@@ -53,6 +53,8 @@ add_library(BlacklistVR SHARED
 	src/vr/DirectWalkGame.cpp
 	src/vr/FigureBonesGame.cpp
 	src/vr/FigureHideGame.cpp
+	src/vr/LeanCoverGame.cpp
+	src/vr/PunchGame.cpp
 	src/vr/FigureMoveGame.cpp
 	src/vr/HandInputGame.cpp
 	src/vr/GameAmmoGame.cpp

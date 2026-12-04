@@ -8,6 +8,8 @@
 #include "game/Rtti.h"
 #include "vr/DirectWalkGame.h"
 #include "vr/FigureBonesGame.h"
+#include "vr/LeanCoverGame.h"
+#include "vr/PunchGame.h"
 #include "vr/FigureHide.h"
 #include "vr/HandWeapon.h"
 #include "vr/HandWeaponGame.h"
@@ -181,6 +183,8 @@ void InstallFigureHide(const game::GameImage& image, const game::SiteTable& site
 	InstallHandWeapon(image, sites, settings);
 	InstallFigureBones(image, sites, settings);
 	InstallDirectWalk(sites, settings);
+	InstallLeanCover(sites, settings);
+	InstallPunch(sites, settings);
 	g_hide = reinterpret_cast<ActorViewportFn>(sites.Get(game::Site::HideActorForViewport));
 	g_show = reinterpret_cast<ActorViewportFn>(sites.Get(game::Site::ShowActorForViewport));
 	if (g_hide == nullptr || g_show == nullptr) {
@@ -193,6 +197,7 @@ void UpdateFigureHide(const Settings& settings, bool follows, void* viewActor, v
 	const bool unwanted = FigureUnwanted(settings.firstPerson, FigureStays(settings.firstPersonFigure, settings.figureBody), follows);
 	UpdateFigureBones(FigureOf(viewActor), FigurePosed(settings.firstPerson, settings.figureBody, follows));
 	UpdateDirectWalk(settings, follows, FigureOf(viewActor), viewport);
+	UpdateLeanCover(settings, follows, FigureOf(viewActor), viewport);
 	// The interface in pieces at the gun and the wrist, in first person.
 	chasm::LinkHudPiece pieces[kMostHudPieces];
 	UInt32 hudFlags = 0;

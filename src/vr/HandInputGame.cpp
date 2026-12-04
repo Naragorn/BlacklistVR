@@ -13,7 +13,9 @@
 #include "vr/GazeHooks.h"
 #include "vr/HandGun.h"
 #include "vr/HandInput.h"
+#include "vr/LeanCoverGame.h"
 #include "vr/MenuPointer.h"
+#include "vr/PunchGame.h"
 #include "vr/Runtime.h"
 
 namespace blvr::vr {
@@ -288,6 +290,24 @@ SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure) {
 	g_lastTick = now;
 	SayPresses(given ? &hands : nullptr);
 	PadWish wish = g_keys.Update(given ? &hands : nullptr, headRight, now);
+	if (given && LeanCoverPressing()) {
+		wish.down |= 1u << (pad::kB - pad::kFirst);  // leaning on a wall (vr/LeanCoverGame.h)
+	}
+	// A strike at a guard knocks it out without the takedown
+	// (vr/PunchGame.h): the takedown button's pulse is then held back.
+	static bool s_counted = false;
+	static UInt16 s_strikes = 0;
+	static DWORD s_noTakedownUntil = 0;
+	if (given && PunchWanted() && s_counted && hands.presses[act::kMelee] != s_strikes && PunchKnockOut(figure)) {
+		s_noTakedownUntil = now + 400;
+	}
+	if (given) {
+		s_counted = true;
+		s_strikes = hands.presses[act::kMelee];
+	}
+	if (static_cast<LONG>(s_noTakedownUntil - now) > 0) {
+		wish.down &= ~(1u << (pad::kX - pad::kFirst));
+	}
 	// The gun in the hand: a shot the runtime counts is the game's trigger,
 	// a magazine seated its reload (vr/HandGun.h).
 	chasm::LinkGun gun;

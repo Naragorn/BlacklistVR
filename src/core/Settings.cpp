@@ -111,6 +111,8 @@ void LoadSettings(Settings& out) {
 	out.figureBody = ReadBool(path, "VR", "FigureBody", out.figureBody);
 	out.directWalk = ReadBool(path, "VR", "DirectWalk", out.directWalk);
 	out.hudPieces = ReadBool(path, "VR", "HudPieces", out.hudPieces);
+	out.leanCover = ReadBool(path, "VR", "LeanCover", out.leanCover);
+	out.punchKnockOut = ReadBool(path, "VR", "PunchKnockOut", out.punchKnockOut);
 	out.directWalkSpeed = ReadFloat(path, "VR", "DirectWalkSpeed", out.directWalkSpeed);
 	out.handWeapon = ReadBool(path, "VR", "HandWeapon", out.handWeapon);
 	ReadText(path, "VR", "FirstPersonKey", out.firstPersonKey, sizeof(out.firstPersonKey));

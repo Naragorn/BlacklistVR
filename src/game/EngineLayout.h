@@ -234,6 +234,42 @@ constexpr UInt32 kAttachOffset = 0x34;
 // subagent's disassembly of 0x00E71240, 2026-12-04; the plugin's
 // MoveDirection hook, vr/GazeHooks.cpp). MEASURED: docs/status.md, "Sam's
 // body".
+// The guards and how to knock one out. READ, 2026-12-04, the DirectX 11
+// executable (a subagent's decompiles, scratch ko-re):
+// - The level: the engine's +194h (UGameEngine's vtable +114h, 0x0053A180,
+//   mov eax, [ecx+194h]); its actors +28h (an array, entries may be null),
+//   their count +2Ch (the job NpcEnableAll 0x01301A40; every actor has its
+//   level at +148h, 0x00F35FA0).
+// - An NPC: the actor's +5Ch has 04000000h (the job ZoneGetNPCCount
+//   0x00F35FA0 counts by exactly this; the second source, the class: AEAIPawn).
+// - Down: +60h has 800h (dead or knocked out; IsDead, vtable +330h,
+//   0x00B8B300); +374h has 200000h (unconscious, set by non-lethal damage,
+//   0x00BFD230).
+// - Kill: the pawn's vtable +618h (AEPawn::Kill 0x00CAAF10, AEAIPawn
+//   inherits it), thiscall (victim; killer, damage class, details*, source,
+//   reaction, flag 8, flag 100h), ret 1Ch: damage 99999 of that class with
+//   those details, through the victim's TakeDamage. The game's own
+//   non-lethal takedowns end in it with class 3 (UStealthKillState
+//   0x0153BF20; UHumanShieldBagAndTagState 0x015D3F80 with details 113h).
+// MEASURED: docs/status.md, "Sam's body".
+constexpr UInt32 kEngineLevel = 0x194;
+constexpr UInt32 kLevelActors = 0x28;
+constexpr UInt32 kLevelActorCount = 0x2C;
+constexpr UInt32 kActorFlags = 0x5C;
+constexpr UInt32 kActorIsNpc = 0x04000000;
+constexpr UInt32 kActorDeadFlags = 0x60;
+constexpr UInt32 kActorDead = 0x800;
+constexpr UInt32 kPawnStateFlags = 0x374;
+constexpr UInt32 kPawnUnconscious = 0x200000;
+constexpr UInt32 kPawnKillSlot = 0x618;
+constexpr UInt32 kDamageTakedown = 3;
+
+// The pawn's cover: its cover object (+93Ch, handed to CoverSearch), and the
+// flags word whose bit 7 says a probe found cover to take (+944h). READ:
+// game/Sites.h, CoverSearch.
+constexpr UInt32 kPawnCover = 0x93C;
+constexpr UInt32 kPawnCoverFlags = 0x944;
+constexpr UInt32 kCoverFound = 0x80;
 constexpr UInt32 kModelPawn = 0xBC8;
 constexpr UInt32 kPawnVelocity = 0x19C;            // FVector
 constexpr UInt32 kControllerMoveDirection = 0x578;  // two floats

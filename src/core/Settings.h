@@ -78,6 +78,12 @@ struct Settings {
 	// pieces, the ammunition at the gun, gadget and radar at the off hand's
 	// wrist (vr/HudPieces.h).
 	bool hudPieces = false;
+	// In first person on the Chasm runtime, a trial: 1 - leaning on a wall
+	// takes cover, leaning away leaves it (vr/LeanCover.h).
+	bool leanCover = false;
+	// In first person on the Chasm runtime, a trial: 1 - a strike at a guard
+	// knocks it out without the game's takedown (vr/Punch.h).
+	bool punchKnockOut = false;
 	bool directWalk = false;
 	float directWalkSpeed = 2.5f;
 	// On the Chasm runtime, whose hands hold a gun the runtime does not draw:

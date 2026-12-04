@@ -395,6 +395,21 @@ enum class Site : UInt32 {
 	// [VR] DirectWalk (vr/DirectWalkGame.cpp). Not yet measured.
 	RootVelocity,              // 0x009B2A78 / 0x00C4C358
 
+	// void CoverSearch(void* coverObject, int mode, const FVector* way, int
+	// immediate): thiscall on the pawn, ret 10h. The probe the cover button
+	// runs: a box swept from the pawn's place along `way` as far as the
+	// pawn's reach (+E4Ch); a wall found (an actor whose +74h has 800h, its
+	// normal no steeper than 0.2 up) is written to the cover object (pawn+93Ch:
+	// +C0h the point, +CCh the normal) and the pawn's +944h bit 7 is set - the
+	// cover button's state then takes cover there without a probe of its own
+	// (its CanEnter 0x01565AE0 asks CanTakeCover 0x0151B230 first). READ,
+	// 2026-12-04, the decompiles of 0x00D2DC60, 0x00EAC380 (the sweep),
+	// 0x01565AE0, 0x01565DA0; the second source: 0x01565AE0 calls it so, and
+	// the pattern matches once in each executable (0x00D2DC63 / 0x00FC38E3,
+	// the entry 3 bytes before). Called with [VR] LeanCover
+	// (vr/LeanCoverGame.cpp). Not yet measured.
+	CoverSearch,               // 0x00D2DC60 / 0x00FC38E0
+
 	Count
 };
 
@@ -493,12 +508,15 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"RequestWeapon",
 	 "55 8B EC 53 8B 5D 0C 56 8B 75 08 53 56 E8 ? ? ? ? 83 C4 08 84 C0 74 ? 8B 8E B8 04 00 00 85 C9 74 ? E8 ? ? ? ? 3B C3 74 ? 8B 8E 3C 09 00 00",
 	 0, 1, 0, nullptr, 0},
-	{"RootVelocity",
-	 "F3 0F 11 80 9C 01 00 00 F3 0F 11 88 A0 01 00 00 F3 0F 11 90 A4 01 00 00 8B 8E C8 0B 00 00 51 F3 0F 11 1C 24 8B 01 8B 90 C0 01 00 00 FF D2",
-	 0x18, 1, 0, nullptr, 0},
 	{"AnimWorldPose",
 	 "83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC 81 EC 58 04 00 00 A1 ? ? ? ? 33 C5 89 45 FC 56 57 8B F1 E8 ? ? ? ? F6 46 16 80 0F 85 ? ? ? ? 0F BE 46 14 0F BE 4E 15",
 	 -6, 1, 0, nullptr, 0},
+	{"RootVelocity",
+	 "F3 0F 11 80 9C 01 00 00 F3 0F 11 88 A0 01 00 00 F3 0F 11 90 A4 01 00 00 8B 8E C8 0B 00 00 51 F3 0F 11 1C 24 8B 01 8B 90 C0 01 00 00 FF D2",
+	 0x18, 1, 0, nullptr, 0},
+	{"CoverSearch",
+	 "8B 45 10 F3 0F 10 40 04 F3 0F 10 18 F3 0F 10 50 08 0F 5A C8 F2 0F 59 C9 0F 57 C0 0F 5A C3 83 EC 4C F2 0F 59 C0 F2 0F 58",
+	 -3, 1, 0, nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole
