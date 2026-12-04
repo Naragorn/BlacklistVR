@@ -58,6 +58,8 @@ void GunFire(UInt32 kind, const FireTold& fire);
 // The player's body as the runtime solved it last (blvr_chasm_body); false
 // while there is none.
 bool Body(LinkBody& out);
+// The interface in pieces (blvr_chasm_hud); count 0: one panel.
+void HudPieces(UInt32 flags, const LinkHudPiece* pieces, UInt32 count);
 // Whether the game draws the figure for the runtime's body (kStateDrawsBody
 // with the next state).
 void NoteGameDrawsBody(bool draws);

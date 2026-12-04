@@ -74,6 +74,10 @@ struct Settings {
 	// figure at once, at the stick's share of DirectWalkSpeed (metres a
 	// second), while it walks (vr/DirectWalk.h); its animation's start, stop
 	// and turn clips no longer hold it back.
+	// In first person on the Chasm runtime, a trial: 1 - the interface in
+	// pieces, the ammunition at the gun, gadget and radar at the off hand's
+	// wrist (vr/HudPieces.h).
+	bool hudPieces = false;
 	bool directWalk = false;
 	float directWalkSpeed = 2.5f;
 	// On the Chasm runtime, whose hands hold a gun the runtime does not draw:

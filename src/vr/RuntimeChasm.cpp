@@ -86,7 +86,7 @@ bool LoadLink() {
 	                   Resolve(g_api.close, "blvr_chasm_close") && Resolve(g_api.hands, "blvr_chasm_hands") &&
 	                   Resolve(g_api.gun, "blvr_chasm_gun") && Resolve(g_api.gunAmmo, "blvr_chasm_gun_ammo") &&
 	                   Resolve(g_api.gunState, "blvr_chasm_gun_state") && Resolve(g_api.gunFire, "blvr_chasm_gun_fire") &&
-	                   Resolve(g_api.body, "blvr_chasm_body");
+	                   Resolve(g_api.body, "blvr_chasm_body") && Resolve(g_api.hud, "blvr_chasm_hud");
 	if (!whole) {
 		return false;
 	}
@@ -336,6 +336,12 @@ void GunAmmo(UInt32 kind, const AmmoCounts& counts) {
 void NoteGunsCarried(UInt32 guns) { g_gunsCarried = guns; }
 
 void NoteGameDrawsBody(bool draws) { g_drawsBody = draws; }
+
+void HudPieces(UInt32 flags, const LinkHudPiece* pieces, UInt32 count) {
+	if (g_api.hud != nullptr) {
+		g_api.hud(flags, pieces, count);
+	}
+}
 
 bool Body(LinkBody& out) { return g_api.body != nullptr && g_api.body(&out) != 0 && (out.flags & kBodyValid) != 0; }
 

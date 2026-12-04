@@ -105,6 +105,9 @@ bool RuntimeBody(chasm::LinkBody& body);
 // Whether the game draws the figure posed by the runtime's body: the runtime
 // is told to draw none of its own (vr/FigureBodyGame.h). Nothing with OpenVR.
 void RuntimeGameDrawsBody(bool draws);
+// The interface in pieces at the gun and the wrist (vr/HudPieces.h); count 0:
+// one panel. Nothing with OpenVR.
+void RuntimeHudPieces(UInt32 flags, const chasm::LinkHudPiece* pieces, UInt32 count);
 RuntimeKind ActiveRuntime();
 const HeadsetInfo& Headset();
 

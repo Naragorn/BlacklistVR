@@ -1,0 +1,82 @@
+# The emulated headset's script for Sam's body and his walk in first person
+# ([VR] FigureBody, [VR] DirectWalk; docs/status.md, "Sam's body").
+#
+#   tools\blvr-run-win.py --chasm <release folder> --chasm-script tools\chasm\mission-walk.toml
+#       --ini VR.FigureBody=1 --ini VR.DirectWalk=1 ...
+#
+# The keys into the mission as for mission-look.toml, F8 at 400 (first person: about 410
+# of the script's clock), --seconds 450, --shot-every 3. Looking down at the hands, the
+# hands closed slowly (the fingers' curl), then the stick: forward 2 s, let go, to the
+# right 1.5 s, let go.
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0, stick = [0, 0] }
+right = { pos = [0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0, trigger = 0 }
+
+[[key]]
+t = 412
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+left = { pos = [-0.2, -0.55, 0.25] }
+right = { pos = [0.2, -0.55, 0.25] }
+[[key]]
+t = 413
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = -40 }
+left = { pos = [-0.15, -0.35, 0.45], squeeze = 0 }
+right = { pos = [0.15, -0.35, 0.45], squeeze = 0 }
+
+# The hands closed over three seconds.
+[[key]]
+t = 417
+left = { squeeze = 0 }
+right = { squeeze = 0 }
+[[key]]
+t = 420
+left = { squeeze = 1 }
+right = { squeeze = 1 }
+[[key]]
+t = 422
+left = { squeeze = 1 }
+right = { squeeze = 1 }
+[[key]]
+t = 422.5
+left = { squeeze = 0 }
+right = { squeeze = 0 }
+
+# Forward 2 s, the head level again.
+[[key]]
+t = 424
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = -40 }
+left = { stick = [0, 0] }
+[[key]]
+t = 424.5
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = -10 }
+[[key]]
+t = 425
+left = { stick = [0, 0] }
+[[key]]
+t = 425.01
+left = { stick = [0, 1] }
+[[key]]
+t = 427
+left = { stick = [0, 1] }
+[[key]]
+t = 427.01
+left = { stick = [0, 0] }
+
+# To the right 1.5 s.
+[[key]]
+t = 430
+left = { stick = [0, 0] }
+[[key]]
+t = 430.01
+left = { stick = [1, 0] }
+[[key]]
+t = 431.5
+left = { stick = [1, 0] }
+[[key]]
+t = 431.51
+left = { stick = [0, 0] }

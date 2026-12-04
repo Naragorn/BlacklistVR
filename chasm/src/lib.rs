@@ -45,7 +45,7 @@ pub use gun::{GUN_NONE, GUN_PISTOL, GUN_RIFLE, GunState};
 use gun::{Fire, GUNS, GameAmmo, GunMemory, Write, Written};
 
 /// Changes whenever a structure or a function below does: the plugin refuses another.
-pub const ABI: u32 = 9;
+pub const ABI: u32 = 10;
 
 /// The runtime's frame, as [`blvr_chasm_frame`] gives it.
 #[repr(C)]
@@ -127,6 +127,35 @@ pub fn body_of(rt: &rustvr_protocol::RtBody) -> Body {
         joints: rt.joints,
         fingers: rt.fingers,
     }
+}
+
+/// A piece of the game's interface picture the runtime shows on its own (the protocol's
+/// `HudElement`, the parts the plugin sets): its role (`HUD_*`: at the gun, at the wrist, ...),
+/// `HUDE_*` flags, the rectangle of the interface's texture (u0, v0, u1, v1; 0..1 from its upper
+/// left corner), its scale and opacity (0: 1).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HudPiece {
+    pub role: u32,
+    pub flags: u32,
+    pub uv: [f32; 4],
+    pub scale: f32,
+    pub opacity: f32,
+}
+
+/// The protocol's layout of the interface for the pieces the plugin gives; `flags` its `HUDL_*`.
+pub fn hud_layout_of(flags: u32, pieces: &[HudPiece]) -> rustvr_protocol::HudLayout {
+    let elements: Vec<rustvr_protocol::HudElement> = pieces
+        .iter()
+        .map(|p| {
+            let mut e = rustvr_protocol::HudElement::new(p.role, p.uv);
+            e.flags = p.flags;
+            e.scale = p.scale;
+            e.opacity = p.opacity;
+            e
+        })
+        .collect();
+    rustvr_protocol::HudLayout::new(flags, &elements)
 }
 
 /// The textures of the slot to render into: `ID3D11Texture2D` of the game's device, the runtime's
@@ -255,6 +284,10 @@ struct Chasm {
     guns: [GunSlot; 2],
     table_seq: u32,
     objects: Box<ObjectStates>,
+    /// The interface in pieces the plugin asks for (`blvr_chasm_hud`), and what was last written
+    /// for which connection of the runtime.
+    hud_wanted: Option<(u32, Vec<HudPiece>)>,
+    hud_written: Option<(u32, Vec<HudPiece>, u32)>,
     started: Instant,
 }
 
@@ -342,6 +375,8 @@ pub unsafe extern "C" fn blvr_chasm_open(name: *const c_char, log: Option<unsafe
         guns: Default::default(),
         table_seq: 0,
         objects: bytemuck::allocation::zeroed_box(),
+        hud_wanted: None,
+        hud_written: None,
         started: Instant::now(),
     };
     *CHASM.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(chasm);
@@ -367,6 +402,7 @@ pub unsafe extern "C" fn blvr_chasm_frame(wait_ms: u32, out: *mut Frame) -> i32 
             None => bare_frame(chasm, wait_ms).map(|rt| frame_of(&rt, false)),
         };
         keep_gun(chasm);
+        keep_hud(chasm);
         match frame {
             Some(frame) => {
                 unsafe { out.write(frame) };
@@ -419,6 +455,39 @@ pub unsafe extern "C" fn blvr_chasm_body(out: *mut Body) -> i32 {
             None => 0,
         }
     })
+}
+
+/// Shows the game's interface in pieces (`HUDL_*` flags, the pieces), or as one panel again
+/// (`count` 0). Kept, and written to the runtime whenever it changes and after each reconnect.
+///
+/// # Safety
+/// `pieces` points to `count` [`HudPiece`]s (or is null with `count` 0).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn blvr_chasm_hud(flags: u32, pieces: *const HudPiece, count: u32) {
+    let wanted = if pieces.is_null() || count == 0 {
+        (0, Vec::new())
+    } else {
+        (flags, unsafe { std::slice::from_raw_parts(pieces, count.min(rustvr_protocol::MAX_HUD_ELEMENTS as u32) as usize) }.to_vec())
+    };
+    with((), |chasm| {
+        chasm.hud_wanted = Some(wanted);
+        keep_hud(chasm);
+    });
+}
+
+/// Writes the interface's layout where the plugin asked for another one, or the runtime connected
+/// anew. Nothing while what it has is what is wanted.
+fn keep_hud(chasm: &mut Chasm) {
+    let Some(adapter) = chasm.adapter.as_ref().filter(|adapter| adapter.connected()) else { return };
+    let Some((flags, pieces)) = chasm.hud_wanted.clone() else { return };
+    let on = adapter.connections();
+    if chasm.hud_written.as_ref().is_some_and(|(f, p, c)| *f == flags && *p == pieces && *c == on) {
+        return;
+    }
+    if adapter.write_hud_layout(&hud_layout_of(flags, &pieces)) {
+        tracing::info!("blvr_chasm: the interface goes to the runtime in {} piece(s), flags {flags:#x}", pieces.len());
+        chasm.hud_written = Some((flags, pieces, on));
+    }
 }
 
 /// Before there is an adapter: the runtime writes its frames whether a game is connected or not.
@@ -655,7 +724,14 @@ pub unsafe extern "C" fn blvr_chasm_submit(submit: *const Submit) -> i32 {
         return 0;
     }
     let submit = unsafe { submit.read() };
-    with(0, |chasm| chasm.adapter.as_mut().is_some_and(|adapter| adapter.submit(slot_info_of(&submit))) as i32)
+    with(0, |chasm| {
+        chasm.adapter.as_mut().is_some_and(|adapter| {
+            let mut info = slot_info_of(&submit);
+            // The interface's pieces are cut from the picture handed over with this layout.
+            info.hud_layout = adapter.hud_layout_seq();
+            adapter.submit(info)
+        }) as i32
+    })
 }
 
 /// Says what the game is doing, and where the plugin has the player.
@@ -731,6 +807,20 @@ mod tests {
         state.game_zoom = 2.0;
         fill_game_state(&mut into, &state, "blacklist", request, 10, 1234);
         assert_eq!((into.time_qpc, into.game_zoom, into.frame), (77, 2.0, 10));
+    }
+
+    #[test]
+    fn the_interfaces_pieces_are_the_protocols_elements() {
+        let pieces = [
+            HudPiece { role: rustvr_protocol::HUD_AMMO, flags: 0, uv: [0.8, 0.85, 0.93, 0.97], scale: 0.0, opacity: 0.0 },
+            HudPiece { role: rustvr_protocol::HUD_STATUS, flags: 0, uv: [0.15, 0.85, 0.33, 0.95], scale: 1.5, opacity: 0.8 },
+        ];
+        let layout = hud_layout_of(rustvr_protocol::HUDL_REST_HIDDEN, &pieces);
+        assert_eq!((layout.count, layout.flags), (2, rustvr_protocol::HUDL_REST_HIDDEN));
+        assert_eq!(layout.elements[0].role, rustvr_protocol::HUD_AMMO);
+        assert_eq!(layout.elements[1].uv, [0.15, 0.85, 0.33, 0.95]);
+        assert_eq!((layout.elements[1].scale, layout.elements[1].opacity), (1.5, 0.8));
+        assert_eq!(hud_layout_of(0, &[]).count, 0, "no pieces: one panel");
     }
 
     #[test]

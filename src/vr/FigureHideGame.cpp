@@ -11,6 +11,8 @@
 #include "vr/FigureHide.h"
 #include "vr/HandWeapon.h"
 #include "vr/HandWeaponGame.h"
+#include "vr/HudPieces.h"
+#include "vr/Runtime.h"
 
 namespace blvr::vr {
 namespace {
@@ -191,6 +193,13 @@ void UpdateFigureHide(const Settings& settings, bool follows, void* viewActor, v
 	const bool unwanted = FigureUnwanted(settings.firstPerson, FigureStays(settings.firstPersonFigure, settings.figureBody), follows);
 	UpdateFigureBones(FigureOf(viewActor), FigurePosed(settings.firstPerson, settings.figureBody, follows));
 	UpdateDirectWalk(settings, follows, FigureOf(viewActor), viewport);
+	// The interface in pieces at the gun and the wrist, in first person.
+	chasm::LinkHudPiece pieces[kMostHudPieces];
+	UInt32 hudFlags = 0;
+	const UInt32 hudCount = HudPiecesFor(settings.hudPieces, settings.firstPerson && follows, pieces, hudFlags);
+	if (settings.hudPieces) {
+		RuntimeHudPieces(hudFlags, pieces, hudCount);
+	}
 	if (g_hide == nullptr) {
 		return;
 	}

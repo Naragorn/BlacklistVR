@@ -12,7 +12,7 @@ namespace blvr::vr::chasm {
 // vr/ChasmSpace.h turns it into the plugin's own.
 
 // Changes with the interface; another one is refused.
-constexpr UInt32 kAbi = 9;
+constexpr UInt32 kAbi = 10;
 
 struct LinkPose {
 	float pos[3] = {0.0f, 0.0f, 0.0f};
@@ -195,6 +195,22 @@ constexpr UInt32 kHips = 0, kSpine = 1, kChest = 2, kUpperChest = 3, kNeck = 4, 
 }  // namespace joint
 constexpr UInt32 kBodyValid = 1;  // the protocol's BODY_VALID
 
+// A piece of the interface's picture the runtime shows on its own
+// (blvr_chasm_hud; the protocol's HudElement, READ in its hud.rs): its role,
+// HUDE_* flags, the rectangle (u0, v0, u1, v1; 0..1 from the upper left), its
+// scale and opacity (0: 1).
+constexpr UInt32 kHudHints = 2, kHudAmmo = 3, kHudStatus = 4, kHudPrompts = 6;  // the protocol's HUD_*
+constexpr UInt32 kHudRestHidden = 1;  // HUDL_REST_HIDDEN: what no piece covers is not drawn
+
+struct LinkHudPiece {
+	UInt32 role = 0;
+	UInt32 flags = 0;
+	float uv[4] = {};
+	float scale = 0.0f;
+	float opacity = 0.0f;
+};
+static_assert(sizeof(LinkHudPiece) == 32, "blvr_chasm.dll's account of a piece of the interface");
+
 // A hand's fingers (the protocol's Fingers): how far each is closed, thumb,
 // index, middle, ring, pinky, 0 open .. 1 closed; how far they are spread.
 struct LinkFingers {
@@ -234,6 +250,7 @@ struct LinkApi {
 	int(__cdecl* gunState)(UInt32 gun, LinkGun* out) = nullptr;
 	void(__cdecl* gunFire)(UInt32 gun, UInt32 automatic, float roundsPerSecond) = nullptr;
 	int(__cdecl* body)(LinkBody* out) = nullptr;
+	void(__cdecl* hud)(UInt32 flags, const LinkHudPiece* pieces, UInt32 count) = nullptr;
 	void(__cdecl* close)() = nullptr;
 };
 
