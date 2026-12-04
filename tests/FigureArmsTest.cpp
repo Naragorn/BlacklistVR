@@ -195,6 +195,10 @@ void Shift() {
 	Check(Near(d, Vector{10, 5, 0}), "the middle of the shoulders to the runtime's, across only - the height stays the game's");
 	d = TorsoShift(samLeft, samRight, Vector{80, 0, 150}, Vector{80, -40, 150}, 30.0f);
 	Check(Near(Length(d), 30.0f) && d.x > 0.0f && Near(d.z, 0.0f), "no further than the most it may");
+	d = EyesToPlace(Vector{140, 10, 160}, Vector{100, 0, 100}, 60.0f);
+	Check(Near(d, Vector{-40, -10, 0}), "the eyes over the place: across only");
+	d = EyesToPlace(Vector{200, 0, 160}, Vector{100, 0, 100}, 60.0f);
+	Check(Near(d, Vector{-60, 0, 0}), "no further than the most it may");
 	WorldBone bones[3];
 	bones[0].place = {1, 2, 3};
 	bones[1].place = {4, 5, 6};

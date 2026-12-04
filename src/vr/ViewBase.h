@@ -179,11 +179,13 @@ inline game::Vector ViewBase(const game::Vector& camera, float heading, const ga
 // With the figure posed by the runtime's body ([VR] FigureBody) its eyes are
 // known: the middle of its eye bones, worked out by the game
 // (vr/FigureBonesGame.h). The view stands as high as they are, followed
-// smoothly (EyesFollow below), in place of FirstPersonHeight; across, it
-// keeps to the place and FirstPersonAhead - the body leans some 0.4 m ahead
-// walking (above), and a view that rode that lean lurched forward with every
-// start (the player, 2026-12-04: starting, stopping and turning already feel
-// heavy). MEASURED (the
+// smoothly (EyesFollow below), in place of FirstPersonHeight, and across
+// straight over the figure's place: the figure is drawn moved so its eyes
+// stand there (vr/FigureArms.h, EyesToPlace). A view that rode the body's lean
+// of some 0.4 m ahead walking (above) lurched with every start (the player,
+// 2026-12-04: starting, stopping and turning already feel heavy); a view a
+// hand ahead of the place stood inside the crouching body's back (run
+// win-chasm-walk of 15:41: the inside of its shoulders before the eyes). MEASURED (the
 // player's game of 2026-12-04 14:24, the Paladin's hub, standing): the head's
 // bone 18 to 25 cm above where the 0.5 m put the view - the view stood in the
 // figure's neck and the inside of its collar showed.
@@ -249,9 +251,13 @@ inline game::Vector ViewPlace(const game::Vector& camera, float heading, const g
 		return ViewBase(camera, heading, figure, figureKnown, closer, unitsPerMetre);
 	}
 	game::Vector place = figure;
+	if (head.eyesKnown) {
+		place.z += head.eyes.z;
+		return place;
+	}
 	place.x += std::cos(heading) * head.ahead * unitsPerMetre;
 	place.y += std::sin(heading) * head.ahead * unitsPerMetre;
-	place.z += head.eyesKnown ? head.eyes.z : head.height * unitsPerMetre;
+	place.z += head.height * unitsPerMetre;
 	return place;
 }
 

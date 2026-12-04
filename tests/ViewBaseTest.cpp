@@ -191,10 +191,10 @@ int main() {
 		head.eyes = {30.0f, -5.0f, 68.0f};
 		at = ViewPlace(camera, 0.0f, figure, true, true, head, nearer, 100.0f);
 		Check(Near(at.z, 168.0f), "the eyes known: as high as they are, whatever the height says");
-		Check(Near(at.x, 1015.0f) && Near(at.y, 2000.0f),
-		      "but not where they are beside the place: the body's lean and sway do not move the view");
+		Check(Near(at.x, 1000.0f) && Near(at.y, 2000.0f),
+		      "straight over the place: the body is drawn with its eyes there (vr/FigureBonesGame.cpp), its lean does not move the view");
 		at = ViewPlace(camera, 1.5707963f, figure, true, true, head, nearer, 100.0f);
-		Check(Near(at.x, 1000.0f) && Near(at.y, 2015.0f) && Near(at.z, 168.0f), "the hand ahead along the camera's heading, as before");
+		Check(Near(at.x, 1000.0f) && Near(at.y, 2000.0f) && Near(at.z, 168.0f), "nor the camera's heading: no hand ahead");
 		nearer.share = 0.0f;
 		at = ViewPlace(camera, 0.0f, figure, true, false, head, nearer, 100.0f);
 		Check(at.x == camera.x && at.z == camera.z, "a shot the game directs: still the game's camera");

@@ -67,6 +67,8 @@ bool g_torso[kMostBones] = {};     // and the bones it carries: the chest, the n
 // and moved across towards the runtime's shoulders.
 constexpr float kTorsoMostRadians = 1.22f;  // 70 degrees
 constexpr float kTorsoMostMetres = 0.3f;
+constexpr float kBodyMostMetres = 0.6f;  // the whole figure moved under the view at most so far
+bool g_all[kMostBones];                  // every bone (set in TakeModel)
 float g_weight = 0.0f;  // how far the player poses the torso and arms (vr/FigureArms.h, BlendBones)
 
 // Counted where the bones are worked out, taken by the game's thread.
@@ -137,6 +139,18 @@ void NoteMissed(int side, float missed) {
 
 // After the game has worked the bones out: what the probe and the runtime's
 // body want of them.
+// The whole figure moved across so its eyes stand over its place, where the
+// view is (vr/ViewBase.h): the camera is in its head, not in its back.
+void BodyUnderView(void* model, WorldBone* bones) {
+	void* pawn = Field<void*>(model, game::kModelPawn);
+	if (g_eyeBones[0] < 0 || g_eyeBones[1] < 0 || pawn == nullptr ||
+	    !Readable(pawn, game::kActorLocation + sizeof(game::Vector))) {
+		return;
+	}
+	const game::Vector eyes = (bones[g_eyeBones[0]].place + bones[g_eyeBones[1]].place) * 0.5f;
+	MoveBones(bones, g_all, g_count, EyesToPlace(eyes, Field<game::Vector>(pawn, game::kActorLocation), kBodyMostMetres * g_unitsPerMetre));
+}
+
 // The torso to the runtime's: moved across to its shoulders, then turned so
 // its shoulders' line is the runtime's. The arms hang on it.
 void PoseTorso(WorldBone* bones) {
@@ -207,13 +221,12 @@ void ChangeBones(void* model) {
 		// or a climb and out of it the arms glide.
 		static thread_local WorldBone s_game[kMostBones];
 		for (UInt32 i = 0; i < g_count; ++i) {
-			if (g_torso[i]) {
-				s_game[i] = bones[i];
-			}
+			s_game[i] = bones[i];
 		}
+		BodyUnderView(model, bones);
 		PoseTorso(bones);
 		PoseArms(bones);
-		BlendBones(bones, s_game, g_torso, g_count, weight);
+		BlendBones(bones, s_game, g_all, g_count, weight);
 	}
 	NoteSeen(bones);
 }
@@ -352,6 +365,9 @@ void TakeModel(void* model) {
 	const bool right = read && g_body && ArmOf(s, "Right", g_arms[1]);
 	g_model = marked != 0 || headBones != 0 ? model : nullptr;
 	g_headBone = head;
+	for (UInt32 i = 0; i < kMostBones; ++i) {
+		g_all[i] = true;
+	}
 	g_spine = read && g_body ? BoneNamed(s.named, s.count, "Spine") : -1;
 	SubtreeOf(s.parents, g_count, g_spine, g_torso);
 	g_eyeBones[0] = read ? BoneNamed(s.named, s.count, "LeftEye") : -1;

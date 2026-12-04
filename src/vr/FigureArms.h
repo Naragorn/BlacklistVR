@@ -135,6 +135,16 @@ inline game::Vector TorsoShift(game::Vector figureLeft, game::Vector figureRight
 	return length > mostUnits && length > 1e-6f ? shift * (mostUnits / length) : shift;
 }
 
+// How far the whole figure is drawn moved across so its eyes stand over
+// its place, where the view is (vr/ViewBase.h): at most `mostUnits`. The
+// legs go with it - in first person they are seen little; a body that leans
+// over its feet is drawn standing over them.
+inline game::Vector EyesToPlace(game::Vector eyes, game::Vector place, float mostUnits) {
+	game::Vector shift{place.x - eyes.x, place.y - eyes.y, 0.0f};
+	const float length = Length(shift);
+	return length > mostUnits && length > 1e-6f ? shift * (mostUnits / length) : shift;
+}
+
 inline void MoveBones(WorldBone* bones, const bool* marked, UInt32 count, game::Vector by) {
 	for (UInt32 i = 0; i < count; ++i) {
 		if (marked[i]) {

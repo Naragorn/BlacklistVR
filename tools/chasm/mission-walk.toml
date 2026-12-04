@@ -28,24 +28,6 @@ head = { pos = [0, 1.7, 0], yaw = 0, pitch = -40 }
 left = { pos = [-0.15, -0.35, 0.45], squeeze = 0 }
 right = { pos = [0.15, -0.35, 0.45], squeeze = 0 }
 
-# The hands closed over three seconds.
-[[key]]
-t = 417
-left = { squeeze = 0 }
-right = { squeeze = 0 }
-[[key]]
-t = 420
-left = { squeeze = 1 }
-right = { squeeze = 1 }
-[[key]]
-t = 422
-left = { squeeze = 1 }
-right = { squeeze = 1 }
-[[key]]
-t = 422.5
-left = { squeeze = 0 }
-right = { squeeze = 0 }
-
 # Forward 2 s, the head level again.
 [[key]]
 t = 424
