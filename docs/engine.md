@@ -701,6 +701,27 @@ Read in the DirectX 11 executable (2026-12-04), measured in runs `win-chasm-move
   while loading. The plugin reads the class from the RTTI (game/Rtti.h), not the name,
   so no table of names is needed (game/EngineLayout.h, kPawnStateMachines).
 
+## The bones of a figure
+
+Read in the DirectX 11 executable (2026-12-04), measured in run `win-chasm-bones`.
+
+- An animation model keeps its bones in the world in an array at +AC8h, 30h a bone: a
+  quaternion, a place, a scale of three floats. One function works them out (0x01CE5120,
+  the vtable's +64h of the model classes; game/Sites.h, AnimWorldPose): from the local
+  pose (the current pose +AF4h, its array +4Ch) through the skeleton to the world, then
+  cloth and inverse kinematics; then it sets bit 7 of +16h. The draw's copy for a
+  skinned mesh (0x00A358F0) asks through +6Ch (0x00967B60), which calls it, and takes
+  the scale, quaternion and place; the render thread makes the skinning matrices from
+  them, scale included. A child's scale is not its parent's: a bone shrunk alone
+  shrinks only what hangs on it.
+- The skeleton (+28h): a byte count, an array of bones, a table of bones of common use
+  (12: the head, 7 and 10 the hands). A bone carries its name in plain text (+94h) and
+  its parent (+D6h).
+- Measured: Sam's skeleton has 162 bones (the list in the run's log); Head is bone 6 and
+  the table's slot 12; the head and its 75 bones at scale 0 after 0x01CE5120 are drawn
+  so - Sam without his head, nothing else changed. The function runs about twice a
+  frame for him, once on the game's thread.
+
 ## Units
 
 Unverified: 100 world units to the metre. Derived from the near plane (2) and the far

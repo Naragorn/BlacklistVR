@@ -191,6 +191,14 @@ struct Settings {
 	// of the engine's units above where the game puts it. 0: not.
 	bool weaponLog = false;
 	float weaponLift = 0.0f;
+	// A probe of the figure's bones (vr/FigureBonesGame.h): the bone of this
+	// name and every bone under it get this scale in the world, from second
+	// BoneProbeFrom of the log's clock and before BoneProbeUntil (0: on and
+	// on). The figure's skeleton is written to the log once. "": none.
+	char boneProbe[32] = "";
+	float boneProbeScale = 0.0f;
+	float boneProbeFrom = 0.0f;
+	float boneProbeUntil = 0.0f;
 	// For [VR] HandWeapon: where the weapon model's root stands from the
 	// runtime's gun's own origin, metres along the gun's axes. The defaults
 	// are the grip of the gun the link registers (chasm/src/gun.rs): the game

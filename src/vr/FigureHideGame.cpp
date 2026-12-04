@@ -6,6 +6,7 @@
 #include "core/Readable.h"
 #include "game/EngineLayout.h"
 #include "game/Rtti.h"
+#include "vr/FigureBonesGame.h"
 #include "vr/FigureHide.h"
 #include "vr/HandWeapon.h"
 #include "vr/HandWeaponGame.h"
@@ -175,6 +176,7 @@ void Show(const FigureOrder& order, UInt32 tick) {
 void InstallFigureHide(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings) {
 	g_image = image;
 	InstallHandWeapon(image, sites, settings);
+	InstallFigureBones(image, sites, settings);
 	g_hide = reinterpret_cast<ActorViewportFn>(sites.Get(game::Site::HideActorForViewport));
 	g_show = reinterpret_cast<ActorViewportFn>(sites.Get(game::Site::ShowActorForViewport));
 	if (g_hide == nullptr || g_show == nullptr) {
@@ -184,6 +186,7 @@ void InstallFigureHide(const game::GameImage& image, const game::SiteTable& site
 }
 
 void UpdateFigureHide(bool unwanted, void* viewActor, void* viewport, UInt32 tick) {
+	UpdateFigureBones(FigureOf(viewActor));
 	if (g_hide == nullptr) {
 		return;
 	}

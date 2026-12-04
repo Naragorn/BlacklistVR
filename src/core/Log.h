@@ -14,6 +14,9 @@ void Close();
 // are cut at about a kilobyte, so the logger needs no heap. Thread-safe.
 void Write(const char* format, ...);
 
+// The seconds since Open, the clock in front of each line.
+double Seconds();
+
 }  // namespace blvr::log
 
 #define BLVR_LOG(...) ::blvr::log::Write(__VA_ARGS__)

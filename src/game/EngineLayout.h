@@ -194,6 +194,53 @@ constexpr UInt32 kAttachParent = 0x2C;
 constexpr UInt32 kAttachBone = 0x30;
 constexpr UInt32 kAttachOffset = 0x34;
 
+// --- The bones of an animation model ------------------------------------------
+// READ in the decompiles of the DirectX 11 executable, 2026-12-04:
+// - The bones in the world: the model's +AC8h points to an array of them,
+//   30h a bone - a quaternion x, y, z, w +0, a place +10h, a scale x, y, z
+//   +1Ch, +20h, +24h - allocated for the model's bone count (its +1Ch) by
+//   its constructor 0x01CE7C30; 0x01CDD6E0 and 0x01CE9410 give bone i as
+//   +AC8h's array + i * 30h. (+AC4h is a second array of the same shape, a
+//   cache of single bones the attached models ask for while the animations
+//   are worked out: 0x01D21CA0, 0x01CE04A0.) The model's +16h bit 7 says the
+//   array is worked out for this frame (game/Sites.h, AnimWorldPose); the
+//   game's copy for a skinned mesh's draw (0x00A358F0) takes scale,
+//   quaternion and place from it, and the render thread makes the skinning
+//   matrices from those, the scale among them (0x016131D0).
+// - The skeleton: the model's +28h. Its bone count a byte +0, an array of
+//   its bones +8 (pointers), the table of the bones of common use +18h
+//   (shorts: slot 7 the left hand, 10 the right, 12 the head, by the slots'
+//   names at 0x03106BB0). A bone: its name +94h (64 characters, ASCII), its
+//   parent's index +D6h (a short, -1 for the root). Read so by the
+//   skeleton's serializer 0x01CEEF60, the bone's factory 0x01CF0BD0 and
+//   0x01CDFC00, which works the world out from them.
+// MEASURED (run win-chasm-bones of 2026-12-04 12:50, the DirectX 11
+// executable, third person): the figure's skeleton reads as 162 bones (the
+// model's +1Ch says 162 too) with names and parents of a human - Root, Hips,
+// Spine to Spine2, Neck, Head (6), the arms, five fingers of three bones a
+// hand, the legs, 75 bones under the head (the face, the eyes, the
+// goggles, 54). Slot 12 of the bones of common use is bone 6, "Head". The
+// weapon in the hand hangs on bone 29, RightHand, the others on 55 and 60,
+// InventoryTwoH and InventoryOther3 - the bones the weapons' attach records
+// named in runs win-chasm-weapon-hand. The scale 0 written into the head and
+// the bones under it after AnimWorldPose for 30 s: the figure was drawn
+// without its head in every capture of those seconds, with it before and
+// after (docs/status.md, "Sam's body").
+constexpr UInt32 kModelFlags = 0x16;             // a byte
+constexpr UInt8 kModelWorldDone = 0x80;          // its bit 7
+constexpr UInt32 kModelBoneCount = 0x1C;
+constexpr UInt32 kModelSkeleton = 0x28;
+constexpr UInt32 kModelWorldBones = 0xAC8;
+constexpr UInt32 kWorldBoneSize = 0x30;
+constexpr UInt32 kWorldBoneScale = 0x1C;         // three floats
+constexpr UInt32 kSkeletonBoneCount = 0x0;       // a byte
+constexpr UInt32 kSkeletonBones = 0x8;
+constexpr UInt32 kSkeletonCommonBones = 0x18;
+constexpr UInt32 kCommonBoneHead = 12;
+constexpr UInt32 kBoneName = 0x94;
+constexpr UInt32 kBoneNameLength = 64;
+constexpr UInt32 kBoneParent = 0xD6;             // a short
+
 // --- A weapon's ammunition ---------------------------------------------------
 // A weapon keeps its rounds in an object of its own, its ammunition holder
 // (class UWeaponFiringComponent): for each kind of ammunition it can take an

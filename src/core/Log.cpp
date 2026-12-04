@@ -69,14 +69,18 @@ void Close() {
 	}
 }
 
+double Seconds() {
+	LARGE_INTEGER now = {};
+	QueryPerformanceCounter(&now);
+	return g_frequency.QuadPart != 0
+		? static_cast<double>(now.QuadPart - g_start.QuadPart) / static_cast<double>(g_frequency.QuadPart)
+		: 0.0;
+}
+
 void Write(const char* format, ...) {
 	char line[kLineBufferSize];
 
-	LARGE_INTEGER now = {};
-	QueryPerformanceCounter(&now);
-	const double seconds = g_frequency.QuadPart != 0
-		? static_cast<double>(now.QuadPart - g_start.QuadPart) / static_cast<double>(g_frequency.QuadPart)
-		: 0.0;
+	const double seconds = Seconds();
 	int prefix = _snprintf_s(line, 32, _TRUNCATE, "[%9.3f] ", seconds);
 	if (prefix < 0) {
 		prefix = 0;

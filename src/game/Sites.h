@@ -364,6 +364,23 @@ enum class Site : UInt32 {
 	// Not yet measured.
 	RequestWeapon,             // 0x00E93B50 / 0x01128EB0
 
+	// void AnimWorldPose(float seconds, UInt32* mask): thiscall on an
+	// animation model, ret 8. Works out the model's bones in the world
+	// (game/EngineLayout.h, kModelWorldBones) from its pose, then applies
+	// cloth and inverse kinematics to them, and marks them worked out (the
+	// model's +16h bit 7); with that bit set it returns at once. The game's
+	// copy of the bones into a skinned mesh's draw (0x00A358F0) asks for them
+	// through the model's vtable +6Ch (0x00967B60), which calls this one -
+	// so what is written into the bones after it returns is what is drawn.
+	// READ, 2026-12-04, the decompiles of 0x01CE5120, 0x00967B60, 0x00A358F0,
+	// 0x01CE4040; the second source: it is the +64h of the vtables of
+	// CAnimModel, CSCAnimModel (0x029F7ED4, checked), CAttachementAnimModel
+	// and CIKSocketAnimModel, and the pattern matches once in each executable
+	// (0x01CE5126 / 0x01CBDC36, the entry 6 bytes before; the DirectX 9 one
+	// is its CSCAnimModel's +64h). Detoured with [Debug] BoneProbe
+	// (vr/FigureBonesGame.cpp).
+	AnimWorldPose,             // 0x01CE5120 / 0x01CBDC30
+
 	Count
 };
 
@@ -462,6 +479,9 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"RequestWeapon",
 	 "55 8B EC 53 8B 5D 0C 56 8B 75 08 53 56 E8 ? ? ? ? 83 C4 08 84 C0 74 ? 8B 8E B8 04 00 00 85 C9 74 ? E8 ? ? ? ? 3B C3 74 ? 8B 8E 3C 09 00 00",
 	 0, 1, 0, nullptr, 0},
+	{"AnimWorldPose",
+	 "83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC 81 EC 58 04 00 00 A1 ? ? ? ? 33 C5 89 45 FC 56 57 8B F1 E8 ? ? ? ? F6 46 16 80 0F 85 ? ? ? ? 0F BE 46 14 0F BE 4E 15",
+	 -6, 1, 0, nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole
@@ -509,6 +529,8 @@ inline constexpr UInt8 kReticlePlaceEntry[6] = {0x55, 0x8B, 0xEC, 0x56, 0x8B, 0x
 inline constexpr UInt8 kCoveredScenesSite[6] = {0x88, 0x9E, 0x2C, 0x05, 0x00, 0x00};
 //   AttachedRoot:   push ebx; mov ebx, esp; sub esp, 8 (as SubmitView)
 inline constexpr UInt8 kAttachedRootEntry[6] = {0x53, 0x8B, 0xDC, 0x83, 0xEC, 0x08};
+//   AnimWorldPose:  push ebx; mov ebx, esp; sub esp, 8 (as SubmitView)
+inline constexpr UInt8 kAnimWorldPoseEntry[6] = {0x53, 0x8B, 0xDC, 0x83, 0xEC, 0x08};
 //   InputUpdateKeys: cmp dword ptr [esi+84Ch], 0
 inline constexpr UInt8 kInputUpdateKeysSite[7] = {0x83, 0xBE, 0x4C, 0x08, 0x00, 0x00, 0x00};
 //   ThreadingRead:  cmp dword ptr [ebp-4], 0; setne cl

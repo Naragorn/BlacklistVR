@@ -139,6 +139,10 @@ void LoadSettings(Settings& out) {
 	out.keyLog = ReadNumber(path, "Debug", "KeyLog", out.keyLog);
 	out.weaponLog = ReadBool(path, "Debug", "WeaponLog", out.weaponLog);
 	out.weaponLift = ReadFloat(path, "Debug", "WeaponLift", out.weaponLift);
+	ReadText(path, "Debug", "BoneProbe", out.boneProbe, sizeof(out.boneProbe));
+	out.boneProbeScale = ReadFloat(path, "Debug", "BoneProbeScale", out.boneProbeScale);
+	out.boneProbeFrom = ReadFloat(path, "Debug", "BoneProbeFrom", out.boneProbeFrom);
+	out.boneProbeUntil = ReadFloat(path, "Debug", "BoneProbeUntil", out.boneProbeUntil);
 	out.weaponAhead = ReadFloat(path, "Debug", "WeaponAhead", out.weaponAhead);
 	out.weaponRight = ReadFloat(path, "Debug", "WeaponRight", out.weaponRight);
 	out.weaponUp = ReadFloat(path, "Debug", "WeaponUp", out.weaponUp);

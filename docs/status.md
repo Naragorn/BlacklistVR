@@ -583,6 +583,38 @@ Then, by what it shows: the view held while the guard alone is animated, or thir
 person for the takedown, or leaning (which needs the game to say where a wall is: the
 runtime does not know the game's walls).
 
+### Sam's body (started 2026-12-04)
+
+The aim: Sam's own body posed by the player's (the runtime's body pose), in place of
+the runtime's stand-in body - the game's suit, light and shadow. The plan: the legs and
+hips from the game's animation, the upper body and arms from the player's, the arms
+reaching for the runtime's hands; the game's animation alone for takedowns and
+climbing.
+
+**Step 1, done: what is written into Sam's bones is what is drawn.** The game works an
+animation model's bones out in the world in one function (game/Sites.h,
+AnimWorldPose), and the draw of a skinned mesh copies them from there
+(game/EngineLayout.h, kModelWorldBones). `[Debug] BoneProbe` (vr/FigureBonesGame.cpp,
+vr/FigureBones.h with its test) writes a scale into a bone and every bone under it,
+after that function, for a stretch of seconds. Run `win-chasm-bones` of 12:50, third
+person, the head (slot 12 of the game's bones of common use) and its 75 bones below at
+scale 0 from second 395 to 425 of the log:
+
+| Capture (the harness's clock) | Sam's head |
+| --- | --- |
+| 383, 393 | there |
+| 403, 413, 423 | gone, the goggles with it; nothing else changed, no tear in the mesh |
+| 433, 443 | there again |
+
+The bones were worked out about 150 times a second for the figure, half of them on the
+game's thread; the scale was written each time while the probe acted. The skeleton (in
+the log): 162 bones with human names - Hips, Spine to Spine2, Neck, Head, arms, five
+fingers of three bones a hand, legs, and 75 bones under the head (the face, the eyes, the goggles). The
+weapon in the hand hangs on bone 29, RightHand.
+
+Next: step 2, the skeleton's rest pose and how a bone's world rotation maps to the
+runtime's joints; then the arms posed to the runtime's hands in a run.
+
 **Not measured, not seen:**
 
 - A real headset, and SteamVR's or any other real OpenXR runtime.
