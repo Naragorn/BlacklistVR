@@ -45,18 +45,24 @@ void Finish(const FrameReport& report, const HeadsetInfo& headset);
 // Whether the runtime's recenter count changed since this was last asked.
 bool TakeRecenter();
 
-// The game's ammunition for the runtime's gun (blvr_chasm_gun_ammo): told
-// each tick, before the gun is asked for, so that it arrives holding the
+// The game's ammunition for the runtime's gun `kind` (blvr_chasm_gun_ammo):
+// told each tick, before the gun is asked for, so that it arrives holding the
 // game's rounds.
-void GunAmmo(const AmmoCounts& counts);
+void GunAmmo(UInt32 kind, const AmmoCounts& counts);
+// The guns the game carries a weapon for (vr/Armoury.h, GunsCarried): those
+// the runtime's hands get while its own body is wanted.
+void NoteGunsCarried(UInt32 guns);
 
 // What the player's hands ask for in the newest frame taken, and the turning
 // the runtime asks for so far. False before the runtime acknowledged the game.
 bool Hands(LinkHands& hands, float& turnTotal);
+// The menu's part of the frame while a menu covers the game (the HUD texture
+// is a copy of it), in the frame's pixels. False with no menu handed over.
+bool MenuPart(PixelRect& part);
 // The turning answered for: goes out with the game's state.
 void NoteTurnApplied(float total);
-// The gun as the runtime has it now. False while it has none of the game's -
-// none asked for, or not arrived yet.
-bool Gun(LinkGun& gun);
+// Gun `kind` as the runtime has it now (its `kind` written). False while it
+// has no such gun of the game's - not asked for, or not arrived yet.
+bool Gun(UInt32 kind, LinkGun& gun);
 
 }  // namespace blvr::vr::chasm

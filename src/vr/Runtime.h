@@ -84,12 +84,18 @@ bool RuntimeActive();
 bool RuntimeHands(chasm::LinkHands& hands, float& turnTotal);
 // The turning the game has answered for, told to the runtime with its state.
 void NoteTurnApplied(float total);
-// The gun the runtime's hands have (vr/HandGun.h). False with OpenVR, and
-// while the framework's runtime has no gun of the game's in its world.
-bool RuntimeGun(chasm::LinkGun& gun);
+// While a menu covers the game, its part of the frame (the frame's pixels) as
+// the runtime's panel shows it (vr/MenuPointer.h). False with OpenVR.
+bool RuntimeMenuPart(PixelRect& part);
+// Gun `kind` (chasm::kGunPistol, kGunRifle) as the runtime's hands have it
+// (vr/HandGun.h). False with OpenVR, and while the framework's runtime has no
+// such gun of the game's in its world.
+bool RuntimeGun(UInt32 kind, chasm::LinkGun& gun);
 // The game's ammunition for that gun, each tick (vr/GameAmmoGame.h): the
-// runtime's pistol holds what the game's does. Nothing with OpenVR.
-void RuntimeGunAmmo(const AmmoCounts& counts);
+// runtime's gun holds what the game's does. Nothing with OpenVR.
+void RuntimeGunAmmo(UInt32 kind, const AmmoCounts& counts);
+// The guns the game carries a weapon for (vr/Armoury.h). Nothing with OpenVR.
+void RuntimeGunsCarried(UInt32 guns);
 RuntimeKind ActiveRuntime();
 const HeadsetInfo& Headset();
 

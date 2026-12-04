@@ -56,6 +56,13 @@ void Shots() {
 	Check(ledger.Step(nullptr) == 0, "no gun: no shot");
 	anew.shots = 9;
 	Check(ledger.Step(&anew) == 0, "a gun again: what was fired meanwhile is not fired later");
+	// Two guns registered alike (each counts its registrations itself): the
+	// other gun's count is no shot of this one's.
+	LinkGun rifle = Gun(2, 12);
+	rifle.kind = chasm::kGunRifle;
+	Check(ledger.Step(&rifle) == 0, "the other gun, of the same registration and more shots: a new start, not three shots");
+	rifle.shots = 13;
+	Check(ledger.Step(&rifle) == 1, "then its own shots count");
 }
 
 void Trigger() {
@@ -266,11 +273,13 @@ void Trace() {
 }
 
 void Wanted() {
-	std::printf("Which gun the runtime's hands get\n");
-	Check(GunWanted(chasm::kStateInGame | chasm::kStatePlayerRig) == chasm::kGunPistol, "the runtime's own body in the game: the pistol");
-	Check(GunWanted(chasm::kStateInGame) == chasm::kGunNone, "the game's own figure: none - an object would bring the runtime's body");
-	Check(GunWanted(chasm::kStatePlayerRig | chasm::kStateMenu) == chasm::kGunPistol, "a menu over it: kept");
-	Check(GunWanted(0) == chasm::kGunNone, "nothing: none");
+	std::printf("Which guns the runtime's hands get\n");
+	const UInt32 both = chasm::kGunPistol | chasm::kGunRifle;
+	Check(GunWanted(chasm::kStateInGame | chasm::kStatePlayerRig, both) == both, "the runtime's own body in the game: the guns the game carries");
+	Check(GunWanted(chasm::kStateInGame | chasm::kStatePlayerRig, chasm::kGunPistol) == chasm::kGunPistol, "the pistol alone");
+	Check(GunWanted(chasm::kStateInGame, both) == chasm::kGunNone, "the game's own figure: none - an object would bring the runtime's body");
+	Check(GunWanted(chasm::kStatePlayerRig | chasm::kStateMenu, both) == both, "a menu over it: kept");
+	Check(GunWanted(0, both) == chasm::kGunNone, "nothing: none");
 }
 
 }  // namespace

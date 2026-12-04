@@ -41,11 +41,11 @@ use windows::core::Interface;
 mod gun;
 mod log;
 
-pub use gun::{GUN_NONE, GUN_PISTOL, GunState};
-use gun::{GameAmmo, GunMemory, Write, Written};
+pub use gun::{GUN_NONE, GUN_PISTOL, GUN_RIFLE, GunState};
+use gun::{GUNS, GameAmmo, GunMemory, Write, Written};
 
 /// Changes whenever a structure or a function below does: the plugin refuses another.
-pub const ABI: u32 = 5;
+pub const ABI: u32 = 6;
 
 /// The runtime's frame, as [`blvr_chasm_frame`] gives it.
 #[repr(C)]
@@ -217,18 +217,24 @@ struct Chasm {
     state: Box<GameState>,
     state_frame: u64,
     last_index: u64,
-    /// The gun the plugin asks for, what the runtime was last given and on which connection, how
-    /// often a gun was registered, and how many tables were written.
+    /// The guns the plugin asks for (`GUN_*` bits), each one's own account ([`GUNS`]' order), and
+    /// how many tables were written.
     gun_wanted: u32,
-    gun_written: Option<Written>,
-    gun_generation: u32,
+    guns: [GunSlot; 2],
     table_seq: u32,
-    /// The game's ammunition as the plugin last read it.
-    ammo: Option<GameAmmo>,
     objects: Box<ObjectStates>,
-    /// The gun's last state, for a tick in which it cannot be read.
-    gun_memory: GunMemory,
     started: Instant,
+}
+
+/// One gun's account: what the runtime was last given and on which connection, how often it was
+/// registered, the game's ammunition as the plugin last read it, and its last state, for a tick in
+/// which it cannot be read.
+#[derive(Default)]
+struct GunSlot {
+    written: Option<Written>,
+    generation: u32,
+    ammo: Option<GameAmmo>,
+    memory: GunMemory,
 }
 
 // The link is shared memory read through atomics; the adapter's device is the game's, used where
@@ -298,12 +304,9 @@ pub unsafe extern "C" fn blvr_chasm_open(name: *const c_char, log: Option<unsafe
         state_frame: 0,
         last_index: 0,
         gun_wanted: GUN_NONE,
-        gun_written: None,
-        gun_generation: 0,
+        guns: Default::default(),
         table_seq: 0,
-        ammo: None,
         objects: bytemuck::allocation::zeroed_box(),
-        gun_memory: GunMemory::default(),
         started: Instant::now(),
     };
     *CHASM.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(chasm);
@@ -362,81 +365,96 @@ pub unsafe extern "C" fn blvr_chasm_hands(out: *mut Hands) -> i32 {
 }
 
 /// Before there is an adapter: the runtime writes its frames whether a game is connected or not.
-/// Gives the runtime the gun that is wanted where it does not have it - asked for anew, the
+/// Gives the runtime the guns that are wanted where it does not have them - asked for anew, the
 /// runtime started anew, the game's ammunition known now - and the game's counts as they change.
-/// Every frame; nothing while the runtime has what is wanted.
+/// One table holds them all; a gun not registered anew keeps its own `spawn_seq` in it, and stays
+/// where it is. Every frame; nothing while the runtime has what is wanted.
 fn keep_gun(chasm: &mut Chasm) {
     let Some(adapter) = chasm.adapter.as_ref().filter(|adapter| adapter.connected()) else { return };
     let connections = adapter.connections();
-    let rounds = gun::rounds_of(chasm.ammo);
-    let write = gun::what_to_write(chasm.gun_wanted, rounds, chasm.gun_written, connections);
-    let pouch_before = chasm.gun_written.and_then(|last| last.rounds).map(|last| last.pouch);
-    let generation = match write {
-        Write::Nothing => return,
-        Write::Register => chasm.gun_generation.wrapping_add(1).max(1),
-        Write::Rewrite => chasm.gun_generation,
-    };
+    let wanted = GUNS.map(|kind| if chasm.gun_wanted & kind != 0 { kind } else { GUN_NONE });
+    let rounds = [0, 1].map(|i| gun::rounds_of(chasm.guns[i].ammo));
+    let writes = [0, 1].map(|i| gun::what_to_write(wanted[i], rounds[i], chasm.guns[i].written, connections));
+    if writes.iter().all(|write| *write == Write::Nothing) {
+        return;
+    }
+    let generations = [0, 1].map(|i| match writes[i] {
+        Write::Register => chasm.guns[i].generation.wrapping_add(1).max(1),
+        _ => chasm.guns[i].generation,
+    });
     let seq = chasm.table_seq.wrapping_add(1).max(1);
-    if !adapter.write_objects(&gun::table_of(chasm.gun_wanted, generation, seq, rounds)) {
+    if !adapter.write_objects(&gun::table_of(chasm.gun_wanted, generations, seq, rounds)) {
         return;
     }
     chasm.table_seq = seq;
-    chasm.gun_written = Some(Written { gun: chasm.gun_wanted, on: connections, rounds });
-    if write == Write::Register {
-        chasm.gun_generation = generation;
-        let what = match (chasm.gun_wanted, rounds) {
-            (GUN_PISTOL, Some(rounds)) => format!(
-                "a pistol in the right hip holster with the game's {} round(s), magazines of {} from a pouch that hands {}",
-                rounds.gun, rounds.capacity, rounds.pouch
-            ),
-            (GUN_PISTOL, None) => "a pistol in the right hip holster and its magazines, its own rounds".to_string(),
-            _ => "no object".to_string(),
-        };
-        tracing::info!("blvr_chasm: the runtime's world has {what} of the game's (registration {generation})");
-    } else if let Some(rounds) = rounds.filter(|rounds| Some(rounds.pouch) != pouch_before) {
-        tracing::info!("blvr_chasm: the pouch hands {} of the game's now", rounds.pouch);
+    for i in 0..2 {
+        let slot = &mut chasm.guns[i];
+        let pouch_before = slot.written.and_then(|last| last.rounds).map(|last| last.pouch);
+        slot.written = Some(Written { gun: wanted[i], on: connections, rounds: rounds[i] });
+        match writes[i] {
+            Write::Register => {
+                slot.generation = generations[i];
+                let place = if GUNS[i] == GUN_PISTOL { "a pistol in the right hip holster" } else { "a long gun over the right shoulder" };
+                let what = match (wanted[i], rounds[i]) {
+                    (GUN_NONE, _) => format!("no {}", if GUNS[i] == GUN_PISTOL { "pistol" } else { "long gun" }),
+                    (_, Some(rounds)) => format!(
+                        "{place} with the game's {} round(s), magazines of {} from a pouch that hands {}",
+                        rounds.gun, rounds.capacity, rounds.pouch
+                    ),
+                    (_, None) => format!("{place} and its magazines, its own rounds"),
+                };
+                tracing::info!("blvr_chasm: the runtime's world has {what} of the game's (registration {})", generations[i]);
+            }
+            Write::Rewrite => {
+                if let Some(rounds) = rounds[i].filter(|rounds| Some(rounds.pouch) != pouch_before) {
+                    tracing::info!("blvr_chasm: the pouch hands {} of the game's for gun {} now", rounds.pouch, GUNS[i]);
+                }
+            }
+            Write::Nothing => {}
+        }
     }
 }
 
-/// The game's ammunition for the gun asked for: the rounds in its magazine, whether the game
-/// counts one more in its chamber (not 0), those in reserve, and what a full magazine holds.
-/// `capacity` 0: not known now - the last known stands, and with none known the runtime keeps its
-/// own count. Each tick; the runtime is told only what changed.
+/// The game's ammunition for gun `gun` (`GUN_PISTOL` or `GUN_RIFLE`): the rounds in its magazine,
+/// whether the game counts one more in its chamber (not 0), those in reserve, and what a full
+/// magazine holds. `capacity` 0: not known now - the last known stands, and with none known the
+/// runtime keeps its own count. Each tick; the runtime is told only what changed.
 #[unsafe(no_mangle)]
-pub extern "C" fn blvr_chasm_gun_ammo(magazine: u32, chambered: u32, reserve: u32, capacity: u32) {
+pub extern "C" fn blvr_chasm_gun_ammo(gun: u32, magazine: u32, chambered: u32, reserve: u32, capacity: u32) {
     with((), |chasm| {
-        if capacity != 0 {
-            chasm.ammo = Some(GameAmmo { magazine, chambered: chambered != 0, reserve, capacity });
+        if let (Some(i), true) = (gun::index_of(gun), capacity != 0) {
+            chasm.guns[i].ammo = Some(GameAmmo { magazine, chambered: chambered != 0, reserve, capacity });
         }
         keep_gun(chasm);
     })
 }
 
-/// Which gun the runtime's hands get: `GUN_NONE` or `GUN_PISTOL`. An object of the game's makes
+/// Which guns the runtime's hands get: `GUN_PISTOL`, `GUN_RIFLE`, both or none. An object of the game's makes
 /// the runtime draw its own body and keep the trigger for its own hands, so a gun is asked for
 /// only while that body is wanted. Asked for anew it lies in its holster again, holding the
 /// game's rounds ([`blvr_chasm_gun_ammo`]) or, with none known, a full magazine of its own.
 #[unsafe(no_mangle)]
 pub extern "C" fn blvr_chasm_gun(kind: u32) {
     with((), |chasm| {
-        chasm.gun_wanted = if kind == GUN_PISTOL { GUN_PISTOL } else { GUN_NONE };
+        chasm.gun_wanted = kind & (GUN_PISTOL | GUN_RIFLE);
         keep_gun(chasm);
     })
 }
 
-/// The gun as the runtime has it now. 0 while it has none of this game's.
+/// Gun `gun` as the runtime has it now. 0 while it has no such gun of this game's.
 ///
 /// # Safety
 /// `out` points to a [`GunState`] to write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn blvr_chasm_gun_state(out: *mut GunState) -> i32 {
+pub unsafe extern "C" fn blvr_chasm_gun_state(gun: u32, out: *mut GunState) -> i32 {
+    let Some(i) = gun::index_of(gun) else { return 0 };
     if out.is_null() {
         return 0;
     }
     with(0, |chasm| {
         let Some(adapter) = chasm.adapter.as_ref() else { return 0 };
-        if !matches!(chasm.gun_written, Some(Written { gun: GUN_PISTOL, on, .. }) if on == adapter.connections()) {
-            chasm.gun_memory.forget();
+        if !matches!(chasm.guns[i].written, Some(Written { gun: written, on, .. }) if written == gun && on == adapter.connections()) {
+            chasm.guns[i].memory.forget();
             return 0;
         }
         // A state that cannot be read in this tick - the runtime in the middle of writing it, or
@@ -444,11 +462,12 @@ pub unsafe extern "C" fn blvr_chasm_gun_state(out: *mut GunState) -> i32 {
         let (read, why) = if !adapter.read_object_states(&mut chasm.objects) {
             (None, "its objects' states could not be read")
         } else {
-            (gun::state_of(&chasm.objects, chasm.gun_generation), "its objects' states have no gun")
+            (gun::state_of(&chasm.objects, gun, chasm.guns[i].generation), "its objects' states have no such gun")
         };
         let now_ms = chasm.started.elapsed().as_millis() as u64;
-        let was_carried = chasm.gun_memory.carried();
-        let state = chasm.gun_memory.read(read, now_ms);
+        let memory = &mut chasm.guns[i].memory;
+        let was_carried = memory.carried();
+        let state = memory.read(read, now_ms);
         if read.is_none() && state.is_some() && was_carried == 0 {
             tracing::info!("blvr_chasm: the gun's state stands in from the tick before - {why}");
         } else if read.is_some() && was_carried > 1 {

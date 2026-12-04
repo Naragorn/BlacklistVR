@@ -13,6 +13,7 @@
 #include "core/SettingsApi.h"
 #include "game/EngineLayout.h"
 #include "game/TickTap.h"
+#include "vr/CameraBlend.h"
 #include "vr/FigureHide.h"
 #include "vr/GazeAim.h"
 #include "vr/HandGun.h"
@@ -21,6 +22,7 @@
 #include "vr/HandWeaponGame.h"
 #include "vr/HudPlacement.h"
 #include "vr/Runtime.h"
+#include "vr/TurnHold.h"
 #include "vr/ViewBase.h"
 #include "vr/ViewNotes.h"
 
@@ -112,6 +114,7 @@ struct GazeTick {
 	Pose aim;                    // what the game is told: the head, or the line of the gun in the hand
 	bool byGun = false;          // it is the gun's line
 	bool gunKnown = false;       // the runtime's gun has a pose of its own (vr/HandWeapon.h, GunPose)
+	bool gunLong = false;        // and that gun is the long gun
 	Pose gun;                    // that pose, against the recenter reference
 	void* actor = nullptr;       // the player's camera actor
 	void* camera = nullptr;      // its camera object
@@ -125,9 +128,11 @@ GazeTick g;
 // The turn the runtime's stick asks of the player's camera in this tick
 // (vr/HandInput.h, TurnLedger): added to the camera's working heading where
 // its look step begins (CameraLookHook). A turn asked while the camera takes
-// no look step is dropped with the tick.
+// no look step is dropped with the tick; one asked while the camera blends
+// waits for the blend's end (vr/TurnHold.h, TurnNow).
 void* g_playersCamera = nullptr;
 SInt32 g_turnOwed = 0;
+TurnHold g_turnHold;
 
 // What the game's camera is doing in this tick (game/EngineLayout.h,
 // kCameraState), read at the tick's start; whether that is following the
@@ -742,7 +747,8 @@ void AimAtTickStart(void* viewport) {
 	// weapon drawn there (vr/HandWeapon.h).
 	chasm::LinkGun gunState;
 	Pose own;
-	g.gunKnown = RuntimeGun(gunState) && GunPose(gunState, own);
+	g.gunKnown = GameWeaponGun(gunState) && GunPose(gunState, own);
+	g.gunLong = gunState.kind == chasm::kGunRifle;
 	if (g.gunKnown) {
 		g.gun = RelativeTo(own, referenceYaw, referencePosition);
 	}
@@ -771,6 +777,31 @@ bool GunAxesNow(EngineAxes& axes, float& unitsPerMetre) {
 	return true;
 }
 
+// The runtime's turn for this tick, by what the player's camera is doing
+// (vr/TurnHold.h): now, after the blend it is in is ended, or not at all.
+SInt32 TurnNow(SInt32 asked) {
+	const CameraDoing doing = DoingOf(g_playersCamera);
+	void* state = doing.known ? Field<void*>(g_playersCamera, game::kCameraState) : nullptr;
+	const int toKind = doing.known && doing.kind == kCameraKindBlend ? BlendTarget(state) : -1;
+	SInt32 apply = 0, dropped = 0;
+	const TurnStep step = g_turnHold.Step(asked, doing.known, doing.kind, toKind, apply, dropped);
+	static UInt32 s_said = 0;
+	if (step == TurnStep::EndBlend) {
+		if (asked != 0 && s_said < 100) {
+			++s_said;
+			BLVR_LOG("Hands: a turn of %d of the engine's units waits - the camera blends to a state of kind %d, %.2f of the way; the blend is ended",
+			         asked, toKind, Field<float>(state, game::kBlendWeight));
+		}
+		if (!EndBlend(state)) {
+			BLVR_LOG("Hands: the camera's blend cannot be ended - its state is not writable");
+		}
+	} else if (step == TurnStep::DropBlocked || step == TurnStep::DropWaited) {
+		BLVR_LOG("Hands: a turn of %d of the engine's units is dropped - %s (kind %d, to kind %d)", dropped,
+		         step == TurnStep::DropWaited ? "the camera's blend did not end" : "the camera is not the figure's own", doing.kind, toKind);
+	}
+	return apply;
+}
+
 // The tick's start (game/TickTap.h): head-gaze aiming, then what the
 // player's hands ask for (vr/HandInputGame.h). The stick's push is by the
 // head and the game walks by its camera, so it is turned by how far the head
@@ -787,7 +818,8 @@ void GazeAtTickStart(void* viewport) {
 	EngineAxes gun;
 	float unitsPerMetre = 0.0f;
 	const bool gunKnown = GunAxesNow(gun, unitsPerMetre);
-	HandWeaponAtTickStart(FigureUnwanted(g_settings.firstPerson, g_settings.firstPersonFigure, g_follows), gunKnown, gun, unitsPerMetre);
+	HandWeaponAtTickStart(FigureUnwanted(g_settings.firstPerson, g_settings.firstPersonFigure, g_follows), gunKnown, gun, unitsPerMetre,
+	                      g.gunLong);
 	if (g_turnOwed != 0) {
 		BLVR_LOG("Hands: a turn of %d of the engine's units was not taken - the camera took no look step in that tick", g_turnOwed);
 	}
@@ -801,9 +833,10 @@ void GazeAtTickStart(void* viewport) {
 	if (turn != 0 && (g_playersCamera == nullptr || g_cameraLook == nullptr)) {
 		BLVR_LOG("Hands: a turn of %d of the engine's units is dropped - %s", turn,
 		         g_cameraLook == nullptr ? "the camera's look step is not hooked" : "the player has no camera of their own here");
+		g_turnHold.Forget();
 		return;
 	}
-	g_turnOwed = turn;
+	g_turnOwed = TurnNow(turn);
 }
 
 }  // namespace

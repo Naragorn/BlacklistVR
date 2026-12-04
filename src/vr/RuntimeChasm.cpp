@@ -41,7 +41,8 @@ struct EyeNote {
 	EyeGiven given;
 };
 float g_turnApplied = 0.0f;  // the runtime's turning the game has answered for (NoteTurnApplied)
-UInt32 g_gunAsked = kGunNone;  // the gun the runtime's hands were last asked to get (vr/HandGun.h, GunWanted)
+UInt32 g_gunAsked = kGunNone;  // the guns the runtime's hands were last asked to get (vr/HandGun.h, GunWanted)
+UInt32 g_gunsCarried = kGunPistol;  // the guns the game carries a weapon for (NoteGunsCarried)
 
 EyeNote g_eyes[2];
 bool g_noted = false;  // an eye was handed over since the last Finish
@@ -308,13 +309,29 @@ bool Hands(LinkHands& hands, float& turnTotal) {
 
 void NoteTurnApplied(float total) { g_turnApplied = total; }
 
-bool Gun(LinkGun& gun) { return g_api.gunState != nullptr && g_gunAsked != kGunNone && g_api.gunState(&gun) != 0; }
+bool MenuPart(PixelRect& part) {
+	if (g_interface.texture == nullptr || !g_interface.screen) {
+		return false;
+	}
+	part = g_interface.part;
+	return true;
+}
 
-void GunAmmo(const AmmoCounts& counts) {
+bool Gun(UInt32 kind, LinkGun& gun) {
+	if (g_api.gunState == nullptr || (g_gunAsked & kind) == 0 || g_api.gunState(kind, &gun) == 0) {
+		return false;
+	}
+	gun.kind = kind;
+	return true;
+}
+
+void GunAmmo(UInt32 kind, const AmmoCounts& counts) {
 	if (g_api.gunAmmo != nullptr) {
-		g_api.gunAmmo(counts.magazine, counts.chambered ? 1 : 0, counts.reserve, counts.capacity);
+		g_api.gunAmmo(kind, counts.magazine, counts.chambered ? 1 : 0, counts.reserve, counts.capacity);
 	}
 }
+
+void NoteGunsCarried(UInt32 guns) { g_gunsCarried = guns; }
 
 bool NoteInterface(void* texture, const EyeBounds& part, bool screen) {
 	render::TextureFacts facts;
@@ -356,11 +373,13 @@ void Finish(const FrameReport& report, const HeadsetInfo& headset) {
 	state.tracking.appliedTurn = g_turnApplied;
 	// The gun comes and goes with the runtime's own body, in the same tick
 	// as the state that asks for that body or sends it away.
-	if (const UInt32 gun = GunWanted(state.flags); gun != g_gunAsked) {
-		g_gunAsked = gun;
-		g_api.gun(gun);
-		BLVR_LOG(gun != kGunNone ? "Chasm: the runtime's hands get a pistol, in the holster at the right hip"
-		                         : "Chasm: the runtime's hands get no gun - its own body is not in the game");
+	if (const UInt32 guns = GunWanted(state.flags, g_gunsCarried); guns != g_gunAsked) {
+		g_gunAsked = guns;
+		g_api.gun(guns);
+		BLVR_LOG(guns == kGunNone ? "Chasm: the runtime's hands get no gun - its own body is not in the game"
+		         : guns == kGunPistol ? "Chasm: the runtime's hands get a pistol, in the holster at the right hip"
+		         : guns == kGunRifle  ? "Chasm: the runtime's hands get a long gun, over the right shoulder"
+		                              : "Chasm: the runtime's hands get a pistol at the right hip and a long gun over the right shoulder");
 	}
 	g_api.state(&state);
 	if (!pictures) {

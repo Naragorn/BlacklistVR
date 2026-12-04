@@ -23,7 +23,9 @@ void InstallHandWeapon(const game::GameImage& image, const game::SiteTable& site
 // came from threads that are not the game's). `figureUnwanted`:
 // vr/FigureHide.h. `gunKnown`, `gun`, `unitsPerMetre`: the runtime's gun as
 // its origin and axes in the engine's space, where it has one.
-void HandWeaponAtTickStart(bool figureUnwanted, bool gunKnown, const EngineAxes& gun, float unitsPerMetre);
+// `longGun`: the gun is the long gun - its model's root is taken at its grip
+// (chasm/src/gun.rs, rifle; NOT MEASURED, the pistol's fit is the pistol's).
+void HandWeaponAtTickStart(bool figureUnwanted, bool gunKnown, const EngineAxes& gun, float unitsPerMetre, bool longGun);
 
 // Once a tick, on the game's thread, before the tick's renders. `pawn`: the
 // player's figure, or null. Notes which weapon is in its hand and, with

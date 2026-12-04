@@ -423,11 +423,19 @@ void NoteTurnApplied(float total) {
 	}
 }
 
-bool RuntimeGun(chasm::LinkGun& gun) { return g_kind == RuntimeKind::Chasm && g_active && chasm::Gun(gun); }
+bool RuntimeMenuPart(PixelRect& part) { return g_kind == RuntimeKind::Chasm && g_active && chasm::MenuPart(part); }
 
-void RuntimeGunAmmo(const AmmoCounts& counts) {
+bool RuntimeGun(UInt32 kind, chasm::LinkGun& gun) { return g_kind == RuntimeKind::Chasm && g_active && chasm::Gun(kind, gun); }
+
+void RuntimeGunsCarried(UInt32 guns) {
+	if (g_kind == RuntimeKind::Chasm) {
+		chasm::NoteGunsCarried(guns);
+	}
+}
+
+void RuntimeGunAmmo(UInt32 kind, const AmmoCounts& counts) {
 	if (g_kind == RuntimeKind::Chasm && g_active) {
-		chasm::GunAmmo(counts);
+		chasm::GunAmmo(kind, counts);
 	}
 }
 

@@ -216,7 +216,7 @@ void InstallHandWeapon(const game::GameImage& image, const game::SiteTable& site
 	         g_lift != 0.0f ? " - it is drawn in first person, lifted by that many units" : "");
 }
 
-void HandWeaponAtTickStart(bool figureUnwanted, bool gunKnown, const EngineAxes& gun, float unitsPerMetre) {
+void HandWeaponAtTickStart(bool figureUnwanted, bool gunKnown, const EngineAxes& gun, float unitsPerMetre, bool longGun) {
 	InterlockedExchange(&g_part, 0);
 	if (g_root == nullptr || !g_atHand) {
 		return;
@@ -232,7 +232,9 @@ void HandWeaponAtTickStart(bool figureUnwanted, bool gunKnown, const EngineAxes&
 	g_shown = step.shown;
 	AcquireSRWLockExclusive(&g_lock);
 	if (gunKnown) {
-		g_target = RootOf(gun, g_fit, unitsPerMetre);
+		// The long gun's grip (chasm/src/gun.rs, rifle): 5 cm below its origin.
+		const WeaponFit longGunFit{0.0f, 0.0f, -0.05f};
+		g_target = RootOf(gun, longGun ? longGunFit : g_fit, unitsPerMetre);
 	}
 	g_placed = step.placed;
 	ReleaseSRWLockExclusive(&g_lock);

@@ -1,0 +1,253 @@
+# The emulated headset's script for the long gun in the hand (docs/status.md): in first
+# person the right hand takes the long gun from over the right shoulder, the left takes
+# its foregrip, three shots; the long gun back over the shoulder and the pistol from the
+# hip, a shot; then the pause menu and the laser on it, as in mission-fixes.toml.
+#
+#   tools\blvr-run-win.py --chasm <release folder> --chasm-script tools\chasm\mission-weapons.toml ...
+#
+# The keys into the mission as for mission-look.toml, F8 at 400 (first person: about 410
+# of the script's clock) and F8 again at 445 (third person: about 455), --seconds 500.
+#
+# A hand's place is [right, up, forward] in metres from the head. The long gun's holster
+# (READ: the framework's rig/zones.rs and its test rifles_go_on_the_back_over_the_shoulder,
+# for eyes at 1.70 m): over the right shoulder, behind the head, about [0.18, -0.08, -0.15].
+# The long gun's foregrip is 40 cm ahead of its grip along the barrel (chasm/src/gun.rs).
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+
+# A few steps forward, still in third person.
+[[key]]
+t = 403
+left = { stick = [0, 0] }
+[[key]]
+t = 403.01
+left = { stick = [0, 1] }
+[[key]]
+t = 405.5
+left = { stick = [0, 1] }
+[[key]]
+t = 405.51
+left = { stick = [0, 0] }
+
+# First person: the right hand over the shoulder, closed - the long gun.
+[[key]]
+t = 413
+right = { pos = [0.25, -0.3, 0.3], yaw = 0, pitch = 0, squeeze = 0, trigger = 0 }
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
+[[key]]
+t = 414.5
+right = { pos = [0.18, -0.08, -0.15] }
+[[key]]
+t = 415.5
+right = { squeeze = 0 }
+[[key]]
+t = 415.52
+right = { squeeze = 1 }
+[[key]]
+t = 416
+right = { pos = [0.18, -0.08, -0.15] }
+[[key]]
+t = 417.5
+right = { pos = [0.15, -0.25, 0.40] }
+
+[[capture]]
+t = 418
+name = "long-gun-drawn"
+
+# The left hand on the foregrip.
+[[key]]
+t = 418.5
+left = { pos = [-0.2, -0.55, 0.25] }
+[[key]]
+t = 419.5
+left = { pos = [0.15, -0.23, 0.80] }
+[[key]]
+t = 420
+left = { squeeze = 0 }
+[[key]]
+t = 420.02
+left = { squeeze = 1 }
+
+[[capture]]
+t = 421
+name = "long-gun-in-both-hands"
+
+# Three shots, once the game has swapped (its animation).
+[[key]]
+t = 423
+right = { trigger = 0 }
+[[key]]
+t = 423.02
+right = { trigger = 1 }
+[[key]]
+t = 423.2
+right = { trigger = 1 }
+[[key]]
+t = 423.22
+right = { trigger = 0 }
+[[key]]
+t = 423.8
+right = { trigger = 0 }
+[[key]]
+t = 423.82
+right = { trigger = 1 }
+[[key]]
+t = 424
+right = { trigger = 1 }
+[[key]]
+t = 424.02
+right = { trigger = 0 }
+[[key]]
+t = 424.6
+right = { trigger = 0 }
+[[key]]
+t = 424.62
+right = { trigger = 1 }
+[[key]]
+t = 424.8
+right = { trigger = 1 }
+[[key]]
+t = 424.82
+right = { trigger = 0 }
+
+[[capture]]
+t = 425.5
+name = "after-the-long-gun-shots"
+
+# The left hand off, the long gun back over the shoulder, the hand open.
+[[key]]
+t = 426
+left = { squeeze = 1 }
+[[key]]
+t = 426.02
+left = { squeeze = 0 }
+[[key]]
+t = 426.5
+left = { pos = [0.15, -0.23, 0.80] }
+right = { pos = [0.15, -0.25, 0.40] }
+[[key]]
+t = 427.5
+left = { pos = [-0.2, -0.55, 0.25] }
+right = { pos = [0.18, -0.08, -0.15] }
+[[key]]
+t = 428
+right = { squeeze = 1 }
+[[key]]
+t = 428.02
+right = { squeeze = 0 }
+
+# The pistol from the hip, a shot.
+[[key]]
+t = 429
+right = { pos = [0.2, -0.55, 0.25] }
+[[key]]
+t = 430
+right = { pos = [0.19, -0.55, 0.0] }
+[[key]]
+t = 430.5
+right = { squeeze = 0 }
+[[key]]
+t = 430.52
+right = { squeeze = 1 }
+[[key]]
+t = 431.5
+right = { pos = [0.19, -0.55, 0.0] }
+[[key]]
+t = 432.5
+right = { pos = [0.15, -0.25, 0.40] }
+
+[[capture]]
+t = 434
+name = "pistol-again"
+
+[[key]]
+t = 436
+right = { trigger = 0 }
+[[key]]
+t = 436.02
+right = { trigger = 1 }
+[[key]]
+t = 436.2
+right = { trigger = 1 }
+[[key]]
+t = 436.22
+right = { trigger = 0 }
+
+# Third person again (F8 at about 455), then the pause menu and the laser on it: the
+# right hand ahead, swept a little, then the trigger pulled and let go.
+[[key]]
+t = 460
+left = { menu = false }
+right = { pos = [0.2, -0.2, 0.35], yaw = 0, pitch = 0, trigger = 0 }
+[[key]]
+t = 460.01
+left = { menu = true }
+[[key]]
+t = 460.3
+left = { menu = false }
+
+[[capture]]
+t = 462
+name = "pause-menu"
+
+[[key]]
+t = 463
+right = { yaw = 0, pitch = 0 }
+[[key]]
+t = 464.5
+right = { yaw = -10, pitch = 8 }
+
+[[capture]]
+t = 465
+name = "laser-on-the-menu"
+
+# At the menu's last entry, "Resume game" (the panel's 0.10, 0.67: in run win-chasm-fixes
+# of 09:31 the laser met it at 0.58, 0.57 with the hand at yaw 0, pitch 3, and at 0.45 with
+# yaw -10 - about 0.013 of the width a degree of yaw, 0.023 of the height a degree of pitch).
+[[key]]
+t = 466
+right = { yaw = -10, pitch = 8 }
+[[key]]
+t = 467
+right = { yaw = -36, pitch = -1 }
+
+[[capture]]
+t = 467.5
+name = "laser-on-resume"
+[[key]]
+t = 468
+right = { trigger = 0 }
+[[key]]
+t = 468.02
+right = { trigger = 1 }
+[[key]]
+t = 468.3
+right = { trigger = 1 }
+[[key]]
+t = 468.32
+right = { trigger = 0 }
+
+[[capture]]
+t = 470
+name = "after-the-click"
+
+# Back with B.
+[[key]]
+t = 474
+right = { b = false }
+[[key]]
+t = 474.01
+right = { b = true }
+[[key]]
+t = 474.2
+right = { b = false }
+
+[[capture]]
+t = 476
+name = "after-the-menu"
+
+

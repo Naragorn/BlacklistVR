@@ -23,6 +23,13 @@ constexpr UInt32 kClientViewportCount = 0x30;    //                  (Fusion Fix
 constexpr UInt32 kViewportActor = 0x30;          // the player controller (Fusion Fix; 0x005BBB2E)
 constexpr UInt32 kViewportSizeX = 0x4A0;         // 0x005ACD17
 constexpr UInt32 kViewportSizeY = 0x4A4;         // 0x005ACD23
+// The menu's cursor, floats in the viewport's pixels: the window procedure
+// writes the system's cursor there on WM_MOUSEMOVE while the menus have the
+// mouse (0x01AF55C0, case 200h), and the interface turns it into its stage's
+// 1280x720 by the viewport's size (0x018F2040). Second source: the Fusion
+// Fix's IsMenuCursor / Mouse comments. Not yet measured.
+constexpr UInt32 kViewportCursorX = 0x3C;
+constexpr UInt32 kViewportCursorY = 0x40;
 // The projection's optional parts, read by the scene's matrix update
 // (0x0058FD70) and handed to the projection builder (0x0162B590):
 constexpr UInt32 kViewportScaleX = 0x4E8;        // with ScaleY: scales the projection (builder flag 1)
@@ -337,6 +344,17 @@ constexpr UInt32 kCameraLookInput = 0x470;
 constexpr UInt32 kCameraState = 0x2C;
 constexpr UInt32 kCameraStateKind = 0x8;
 constexpr UInt32 kCameraStateMode = 0xC;
+// A state of kind 4 is a blend from one state to the next
+// (CameraEntity_Blender: RTTI, vtable 0x02AE6BCC; its constructor 0x00D71910
+// writes the kind 4 and, for a blend of no length, 1.0 to both the progress
+// and the share). The camera's update (0x00DC2090) asks a state whether it is
+// done (its virtual +10h, 0x00D0ED50 for the blend: progress >= 0.999, the
+// constant at 0x0298A170) and then swaps it for its virtual +14h's answer
+// (0x00D71D90: the state it blends to). READ in those decompiles, which agree
+// with each other; not yet measured.
+constexpr UInt32 kBlendTo = 0x2C8;        // the state it blends to
+constexpr UInt32 kBlendProgress = 0x2D0;  // 0..1, done at 0.999
+constexpr UInt32 kBlendWeight = 0x2D4;    // the share of the way the look takes (0x00D42010)
 
 // The controller's camera flags: bit 2 is set while the game directs the
 // camera itself - a film, a scripted shot (Fusion Fix Camera.ixx: `cinematic

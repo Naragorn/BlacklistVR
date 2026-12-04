@@ -23,14 +23,19 @@ namespace blvr::vr {
 // the game's reload - when a magazine is seated, and the gun's line for the
 // aim in the head's place.
 
-// Which gun the runtime's hands get, by the state the runtime is told
-// (vr/ChasmSpace.h, StateFlags): the pistol while its own body is wanted.
-// None otherwise - an object of the game's alone makes the runtime draw its
-// body and keep the trigger (READ: its session.rs, rig_active), which the
-// game's own figure must not get.
-inline UInt32 GunWanted(UInt32 stateFlags) {
-	return (stateFlags & chasm::kStatePlayerRig) != 0 ? chasm::kGunPistol : chasm::kGunNone;
+// Which guns the runtime's hands get, by the state the runtime is told
+// (vr/ChasmSpace.h, StateFlags): those the game carries (`carried`,
+// vr/Armoury.h, GunsCarried) while its own body is wanted. None otherwise -
+// an object of the game's alone makes the runtime draw its body and keep the
+// trigger (READ: its session.rs, rig_active), which the game's own figure
+// must not get.
+inline UInt32 GunWanted(UInt32 stateFlags, UInt32 carried) {
+	return (stateFlags & chasm::kStatePlayerRig) != 0 ? carried : chasm::kGunNone;
 }
+
+// Which gun and which registration of it a state is of: each gun counts its
+// registrations itself, so a number alone may be either gun's.
+inline UInt32 GunIdentity(const chasm::LinkGun& gun) { return (gun.generation << 2) | (gun.kind & 3u); }
 
 // How many shots may wait for their press of the trigger. More than that at
 // once is not the player's finger (the framework's own range takes four).
@@ -46,10 +51,10 @@ public:
 			known_ = false;
 			return 0;
 		}
-		const bool counts = known_ && gun->generation == generation_ && gun->shots >= seen_;
+		const bool counts = known_ && GunIdentity(*gun) == generation_ && gun->shots >= seen_;
 		const UInt32 fresh = counts ? gun->shots - seen_ : 0;
 		known_ = true;
-		generation_ = gun->generation;
+		generation_ = GunIdentity(*gun);
 		seen_ = gun->shots;
 		return fresh < kShotsWaiting ? fresh : kShotsWaiting;
 	}
@@ -105,9 +110,9 @@ public:
 			known_ = false;
 			return false;
 		}
-		const bool seated = known_ && gun->generation == generation_ && gun->rounds > rounds_;
+		const bool seated = known_ && GunIdentity(*gun) == generation_ && gun->rounds > rounds_;
 		known_ = true;
-		generation_ = gun->generation;
+		generation_ = GunIdentity(*gun);
 		rounds_ = gun->rounds;
 		return seated;
 	}

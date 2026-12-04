@@ -347,6 +347,23 @@ enum class Site : UInt32 {
 	// executable: its pattern only, no run.
 	ClipSize,                  // 0x00DFF1F0 / 0x01094B30
 
+	// void RequestWeapon(APawn* pawn, int category): cdecl - asks the pawn to
+	// take the weapon of an inventory category (1 the two-handed, 2 the
+	// pistol, 3 the special; vr/Armoury.h). It checks the weapon can be taken
+	// (0x00E760E0: an empty slot, or the two-handed one while hanging from a
+	// ledge, refuse), returns if that weapon is in the hand already, writes
+	// the request ([pawn+93Ch]+1A9h) and sets the pending bit the swap state
+	// takes it from ([pawn+93Ch]+4Ch, bit 3) - or, hanging or climbing, posts
+	// "Equip" at once. The swap ends with the slot (+32h/+33h) and the item in
+	// the hand (+4B8h) changed in one call. READ in Ghidra's decompile,
+	// 2026-12-04; second source: the inventory's own request 0x00D15A50
+	// (thiscall on the inventory, the category its argument) calls it with
+	// the inventory's owner (+28h) - the directional pad's way, without its
+	// toggle (a second press of the long gun's key cycles its fire mode).
+	// The pattern is its whole entry and matches once in each executable.
+	// Not yet measured.
+	RequestWeapon,             // 0x00E93B50 / 0x01128EB0
+
 	Count
 };
 
@@ -442,6 +459,9 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	 -6, 1, 0, nullptr, 0},
 	{"ClipSize", "8B 43 2C 56 8B B0 C8 00 00 00 51 E8 ? ? ? ? 83 C4 04 85 C0 74 ? 8B 4B 28 85 C9 74 ? 8B 81 68 07 00 00", -6, 1, 0,
 	 nullptr, 0},
+	{"RequestWeapon",
+	 "55 8B EC 53 8B 5D 0C 56 8B 75 08 53 56 E8 ? ? ? ? 83 C4 08 84 C0 74 ? 8B 8E B8 04 00 00 85 C9 74 ? E8 ? ? ? ? 3B C3 74 ? 8B 8E 3C 09 00 00",
+	 0, 1, 0, nullptr, 0},
 };
 
 // The instructions the reconnaissance taps displace at these sites: whole

@@ -2,6 +2,7 @@
 
 #include "core/Types.h"
 #include "game/Sites.h"
+#include "vr/ChasmLink.h"
 #include "vr/VrMath.h"
 
 namespace blvr::vr {
@@ -25,6 +26,9 @@ SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure);
 // The line of the gun in the player's hand, as a pose in the plugin's
 // tracking space (vr/HandGun.h, GunAimPose). False while the hand holds none.
 bool GunAimNow(Pose& pose);
+// The runtime's gun of the game's weapon in the hand (vr/Armoury.h): where
+// the game's weapon is drawn. False while the runtime has none of its kind.
+bool GameWeaponGun(chasm::LinkGun& gun);
 // Whether a key event of the game's own is kept from it: its release of a pad
 // key the hands hold (vr/HandInput.h, KeepsDown).
 bool HandsKeepDown(int key, int action);

@@ -175,9 +175,71 @@ void TestNotKnown() {
 	Check(Is(AmmoToTell(true, 12, true, 10000, 12), 0, false, 0, 0), "a reserve beyond any");
 }
 
+constexpr UInt32 kInventory = 0x26000000;
+constexpr UInt32 kRifle = 0x2C000000;
+constexpr UInt32 kSpecial = 0x2C100000;
+
+// The loadout of the measured runs: the pistol in the second slot, and a
+// long gun and a special weapon beside it.
+FakeMemory Carried() {
+	FakeMemory memory = Pistol();
+	memory.Put(kPawn + game::kPawnInventory, kInventory);
+	memory.Put(kInventory + game::kInventoryWeapons, kRifle);
+	memory.Put(kInventory + game::kInventoryWeapons + 4, kWeapon);
+	memory.Put(kInventory + game::kInventoryWeapons + 8, kSpecial);
+	return memory;
+}
+
+void TestLoadout() {
+	std::printf("The weapons the pawn carries\n");
+	Loadout loadout;
+	Check(LoadoutOf(Carried(), kPawn, loadout) && loadout.Weapon(1) == kRifle && loadout.Weapon(2) == kWeapon &&
+	          loadout.Weapon(3) == kSpecial,
+	      "each slot's weapon by its category");
+	Check(loadout.inHand == 2, "the pistol in the hand is the second slot's");
+	FakeMemory rifle = Carried();
+	rifle.Put(kPawn + game::kPawnItemInHand, kRifle);
+	Check(LoadoutOf(rifle, kPawn, loadout) && loadout.inHand == 1, "the long gun in the hand: the first slot's");
+	FakeMemory none = Carried();
+	none.Put(kPawn + game::kPawnItemInHand, 0);
+	Check(LoadoutOf(none, kPawn, loadout) && loadout.inHand == 0, "nothing in the hand");
+	FakeMemory gadget = Carried();
+	gadget.Put(kPawn + game::kPawnItemInHand, 0x2D000000);
+	Check(LoadoutOf(gadget, kPawn, loadout) && loadout.inHand == 0, "something of no slot in the hand (a gadget)");
+	FakeMemory empty = Carried();
+	empty.Put(kInventory + game::kInventoryWeapons, 0);
+	Check(LoadoutOf(empty, kPawn, loadout) && loadout.Weapon(1) == 0 && loadout.inHand == 2, "an empty slot");
+	Check(loadout.Weapon(0) == 0 && loadout.Weapon(4) == 0, "no category beyond the three");
+	FakeMemory unread = Carried();
+	unread.words.erase(kInventory + game::kInventoryWeapons + 8);
+	Check(!LoadoutOf(unread, kPawn, loadout) && loadout.Weapon(1) == 0, "a slot that cannot be read: nothing known");
+	Check(!LoadoutOf(Pistol(), kPawn, loadout), "no inventory: nothing known");
+	Check(!LoadoutOf(Carried(), 0, loadout), "no pawn: nothing known");
+
+	std::printf("A weapon not in the hand\n");
+	FakeMemory both = Carried();
+	both.Put(kRifle + game::kWeaponAmmo, kHolder + 0x1000);
+	both.Put(kHolder + 0x1000 + game::kAmmoWeapon, kRifle);
+	both.Put(kHolder + 0x1000 + game::kAmmoLoaded, kKind);
+	both.Put(kHolder + 0x1000 + game::kAmmoEntries, kEntries + 0x100);
+	both.Put(kHolder + 0x1000 + game::kAmmoEntryCount, 1);
+	both.Put(kHolder + 0x1000 + game::kAmmoFlags, 0);
+	both.Put(kEntries + 0x100, kPistolKey);
+	both.Put(kEntries + 0x100 + game::kAmmoEntryMagazine, 30);
+	both.Put(kEntries + 0x100 + game::kAmmoEntryReserve, 90);
+	const AmmoHeld rifleAmmo = AmmoOfWeapon(both, kRifle);
+	Check(rifleAmmo.read && rifleAmmo.magazine == 30 && rifleAmmo.reserve == 90 && !rifleAmmo.chambered && rifleAmmo.weapon == kRifle,
+	      "read from its own holder while the pistol is in the hand");
+	Check(AmmoInHand(both, kPawn).magazine == 12, "the one in the hand still the pistol's");
+	Check(!AmmoOfWeapon(both, 0).read, "no weapon: nothing read");
+	both.Put(kHolder + 0x1000 + game::kAmmoWeapon, kWeapon);
+	Check(!AmmoOfWeapon(both, kRifle).read, "a holder of another weapon's: nothing read");
+}
+
 }  // namespace
 
 int main() {
+	TestLoadout();
 	TestCounts();
 	TestNotKnown();
 	TestRead();

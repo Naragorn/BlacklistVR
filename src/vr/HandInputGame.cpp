@@ -7,10 +7,12 @@
 
 #include "core/Log.h"
 #include "game/EngineLayout.h"
+#include "vr/Armoury.h"
 #include "vr/GameAmmoGame.h"
 #include "vr/GazeHooks.h"
 #include "vr/HandGun.h"
 #include "vr/HandInput.h"
+#include "vr/MenuPointer.h"
 #include "vr/Runtime.h"
 
 namespace blvr::vr {
@@ -28,6 +30,9 @@ HandKeys g_keys;
 GunKeys g_gun;
 SteadyAim g_steady;
 TurnLedger g_turn;
+MenuPointer g_pointer;
+WeaponSwap g_swap;
+GameArmoury g_armoury;  // the game's weapons as the tick's start read them
 PadWish g_last;
 DWORD g_lastTick = 0;
 
@@ -74,14 +79,17 @@ void SayWalk(const PadWish& wish, void* figure) {
 // every shot it counts, magazine and chamber (the first few dozen).
 void SayGun(const chasm::LinkGun* gun) {
 	static bool s_there = false, s_live = false;
-	static UInt32 s_where = 0, s_shots = 0, s_rounds = 0, s_said = 0;
-	if ((gun != nullptr) != s_there) {
+	static UInt32 s_where = 0, s_shots = 0, s_rounds = 0, s_said = 0, s_kind = 0;
+	if ((gun != nullptr) != s_there || (gun != nullptr && gun->kind != s_kind)) {
 		s_there = gun != nullptr;
+		s_kind = gun != nullptr ? gun->kind : 0;
 		s_where = ~0u;
 		s_shots = gun != nullptr ? gun->shots : 0;
 		s_rounds = gun != nullptr ? gun->rounds : 0;
 		s_live = gun != nullptr && (gun->chambered & chasm::kChamberLive) != 0;
-		BLVR_LOG(s_there ? "Gun: the runtime has the game's pistol in its world" : "Gun: the runtime has no gun of the game's");
+		BLVR_LOG(!s_there ? "Gun: the runtime has no gun of the game's"
+		         : s_kind == chasm::kGunRifle ? "Gun: the one told of now is the game's long gun"
+		                                      : "Gun: the one told of now is the game's pistol");
 	}
 	if (gun == nullptr) {
 		return;
@@ -125,6 +133,108 @@ void GiveAxes(void* viewport, const PadWish& wish, float seconds) {
 	give(pad::kRightTriggerAxis, TriggerAxis(wish.down, pad::kRightTrigger), TriggerAxis(g_last.down, pad::kRightTrigger));
 }
 
+// The game's weapons for the runtime's guns, at the tick's start: which guns
+// it carries, and each one's rounds (vr/GameAmmoGame.h).
+void TellArmoury(void* figure) {
+	g_armoury = GameArmouryNow(figure);
+	const Loadout& loadout = g_armoury.loadout;
+	RuntimeGunsCarried(GunsCarried(g_armoury.read, loadout.Weapon(kCategoryPistol) != 0, loadout.Weapon(kCategoryLong) != 0));
+	RuntimeGunAmmo(chasm::kGunPistol, g_armoury.pistol);
+	RuntimeGunAmmo(chasm::kGunRifle, g_armoury.longGun);
+}
+
+// The category of the game's weapon in the hand; the inventory not read, the
+// gun in the hand's own - nothing is asked of the game then, as before.
+int GameCategory(int held) { return g_armoury.read ? g_armoury.loadout.inHand : held; }
+
+// The runtime's gun a hand holds (vr/Armoury.h, GunInHand), read now.
+UInt32 HeldGun(chasm::LinkGun& out) {
+	chasm::LinkGun pistol, longGun;
+	const bool havePistol = RuntimeGun(chasm::kGunPistol, pistol);
+	const bool haveLong = RuntimeGun(chasm::kGunRifle, longGun);
+	const UInt32 held = GunInHand(havePistol ? &pistol : nullptr, haveLong ? &longGun : nullptr);
+	if (held != chasm::kGunNone) {
+		out = held == chasm::kGunPistol ? pistol : longGun;
+	} else if (havePistol || haveLong) {
+		out = havePistol ? pistol : longGun;  // for the log: where it hangs
+	}
+	return held;
+}
+
+// The gun in the hand when it is the game's weapon; the game is asked for it
+// where it holds another (vr/Armoury.h, WeaponSwap). `shown`: the gun for the
+// log, held or not.
+bool LiveGun(void* figure, UInt32 nowMs, chasm::LinkGun& out, bool& shown) {
+	chasm::LinkGun gun;
+	gun.kind = chasm::kGunNone;
+	const UInt32 held = HeldGun(gun);
+	shown = gun.kind != chasm::kGunNone;
+	const int game = GameCategory(CategoryOf(held));
+	const SwapStep step = g_swap.Step(CategoryOf(held), game, nowMs);
+	static UInt32 s_said = 0;
+	if (step.ask != kCategoryNone && s_said < 60) {
+		++s_said;
+		const bool asked = RequestWeapon(figure, step.ask);
+		BLVR_LOG("Weapons: the hand holds the %s, the game the slot %d's - %s", held == chasm::kGunPistol ? "pistol" : "long gun", game,
+		         asked ? "the game is asked for it; its shots wait for the swap" : "the game's request is not found");
+	} else if (step.ask != kCategoryNone) {
+		RequestWeapon(figure, step.ask);
+	}
+	if (step.gaveUp) {
+		BLVR_LOG("Weapons: the game did not take the %s after %u asks - the hand's shots go nowhere until it does",
+		         held == chasm::kGunPistol ? "pistol" : "long gun", kSwapAsksMost);
+	}
+	out = gun;
+	return step.live;
+}
+
+// Whether a window of the game's is in front (for the log).
+bool GameWindowInFront() {
+	DWORD process = 0;
+	GetWindowThreadProcessId(GetForegroundWindow(), &process);
+	return process == GetCurrentProcessId();
+}
+
+// The laser on the menu's panel: the game's cursor put there, its button
+// pressed with the laser's trigger (vr/MenuPointer.h). The log says where the
+// pointing begins and ends and each click, with what the game's mapping of
+// the cursor goes by (the viewport's size), the first hundred times.
+void PointMenu(void* viewport, const chasm::LinkHands* hands) {
+	PixelRect part;
+	const PointerWish wish = g_pointer.Update(hands, RuntimeMenuPart(part) ? part : PixelRect{});
+	static bool s_placing = false;
+	static float s_wrote[2] = {0.0f, 0.0f};
+	static UInt32 s_said = 0, s_moved = 0;
+	// Whether the game moved the cursor since the tick before (its window
+	// procedure on a move of the system's mouse; not measured that nothing
+	// else does): the first few times, for the log.
+	if (wish.place && s_placing && viewport != nullptr && s_moved < 10 &&
+	    (Field<float>(viewport, game::kViewportCursorX) != s_wrote[0] || Field<float>(viewport, game::kViewportCursorY) != s_wrote[1])) {
+		++s_moved;
+		BLVR_LOG("Menu: the game's cursor stood at (%.0f %.0f), not where it was put (%.0f %.0f)", Field<float>(viewport, game::kViewportCursorX),
+		         Field<float>(viewport, game::kViewportCursorY), s_wrote[0], s_wrote[1]);
+	}
+	if (wish.place && viewport != nullptr) {
+		Field<float>(viewport, game::kViewportCursorX) = wish.x;
+		Field<float>(viewport, game::kViewportCursorY) = wish.y;
+		s_wrote[0] = wish.x;
+		s_wrote[1] = wish.y;
+	}
+	if (wish.click != 0) {
+		GiveKey(viewport, kMouseLeft, wish.click > 0);
+	}
+	if ((wish.place != s_placing || wish.click != 0) && s_said < 100 && viewport != nullptr) {
+		++s_said;
+		const char* what = wish.click > 0 ? "the button goes down" : wish.click < 0 ? "the button comes up" : wish.place ? "the laser points at the menu" : "the laser leaves the menu";
+		// The menus' hover asks whether the game's window is in front (READ:
+		// 0x0191FDB0); the harness's desktop may not let it be.
+		BLVR_LOG("Menu: %s, the cursor at (%.0f %.0f) - the menu's part of the frame %ux%u at (%u %u), the viewport %dx%d; the window in front is %s",
+		         what, wish.x, wish.y, part.width, part.height, part.x, part.y, Field<int>(viewport, game::kViewportSizeX),
+		         Field<int>(viewport, game::kViewportSizeY), GameWindowInFront() ? "the game's" : "another");
+	}
+	s_placing = wish.place;
+}
+
 }  // namespace
 
 void InstallHandInput(const game::SiteTable& sites) {
@@ -145,9 +255,9 @@ SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure) {
 		               : "Hands: the runtime gives no hands - nothing of them reaches the game");
 	}
 	if (given) {
-		// Before the gun's state is read: the runtime's pistol holds the
-		// rounds of the game's weapon in the hand (vr/GameAmmoGame.h).
-		RuntimeGunAmmo(GameAmmoNow(figure));
+		// Before the guns' states are read: the runtime's guns hold the
+		// rounds of the game's weapons (vr/GameAmmoGame.h).
+		TellArmoury(figure);
 	}
 	const DWORD now = GetTickCount();
 	const float seconds = g_lastTick != 0 ? static_cast<float>(now - g_lastTick) / 1000.0f : 0.0f;
@@ -156,9 +266,10 @@ SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure) {
 	// The gun in the hand: a shot the runtime counts is the game's trigger,
 	// a magazine seated its reload (vr/HandGun.h).
 	chasm::LinkGun gun;
-	const bool armed = given && RuntimeGun(gun);
+	bool shown = false;
+	const bool armed = given && LiveGun(figure, now, gun, shown);
 	wish.down |= g_gun.Update(armed ? &gun : nullptr, now);
-	SayGun(armed ? &gun : nullptr);
+	SayGun(given && shown ? &gun : nullptr);
 	KeyChange changes[pad::kCount];
 	const UInt32 count = KeyChanges(g_last.down, wish.down, changes);
 	for (UInt32 i = 0; i < count; ++i) {
@@ -167,6 +278,7 @@ SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure) {
 	SayKeys(changes, count);
 	GiveAxes(viewport, wish, seconds > 0.1f ? 0.1f : seconds);
 	SayWalk(wish, figure);
+	PointMenu(viewport, given ? &hands : nullptr);
 	g_last = wish;
 	if (!given) {
 		g_turn.Forget();
@@ -220,13 +332,21 @@ bool GunAimNow(Pose& pose) {
 	// Through a shot the line of before it (vr/HandGun.h, SteadyAim). Without
 	// the gun's own state there is no count to go by: the line as it is.
 	chasm::LinkGun gun;
-	pose = RuntimeGun(gun) ? g_steady.Step(line, gun.shots, gun.generation, g_gun.Busy()) : line;
+	pose = HeldGun(gun) != chasm::kGunNone ? g_steady.Step(line, gun.shots, GunIdentity(gun), g_gun.Busy()) : line;
 	SaySteady(g_steady.Holding(), pose, line);
 	return true;
 }
 
 bool GunShotNow() { return g_steady.Holding(); }
 
-bool HandsKeepDown(int key, int action) { return KeepsDown(g_last.down, key, action, game::kInputActionRelease); }
+bool GameWeaponGun(chasm::LinkGun& gun) {
+	const UInt32 kind = GunKindOf(GameCategory(kCategoryPistol));
+	return kind != chasm::kGunNone && RuntimeGun(kind, gun);
+}
+
+bool HandsKeepDown(int key, int action) {
+	return KeepsDown(g_last.down, key, action, game::kInputActionRelease) ||
+	       g_pointer.KeepsDown(static_cast<UInt32>(key), action, game::kInputActionRelease);
+}
 
 }  // namespace blvr::vr
