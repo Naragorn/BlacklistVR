@@ -1,2 +1,0 @@
-# A patch is applied byte for byte: no line-ending conversion.
-chasm/patches/*.patch -text

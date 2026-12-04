@@ -18,9 +18,9 @@ name = "blvr_chasm"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-rustvr-adapter = { git = "https://github.com/chasmlol/chasms-vr-framework", rev = "ec7ea6f10e0bb7a49f3e83e21c9dfe97dfa2d19c" }
-rustvr-gpu = { git = "https://github.com/chasmlol/chasms-vr-framework", rev = "ec7ea6f10e0bb7a49f3e83e21c9dfe97dfa2d19c" }
-rustvr-protocol = { git = "https://github.com/chasmlol/chasms-vr-framework", rev = "ec7ea6f10e0bb7a49f3e83e21c9dfe97dfa2d19c" }
+rustvr-adapter = { git = "https://github.com/Naragorn/chasms-vr-framework", rev = "6fc5d5f12464115cf1cb72308aa139f945228995" }
+rustvr-gpu = { git = "https://github.com/Naragorn/chasms-vr-framework", rev = "6fc5d5f12464115cf1cb72308aa139f945228995" }
+rustvr-protocol = { git = "https://github.com/Naragorn/chasms-vr-framework", rev = "6fc5d5f12464115cf1cb72308aa139f945228995" }
 bytemuck = "1.25"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }

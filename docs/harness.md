@@ -76,8 +76,9 @@ picture of the game's window, a capture of both eyes as a headset would show the
   control file, as `rustvr-xrsim capture` and `ctl` do.
 - `[Debug] FrameMode=2` (borderless) is needed to leave the start screen: with the
   headset's frame in a window the Fusion Mod asks for fullscreen without end.
-- The runtime has to be built with `chasm/patches/` (AGENTS.md): without the second
-  one its shared textures have no name under DXVK and the plugin cannot open them.
+- The runtime has to be built from the fork's `blvr-patches` branch (AGENTS.md): without
+  its second change the shared textures have no name under DXVK and the plugin cannot
+  open them.
 
 ## The plugin's debug settings
 

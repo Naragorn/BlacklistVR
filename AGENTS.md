@@ -73,13 +73,18 @@ chasm/cross-linux.sh i686 build --release --target i686-pc-windows-msvc
 
 `blvr_chasm.dll` goes beside `BlacklistVR.asi`. The plugin builds and runs without it;
 it is only loaded with `[VR] Runtime=Chasm`. The framework's own programs
-(`rustvr-play.exe`, `rustvr-xrsim.exe`) are built in a clone of it at the pinned commit,
-with the patches of `chasm/patches/` applied there first (each with git's apply), then
-`cargo build --release -p rustvr-runtime -p rustvr-xrsim` (on Linux: `chasm/cross-linux.sh
-x86_64 build --release --target x86_64-pc-windows-msvc -p rustvr-runtime -p rustvr-xrsim`
-in the clone). Without the first the runtime shows each eye the other eye's picture
-whenever it moves a picture; without the second its textures cannot be opened under
-Proton (docs/status.md).
+(`rustvr-play.exe`, `rustvr-xrsim.exe`) are built from the player's public fork of it,
+github.com/Naragorn/chasms-vr-framework, branch `blvr-patches` (the upstream commit
+ec7ea6f and our changes as commits on it; `chasm/Cargo.toml` pins the same fork at a
+commit of that branch): `cargo build --release -p rustvr-runtime -p rustvr-xrsim` in a
+clone of it (on Linux: `chasm/cross-linux.sh x86_64 build --release --target
+x86_64-pc-windows-msvc -p rustvr-runtime -p rustvr-xrsim`). A change to the framework is
+a commit on `blvr-patches`, pushed to the fork, and the pin in `chasm/Cargo.toml` moved
+to it. Commits there are public: author them with the GitHub noreply address
+(`2621756+Naragorn@users.noreply.github.com`), never the player's mail. Without the
+branch's first change the runtime shows each eye the other eye's picture whenever it
+moves a picture; without the second its textures cannot be opened under Proton
+(docs/status.md). Until 2026-12-04 the changes were patch files in `chasm/patches/`.
 `tools/blvr_eyes.py RUN_DIR` says for every capture of a run whether the eyes' pictures
 are in order; the Windows harness runs it at the end of a `--chasm` run and fails the run
 on an exchanged one.

@@ -287,9 +287,10 @@ in `crates/runtime/src/warp.rs` at the framework's commit ec7ea6f: the eye's own
 is drawn first, then the other eye's "where it has nothing real", a little farther along
 each ray - but a picture without depth is drawn as far everywhere, both at the depth
 0.99999, the test is less-or-equal, and the second draw takes every pixel. The link
-gives no depth yet, so every moved picture was the other eye's. `chasm/patches/` holds
-the change of one line (the other eye's far points a little farther); the runtime has
-to be built with it (AGENTS.md). Not measured with it: a turning or walking head, a
+gives no depth yet, so every moved picture was the other eye's. The change of one line
+(the other eye's far points a little farther) is the first commit on the fork's
+`blvr-patches` branch (until 2026-12-04 `chasm/patches/0001`); the runtime has to be
+built with it (AGENTS.md). Not measured with it: a turning or walking head, a
 real headset - in the run of 23:09 the head stood still but for one look down. Before
 it 7 of 29 such captures were exchanged. Not reported to the framework's author yet: the player's to decide.
 
