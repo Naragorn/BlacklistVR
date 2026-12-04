@@ -392,8 +392,7 @@ void __cdecl RenderViewportHook(ViewInfo* info) {
 	EyeScene().viewport = g.viewport;
 	const UInt64 started = TickClock();
 	BeginTick();
-	UpdateFigureHide(FigureUnwanted(g_settings.firstPerson, g_settings.firstPersonFigure, CameraFollowsFigure()), g.viewActor,
-	                 g.viewport, g.tick);
+	UpdateFigureHide(g_settings, CameraFollowsFigure(), g.viewActor, g.viewport, g.tick);
 	UInt64 mark = TickClock();
 	g_times.wait.Add(mark - started);
 	// A view's picture comes a render late with some antialiasing (vr/StereoPlan.h).

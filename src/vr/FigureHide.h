@@ -26,6 +26,17 @@ inline bool FigureUnwanted(bool firstPerson, bool stays, bool cameraFollowsFigur
 	return firstPerson && !stays && cameraFollowsFigure;
 }
 
+// Whether the figure stays in the picture in first person: asked to ([VR]
+// FirstPersonFigure), or posed by the runtime's body ([VR] FigureBody).
+inline bool FigureStays(bool firstPersonFigure, bool figureBody) { return firstPersonFigure || figureBody; }
+
+// Whether the figure is posed by the runtime's body now (vr/FigureArms.h):
+// in first person with [VR] FigureBody, while the camera follows it - a shot
+// the game directs shows the game's own pose.
+inline bool FigurePosed(bool firstPerson, bool figureBody, bool cameraFollowsFigure) {
+	return firstPerson && figureBody && cameraFollowsFigure;
+}
+
 // Whether an actor of this class (its RTTI name) is a figure: a pawn. The
 // view of a menu or of the start screen is rendered for the controller
 // itself (MEASURED: `.?AVACharacterControl@@` at tick 0, `.?AVAEPlayerPawn@@`

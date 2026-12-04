@@ -116,6 +116,8 @@ struct GazeTick {
 	bool gunKnown = false;       // the runtime's gun has a pose of its own (vr/HandWeapon.h, GunPose)
 	bool gunLong = false;        // and that gun is the long gun
 	Pose gun;                    // that pose, against the recenter reference
+	float referenceYaw = 0.0f;   // the recenter reference the head and the gun are taken against
+	Vec3 referencePosition;
 	void* actor = nullptr;       // the player's camera actor
 	void* camera = nullptr;      // its camera object
 	void* controller = nullptr;  // and the player's controller
@@ -731,6 +733,8 @@ void AimAtTickStart(void* viewport) {
 		return;  // the aim and the mouse are the game's
 	}
 	g.head = RelativeTo(FromMatrix(head), referenceYaw, referencePosition);
+	g.referenceYaw = referenceYaw;
+	g.referencePosition = referencePosition;
 	// A gun in the player's hand aims, not the head (vr/HandGun.h): its line
 	// against the same reference.
 	Pose gun;
@@ -761,20 +765,25 @@ void AimAtTickStart(void* viewport) {
 	}
 }
 
+// A pose taken against the recenter reference, in the engine's space: on the
+// place the eyes' views are built on (vr/Director.cpp) as the tick starts.
+bool InEngineNow(const Pose& relative, EngineAxes& axes) {
+	if (!g.aims || g.camera == nullptr) {
+		return false;
+	}
+	const SInt32 heading = Field<Rotator>(g.camera, game::kCameraWorkingRotation).yaw;
+	const Vector base = ViewBaseFor(Field<Vector>(g.camera, game::kCameraLocation), heading);
+	axes = AxesInEngine(relative, base, game::RotatorUnitsToRadians(heading), g_settings.worldUnitsPerMetre);
+	return true;
+}
+
 // The gun in the player's hand or holster, as its own origin and axes in the
 // engine's space, on the view's place as the tick starts with it: for the
 // game's weapon drawn there (vr/HandWeaponGame.h). False while the runtime
 // has no such gun and while the gaze does not aim.
 bool GunAxesNow(EngineAxes& axes, float& unitsPerMetre) {
-	if (!g.aims || !g.gunKnown || g.camera == nullptr) {
-		return false;
-	}
-	// On the place the eyes' views are built on (vr/Director.cpp).
-	const SInt32 heading = Field<Rotator>(g.camera, game::kCameraWorkingRotation).yaw;
-	const Vector base = ViewBaseFor(Field<Vector>(g.camera, game::kCameraLocation), heading);
 	unitsPerMetre = g_settings.worldUnitsPerMetre;
-	axes = AxesInEngine(g.gun, base, game::RotatorUnitsToRadians(heading), unitsPerMetre);
-	return true;
+	return g.gunKnown && InEngineNow(g.gun, axes);
 }
 
 // The runtime's turn for this tick, by what the player's camera is doing
@@ -840,6 +849,10 @@ void GazeAtTickStart(void* viewport) {
 }
 
 }  // namespace
+
+bool TrackingInEngineNow(const Pose& tracking, EngineAxes& axes) {
+	return g.aims && InEngineNow(RelativeTo(tracking, g.referenceYaw, g.referencePosition), axes);
+}
 
 bool GiveKey(void* viewport, UInt32 key, bool down) {
 	void* input = viewport != nullptr ? Field<void*>(viewport, game::kViewportInput) : nullptr;

@@ -18,6 +18,10 @@ namespace blvr::vr {
 void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings);
 
 // Each tick, on the game's thread. `figure`: the player's figure or null.
-void UpdateFigureBones(void* figure);
+// `posed`: it is posed by the runtime's body now (vr/FigureHide.h,
+// FigurePosed) - with [VR] FigureBody it is then drawn without its head and
+// with its arms to the player's hands (vr/FigureArms.h), and the runtime
+// draws no body of its own.
+void UpdateFigureBones(void* figure, bool posed);
 
 }  // namespace blvr::vr

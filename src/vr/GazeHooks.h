@@ -58,6 +58,12 @@ bool CameraOwnHeading(const game::Rotator& handedIn, SInt32& yaw);
 // head ([VR] FirstPerson; vr/ViewBase.h).
 game::Vector ViewBaseFor(const game::Vector& cameraLocation, SInt32 cameraYaw);
 
+// A pose in tracking space - one of the runtime's body's joints, say - in
+// the engine's space, where the eyes' views stand as the tick starts: as the
+// runtime's gun is put there for the game's weapon. False while the gaze does
+// not aim (no recenter reference, no camera of the player's).
+bool TrackingInEngineNow(const Pose& tracking, EngineAxes& axes);
+
 // Whether the game's camera follows the player's figure in this tick - not
 // a shot the game directs (vr/ViewBase.h, FollowsFigure).
 bool CameraFollowsFigure();

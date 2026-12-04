@@ -1,5 +1,6 @@
 #include "vr/FigureBonesGame.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -10,7 +11,11 @@
 #include "core/Log.h"
 #include "core/Readable.h"
 #include "game/EngineLayout.h"
+#include "vr/ChasmSpace.h"
+#include "vr/FigureArms.h"
 #include "vr/FigureBones.h"
+#include "vr/GazeHooks.h"
+#include "vr/Runtime.h"
 
 namespace blvr::vr {
 namespace {
@@ -22,45 +27,122 @@ using mem::Readable;
 // it gives back is not read; it is handed on as it came.
 using WorldPoseFn = int(__thiscall*)(void* model, float seconds, UInt32* mask);
 
-// The most bones a model has (READ: the bitset of its bones, 0x01CE04A0, is
-// seven words).
-constexpr UInt32 kMostBones = 224;
-
 WorldPoseFn g_original = nullptr;
-char g_wanted[32] = "";
+char g_wanted[32] = "";  // [Debug] BoneProbe
 float g_scale = 0.0f;
 float g_from = 0.0f;
 float g_until = 0.0f;
+bool g_body = false;  // [VR] FigureBody
 
-// The model whose bones are changed and which of them, written on the game's
-// thread, read under the lock wherever the game works the bones out.
+// One of the figure's arms: its bones, and the runtime's arm to pose it to.
+struct Arm {
+	ArmBones bones;
+	ArmMasks masks;
+	bool known = false;   // its bones were found
+	ArmTarget target;
+	bool aimed = false;   // the runtime's arm is known this tick
+};
+
+// The model whose bones are changed and how, written on the game's thread,
+// read under the lock wherever the game works the bones out.
 SRWLOCK g_lock = SRWLOCK_INIT;
 void* volatile g_model = nullptr;
-bool g_acts = false;
-bool g_under[kMostBones] = {};
 UInt32 g_count = 0;
+bool g_probeActs = false;
+bool g_probed[kMostBones] = {};
+bool g_posed = false;
+bool g_head[kMostBones] = {};
+Arm g_arms[2];  // left, right
 
 // Counted where the bones are worked out, taken by the game's thread.
 volatile LONG g_calls = 0;      // for the figure's model
-volatile LONG g_puts = 0;       // the scale written
+volatile LONG g_puts = 0;       // the probe's scale written
 volatile LONG g_putsHere = 0;   // of them on the game's thread
+volatile LONG g_armsPosed = 0;  // arms posed
+volatile LONG g_missed[2] = {};  // the most each wrist missed the runtime's by, tenths of the engine's units
+volatile LONG g_busy = 0;       // workings out that found the lock taken and left the bones as they were
 volatile DWORD g_gameThread = 0;
 
-void Put(void* model) {
-	UInt8* bones = Field<UInt8*>(model, game::kModelWorldBones);
+// Where the figure's arms stood after the last posing, for the log: each
+// arm's shoulder, elbow, wrist, and the head's bone. Its own lock.
+struct ArmsSeen {
+	game::Vector arm[2][3] = {};
+	game::Vector head{0.0f, 0.0f, 0.0f};
+	bool seen = false;
+};
+SRWLOCK g_seenLock = SRWLOCK_INIT;
+ArmsSeen g_seen;
+int g_headBone = -1;
+
+void NoteSeen(const WorldBone* bones) {
+	ArmsSeen seen;
+	for (int side = 0; side < 2; ++side) {
+		const ArmBones& b = g_arms[side].bones;
+		if (g_arms[side].known) {
+			seen.arm[side][0] = bones[b.upper].place;
+			seen.arm[side][1] = bones[b.fore].place;
+			seen.arm[side][2] = bones[b.hand].place;
+		}
+	}
+	if (g_headBone >= 0 && static_cast<UInt32>(g_headBone) < g_count) {
+		seen.head = bones[g_headBone].place;
+	}
+	seen.seen = true;
+	if (TryAcquireSRWLockExclusive(&g_seenLock)) {
+		g_seen = seen;
+		ReleaseSRWLockExclusive(&g_seenLock);
+	}
+}
+
+void ScaleMarked(WorldBone* bones, const bool* marked, float scale) {
+	for (UInt32 i = 0; i < g_count; ++i) {
+		if (marked[i]) {
+			bones[i].scale[0] = bones[i].scale[1] = bones[i].scale[2] = scale;
+		}
+	}
+}
+
+void NoteMissed(int side, float missed) {
+	const LONG tenths = static_cast<LONG>(missed * 10.0f);
+	LONG seen = g_missed[side];
+	while (tenths > seen) {
+		const LONG was = InterlockedCompareExchange(&g_missed[side], tenths, seen);
+		if (was == seen) {
+			break;
+		}
+		seen = was;
+	}
+}
+
+// After the game has worked the bones out: what the probe and the runtime's
+// body want of them.
+void ChangeBones(void* model) {
+	WorldBone* bones = Field<WorldBone*>(model, game::kModelWorldBones);
 	if (bones == nullptr) {
 		return;
 	}
-	for (UInt32 i = 0; i < g_count; ++i) {
-		if (g_under[i]) {
-			float* scale = reinterpret_cast<float*>(bones + i * game::kWorldBoneSize + game::kWorldBoneScale);
-			scale[0] = scale[1] = scale[2] = g_scale;
+	if (g_probeActs) {
+		ScaleMarked(bones, g_probed, g_scale);
+		InterlockedIncrement(&g_puts);
+		if (GetCurrentThreadId() == g_gameThread) {
+			InterlockedIncrement(&g_putsHere);
 		}
 	}
-	InterlockedIncrement(&g_puts);
-	if (GetCurrentThreadId() == g_gameThread) {
-		InterlockedIncrement(&g_putsHere);
+	if (!g_posed) {
+		return;
 	}
+	ScaleMarked(bones, g_head, 0.0f);
+	for (int side = 0; side < 2; ++side) {
+		const Arm& arm = g_arms[side];
+		if (arm.known && arm.aimed) {
+			const ArmPosed posed = PoseArm(bones, g_count, arm.bones, arm.masks, arm.target);
+			if (posed.posed) {
+				InterlockedIncrement(&g_armsPosed);
+				NoteMissed(side, posed.missed);
+			}
+		}
+	}
+	NoteSeen(bones);
 }
 
 int __fastcall WorldPoseHook(void* model, void* /*edx*/, float seconds, UInt32* mask) {
@@ -69,9 +151,14 @@ int __fastcall WorldPoseHook(void* model, void* /*edx*/, float seconds, UInt32* 
 		return result;
 	}
 	InterlockedIncrement(&g_calls);
-	AcquireSRWLockShared(&g_lock);
-	if (model == g_model && g_acts && (Field<UInt8>(model, game::kModelFlags) & game::kModelWorldDone) != 0) {
-		Put(model);
+	// Never waited for: where the game thread changes what is wanted just
+	// now, the bones stay the game's this once.
+	if (!TryAcquireSRWLockShared(&g_lock)) {
+		InterlockedIncrement(&g_busy);
+		return result;
+	}
+	if (model == g_model && (Field<UInt8>(model, game::kModelFlags) & game::kModelWorldDone) != 0) {
+		ChangeBones(model);
 	}
 	ReleaseSRWLockShared(&g_lock);
 	return result;
@@ -106,7 +193,7 @@ bool ReadSkeleton(void* model, Skeleton& out) {
 	}
 	out.count = Field<UInt8>(skeleton, game::kSkeletonBoneCount);
 	void** bones = Field<void**>(skeleton, game::kSkeletonBones);
-	if (out.count == 0 || bones == nullptr || !Readable(bones, out.count * sizeof(void*))) {
+	if (out.count == 0 || out.count > kMostBones || bones == nullptr || !Readable(bones, out.count * sizeof(void*))) {
 		return false;
 	}
 	for (UInt32 i = 0; i < out.count; ++i) {
@@ -137,8 +224,8 @@ void SaySkeleton(void* model, const Skeleton& s) {
 	}
 }
 
-// The bone the setting names: a bone's name, or "@n" for slot n of the
-// game's bones of common use (only the head's slot, 12, is read).
+// The bone the probe's setting names: a bone's name, or "@n" for slot n of
+// the game's bones of common use (only the head's slot, 12, is read).
 int ProbedBone(const Skeleton& s) {
 	if (g_wanted[0] == '@') {
 		return std::atoi(g_wanted + 1) == static_cast<int>(game::kCommonBoneHead) ? s.commonHead : -1;
@@ -146,16 +233,41 @@ int ProbedBone(const Skeleton& s) {
 	return BoneNamed(s.named, s.count, g_wanted);
 }
 
+// An arm's bones by their names in the figure's skeleton (MEASURED: run
+// win-chasm-bones; docs/engine.md, "The bones of a figure"). Fingers 1, 2, 4
+// are taken for the index, the middle and the little finger (finger 0, of
+// three bones on the hand's side, the thumb) - DERIVED from the names, a
+// common rig's.
+bool ArmOf(const Skeleton& s, const char* side, Arm& arm) {
+	char name[32];
+	const auto find = [&](const char* part) {
+		std::snprintf(name, sizeof(name), "%s%s", side, part);
+		return BoneNamed(s.named, s.count, name);
+	};
+	arm.bones = {find("Arm"), find("Forearm"), find("Hand"), find("Finger1"), find("Finger2"), find("Finger4")};
+	const ArmBones& b = arm.bones;
+	arm.known = b.upper >= 0 && b.fore >= 0 && b.hand >= 0 && b.index >= 0 && b.middle >= 0 && b.pinky >= 0;
+	SubtreeOf(s.parents, s.count, b.upper, arm.masks.upper);
+	SubtreeOf(s.parents, s.count, b.fore, arm.masks.fore);
+	SubtreeOf(s.parents, s.count, b.hand, arm.masks.hand);
+	return arm.known;
+}
+
 // A new model for the figure: its skeleton read, the bones to change marked.
 void TakeModel(void* model) {
 	static Skeleton s_skeleton;
 	Skeleton& s = s_skeleton;
 	const bool read = model != nullptr && ReadSkeleton(model, s);
-	const int probed = read ? ProbedBone(s) : -1;
+	const int probed = read && g_wanted[0] != '\0' ? ProbedBone(s) : -1;
+	const int head = read ? (s.commonHead >= 0 ? s.commonHead : BoneNamed(s.named, s.count, "Head")) : -1;
 	AcquireSRWLockExclusive(&g_lock);
-	g_count = read && s.count <= kMostBones ? s.count : 0;
-	const UInt32 marked = SubtreeOf(s.parents, g_count, probed, g_under);
-	g_model = marked != 0 ? model : nullptr;
+	g_count = read ? s.count : 0;
+	const UInt32 marked = SubtreeOf(s.parents, g_count, probed, g_probed);
+	const UInt32 headBones = SubtreeOf(s.parents, g_count, g_body ? head : -1, g_head);
+	const bool left = read && g_body && ArmOf(s, "Left", g_arms[0]);
+	const bool right = read && g_body && ArmOf(s, "Right", g_arms[1]);
+	g_model = marked != 0 || headBones != 0 ? model : nullptr;
+	g_headBone = head;
 	ReleaseSRWLockExclusive(&g_lock);
 	if (model == nullptr) {
 		return;
@@ -165,33 +277,162 @@ void TakeModel(void* model) {
 		return;
 	}
 	SaySkeleton(model, s);
-	BLVR_LOG("Bones: the probe's bone \"%s\" is %d (%s) - with it %u bone(s) get the scale %.3f in the world", g_wanted, probed,
-	         probed >= 0 ? s.names[probed] : "none", marked, g_scale);
+	if (g_wanted[0] != '\0') {
+		BLVR_LOG("Bones: the probe's bone \"%s\" is %d (%s) - with it %u bone(s) get the scale %.3f in the world", g_wanted, probed,
+		         probed >= 0 ? s.names[probed] : "none", marked, g_scale);
+	}
+	if (g_body) {
+		BLVR_LOG("Body: the figure's head is bone %d, %u bone(s) with it hidden in first person; its left arm %s, its right arm %s", head,
+		         headBones, left ? "found" : "NOT found", right ? "found" : "NOT found");
+	}
+}
+
+// The runtime's arm, upper arm, lower arm and hand, in the engine's space.
+bool AimOf(const chasm::LinkBody& body, UInt32 upper, UInt32 lower, UInt32 hand, ArmTarget& out) {
+	EngineAxes axes[3];
+	const UInt32 joints[3] = {upper, lower, hand};
+	for (int i = 0; i < 3; ++i) {
+		if (!TrackingInEngineNow(chasm::FromLink(body.joints[joints[i]]), axes[i])) {
+			return false;
+		}
+	}
+	// A joint's Y and Z in the engine's space: its "up" and its "forward"
+	// (vr/ChasmLink.h, LinkBody; vr/VrMath.h, AxesInEngine).
+	out = {axes[0].location, axes[1].location, axes[2].location, axes[2].up, axes[2].forward};
+	return true;
+}
+
+// The runtime's head joint in the engine's space, for the log.
+game::Vector g_runtimeHead{0.0f, 0.0f, 0.0f};
+
+// Each tick: the runtime's arms for the figure's, and whether it is posed.
+void AimArms(bool posed) {
+	chasm::LinkBody body;
+	const bool given = posed && RuntimeBody(body);
+	EngineAxes head;
+	if (given && TrackingInEngineNow(chasm::FromLink(body.joints[chasm::joint::kHead]), head)) {
+		g_runtimeHead = head.location;
+	}
+	ArmTarget left, right;
+	const bool leftAimed = given && AimOf(body, chasm::joint::kLeftUpperArm, chasm::joint::kLeftLowerArm, chasm::joint::kLeftHand, left);
+	const bool rightAimed =
+	    given && AimOf(body, chasm::joint::kRightUpperArm, chasm::joint::kRightLowerArm, chasm::joint::kRightHand, right);
+	// The game's thread does not wait for the workings out: while one reads,
+	// the arms keep the last tick's aim.
+	static bool s_drawn = false;
+	if (TryAcquireSRWLockExclusive(&g_lock)) {
+		g_posed = posed && g_model != nullptr;
+		g_arms[0].target = left;
+		g_arms[0].aimed = leftAimed;
+		g_arms[1].target = right;
+		g_arms[1].aimed = rightAimed;
+		s_drawn = g_posed;
+		ReleaseSRWLockExclusive(&g_lock);
+	}
+	const bool drawn = s_drawn;
+	RuntimeGameDrawsBody(drawn);
+	static int s_said = -1;
+	const int now = !posed ? 0 : !given ? 1 : leftAimed && rightAimed ? 2 : 3;
+	if (now != s_said) {
+		s_said = now;
+		static const char* const kSaid[] = {"the figure has its own pose (third person, a directed shot, or not set)",
+		                                    "the runtime gives no body - the figure is drawn without its head, its arms the game's",
+		                                    "the figure is posed by the runtime's body: no head, its arms to the player's hands",
+		                                    "the runtime's arms are not all in the engine's space - only those that are are posed"};
+		BLVR_LOG("Body: %s", kSaid[now]);
+	}
+}
+
+void Say(const char* what, const game::Vector& v) { BLVR_LOG("Body:   %-34s (%.0f %.0f %.0f)", what, v.x, v.y, v.z); }
+
+// Where the runtime's arms are and where the figure's stood, in the engine's
+// space (the view's place is in the gaze's lines, [Debug] AimLog).
+void SaySeen() {
+	if (!TryAcquireSRWLockShared(&g_seenLock)) {
+		return;
+	}
+	const ArmsSeen seen = g_seen;
+	ReleaseSRWLockShared(&g_seenLock);
+	// The targets are the game's thread's own: written only here, on it.
+	const ArmTarget targets[2] = {g_arms[0].target, g_arms[1].target};
+	if (!seen.seen) {
+		return;
+	}
+	Say("the runtime's head", g_runtimeHead);
+	Say("the figure's head bone", seen.head);
+	const char* const sides[2] = {"left", "right"};
+	const char* const joints[3] = {"shoulder", "elbow", "wrist"};
+	for (int side = 0; side < 2; ++side) {
+		const game::Vector runtime[3] = {targets[side].shoulder, targets[side].elbow, targets[side].wrist};
+		for (int j = 0; j < 3; ++j) {
+			char what[48];
+			std::snprintf(what, sizeof(what), "%s %s: runtime", sides[side], joints[j]);
+			Say(what, runtime[j]);
+			std::snprintf(what, sizeof(what), "%s %s: figure", sides[side], joints[j]);
+			Say(what, seen.arm[side][j]);
+		}
+	}
+}
+
+void SayCounts(double now) {
+	static double s_said = 0.0;
+	if (now - s_said < 5.0) {
+		return;
+	}
+	s_said = now;
+	const LONG calls = InterlockedExchange(&g_calls, 0);
+	if (g_wanted[0] != '\0') {
+		const LONG puts = InterlockedExchange(&g_puts, 0);
+		const LONG here = InterlockedExchange(&g_putsHere, 0);
+		BLVR_LOG("Bones: in 5 s the figure's bones were worked out %ld time(s); the scale was written %ld time(s), %ld on the game's "
+		         "thread",
+		         calls, puts, here);
+	}
+	if (g_body) {
+		const LONG arms = InterlockedExchange(&g_armsPosed, 0);
+		const LONG busy = InterlockedExchange(&g_busy, 0);
+		if (busy != 0) {
+			BLVR_LOG("Body: in 5 s %ld working(s) out of the bones left as the game had them - the lock was taken", busy);
+		}
+		const LONG left = InterlockedExchange(&g_missed[0], 0), right = InterlockedExchange(&g_missed[1], 0);
+		if (arms != 0) {
+			BLVR_LOG("Body: in 5 s %ld arm(s) posed in %ld working(s) out of the bones; the wrists at most %.1f (left) and %.1f (right) of "
+			         "the engine's units from the player's",
+			         arms, calls, left / 10.0f, right / 10.0f);
+			SaySeen();
+		}
+	}
 }
 
 }  // namespace
 
 void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings) {
 	(void)image;
-	if (settings.boneProbe[0] == '\0') {
+	if (settings.boneProbe[0] == '\0' && !settings.figureBody) {
 		return;
 	}
 	if (!mem::InstallEntryDetour("AnimWorldPose", sites.Get(game::Site::AnimWorldPose), game::kAnimWorldPoseEntry,
 	                             sizeof(game::kAnimWorldPoseEntry), reinterpret_cast<void*>(&WorldPoseHook),
 	                             reinterpret_cast<void**>(&g_original))) {
 		g_original = nullptr;
-		BLVR_LOG("Bones: the function that works a model's bones out is not hooked - the probe does nothing");
+		BLVR_LOG("Bones: the function that works a model's bones out is not hooked - the figure's bones stay the game's");
 		return;
 	}
 	strncpy_s(g_wanted, settings.boneProbe, _TRUNCATE);
 	g_scale = settings.boneProbeScale;
 	g_from = settings.boneProbeFrom;
 	g_until = settings.boneProbeUntil;
-	BLVR_LOG("Bones: the probe is set - bone \"%s\" and those under it get the scale %.3f from second %.0f%s%.0f", g_wanted, g_scale,
-	         g_from, g_until > 0.0f ? " to " : "", g_until);
+	g_body = settings.figureBody;
+	if (g_wanted[0] != '\0') {
+		BLVR_LOG("Bones: the probe is set - bone \"%s\" and those under it get the scale %.3f from second %.0f%s%.0f", g_wanted,
+		         g_scale, g_from, g_until > 0.0f ? " to " : "", g_until);
+	}
+	if (g_body) {
+		BLVR_LOG("Body: [VR] FigureBody - in first person the figure is drawn, posed by the runtime's body");
+	}
 }
 
-void UpdateFigureBones(void* figure) {
+void UpdateFigureBones(void* figure, bool posed) {
 	if (g_original == nullptr) {
 		return;
 	}
@@ -203,24 +444,20 @@ void UpdateFigureBones(void* figure) {
 		TakeModel(model);
 	}
 	const double now = log::Seconds();
-	const bool acts = ProbeActs(static_cast<float>(now), g_from, g_until);
-	AcquireSRWLockExclusive(&g_lock);
-	const bool changed = acts != g_acts;
-	g_acts = acts;
-	ReleaseSRWLockExclusive(&g_lock);
+	const bool acts = g_wanted[0] != '\0' && ProbeActs(static_cast<float>(now), g_from, g_until);
+	bool changed = false;
+	if (acts != g_probeActs && TryAcquireSRWLockExclusive(&g_lock)) {
+		changed = true;
+		g_probeActs = acts;
+		ReleaseSRWLockExclusive(&g_lock);
+	}
 	if (changed) {
 		BLVR_LOG("Bones: the probe %s", acts ? "acts from now on" : "acts no longer");
 	}
-	static double s_said = 0.0;
-	if (now - s_said >= 5.0) {
-		s_said = now;
-		const LONG calls = InterlockedExchange(&g_calls, 0);
-		const LONG puts = InterlockedExchange(&g_puts, 0);
-		const LONG here = InterlockedExchange(&g_putsHere, 0);
-		BLVR_LOG("Bones: in 5 s the figure's bones were worked out %ld time(s); the scale was written %ld time(s), %ld on the game's "
-		         "thread",
-		         calls, puts, here);
+	if (g_body) {
+		AimArms(posed);
 	}
+	SayCounts(now);
 }
 
 }  // namespace blvr::vr

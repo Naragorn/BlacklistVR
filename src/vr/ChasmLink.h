@@ -12,7 +12,7 @@ namespace blvr::vr::chasm {
 // vr/ChasmSpace.h turns it into the plugin's own.
 
 // Changes with the interface; another one is refused.
-constexpr UInt32 kAbi = 7;
+constexpr UInt32 kAbi = 8;
 
 struct LinkPose {
 	float pos[3] = {0.0f, 0.0f, 0.0f};
@@ -162,6 +162,7 @@ constexpr UInt32 kStateInGame = 1u << 0;
 constexpr UInt32 kStateMenu = 1u << 1;
 constexpr UInt32 kStateLoading = 1u << 2;
 constexpr UInt32 kStateScripted = 1u << 3;
+constexpr UInt32 kStateDrawsBody = 1u << 8;   // the game draws the player itself: the runtime draws no body
 constexpr UInt32 kStatePlayerRig = 1u << 10;
 
 struct LinkState {
@@ -179,6 +180,30 @@ static_assert(sizeof(LinkFrame) == 192 && sizeof(LinkSubmit) == 176 && sizeof(Li
               "blvr_chasm.dll's structures");
 static_assert(sizeof(LinkHands) == 280, "blvr_chasm.dll's account of the hands");
 static_assert(sizeof(LinkGun) == 56, "blvr_chasm.dll's account of the gun");
+
+// The player's body as the runtime solved it (blvr_chasm_body): 22 joints,
+// each the place and turn of its canonical frame in tracking space - READ in
+// the protocol's world.rs, "Body": a joint's rotation has the frame's X, Y,
+// Z as its columns, Y along the bone towards the child (the fingers, the
+// foot, up the spine), Z forward in the reference pose (a T-pose facing +Z),
+// for a hand its thumb's side; X = Y x Z.
+constexpr UInt32 kJointCount = 22;
+namespace joint {
+constexpr UInt32 kHips = 0, kSpine = 1, kChest = 2, kUpperChest = 3, kNeck = 4, kHead = 5, kLeftShoulder = 6,
+                 kLeftUpperArm = 7, kLeftLowerArm = 8, kLeftHand = 9, kRightShoulder = 10, kRightUpperArm = 11,
+                 kRightLowerArm = 12, kRightHand = 13;
+}  // namespace joint
+constexpr UInt32 kBodyValid = 1;  // the protocol's BODY_VALID
+
+struct LinkBody {
+	UInt64 frameIndex = 0;
+	UInt32 flags = 0;
+	UInt32 visibility = 0;
+	float eyeHeight = 0.0f;
+	float scale = 0.0f;
+	LinkPose joints[kJointCount];
+};
+static_assert(sizeof(LinkBody) == 24 + 32 * kJointCount, "blvr_chasm.dll's account of the body");
 
 // The library's functions (cdecl), as it exports them.
 using LogFn = void(__cdecl*)(const char*);
@@ -199,6 +224,7 @@ struct LinkApi {
 	void(__cdecl* gunAmmo)(UInt32 gun, UInt32 magazine, UInt32 chambered, UInt32 reserve, UInt32 capacity) = nullptr;
 	int(__cdecl* gunState)(UInt32 gun, LinkGun* out) = nullptr;
 	void(__cdecl* gunFire)(UInt32 gun, UInt32 automatic, float roundsPerSecond) = nullptr;
+	int(__cdecl* body)(LinkBody* out) = nullptr;
 	void(__cdecl* close)() = nullptr;
 };
 

@@ -108,6 +108,7 @@ void LoadSettings(Settings& out) {
 	out.cameraHeight = ReadFloat(path, "VR", "CameraHeight", out.cameraHeight);
 	out.firstPerson = ReadBool(path, "VR", "FirstPerson", out.firstPerson);
 	out.firstPersonFigure = ReadBool(path, "VR", "FirstPersonFigure", out.firstPersonFigure);
+	out.figureBody = ReadBool(path, "VR", "FigureBody", out.figureBody);
 	out.handWeapon = ReadBool(path, "VR", "HandWeapon", out.handWeapon);
 	ReadText(path, "VR", "FirstPersonKey", out.firstPersonKey, sizeof(out.firstPersonKey));
 	out.firstPersonHeight = ReadFloat(path, "VR", "FirstPersonHeight", out.firstPersonHeight);

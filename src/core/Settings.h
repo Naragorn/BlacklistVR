@@ -66,6 +66,10 @@ struct Settings {
 	// In first person: 0 - the figure is not drawn in the eyes' pictures
 	// (vr/FigureHide.h); 1 - it is, and its head is in the way.
 	bool firstPersonFigure = false;
+	// In first person on the Chasm runtime, a trial: 1 - the figure is drawn
+	// posed by the runtime's body (vr/FigureBonesGame.h): without its head,
+	// its arms to the player's hands; the runtime draws no body of its own.
+	bool figureBody = false;
 	// On the Chasm runtime, whose hands hold a gun the runtime does not draw:
 	// 1 draws the weapon Sam has in his hand where that gun is, in the hand
 	// or in its holster, in first person (vr/HandWeapon.h). 0: it is hidden

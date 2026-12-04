@@ -55,6 +55,12 @@ void NoteGunsCarried(UInt32 guns);
 // How the game's weapon for gun `kind` fires (blvr_chasm_gun_fire); nothing
 // where it is not known.
 void GunFire(UInt32 kind, const FireTold& fire);
+// The player's body as the runtime solved it last (blvr_chasm_body); false
+// while there is none.
+bool Body(LinkBody& out);
+// Whether the game draws the figure for the runtime's body (kStateDrawsBody
+// with the next state).
+void NoteGameDrawsBody(bool draws);
 
 // What the player's hands ask for in the newest frame taken, and the turning
 // the runtime asks for so far. False before the runtime acknowledged the game.

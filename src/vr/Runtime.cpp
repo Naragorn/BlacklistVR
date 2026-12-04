@@ -433,6 +433,14 @@ void RuntimeGunFire(UInt32 kind, const FireTold& fire) {
 	}
 }
 
+void RuntimeGameDrawsBody(bool draws) {
+	if (g_kind == RuntimeKind::Chasm) {
+		chasm::NoteGameDrawsBody(draws);
+	}
+}
+
+bool RuntimeBody(chasm::LinkBody& body) { return g_kind == RuntimeKind::Chasm && g_active && chasm::Body(body); }
+
 void RuntimeGunsCarried(UInt32 guns) {
 	if (g_kind == RuntimeKind::Chasm) {
 		chasm::NoteGunsCarried(guns);

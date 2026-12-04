@@ -100,6 +100,14 @@ int main() {
 	Check(!FigureUnwanted(true, true, true), "first person with the figure asked to stay: it stays");
 	Check(!FigureUnwanted(true, false, false), "a shot the game directs: it stays - the game's camera shows it from outside");
 
+	std::printf("Whether the figure is posed by the runtime's body\n");
+	Check(FigurePosed(true, true, true), "first person, [VR] FigureBody, the camera follows the figure: posed");
+	Check(!FigurePosed(false, true, true), "third person: the game's own pose");
+	Check(!FigurePosed(true, false, true), "without [VR] FigureBody: not");
+	Check(!FigurePosed(true, true, false), "a shot the game directs: the game's own pose");
+	Check(!FigureUnwanted(true, FigureStays(false, true), true), "a posed figure stays in the picture");
+	Check(FigureStays(true, false) && !FigureStays(false, false), "and so does one asked to ([VR] FirstPersonFigure)");
+
 	std::printf("Which actor is a figure\n");
 	Check(IsFigureClass(".?AVAEPlayerPawn@@"), "the player's pawn");
 	Check(IsFigureClass(".?AVAEPawn@@"), "any pawn");

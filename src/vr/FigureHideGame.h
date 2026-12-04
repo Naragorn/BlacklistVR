@@ -15,9 +15,11 @@ namespace blvr::vr {
 // first person, and the log says so.
 void InstallFigureHide(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings);
 
-// Once a tick, on the game's thread, before the tick's renders. `unwanted`:
-// vr/FigureHide.h, FigureUnwanted. `viewActor`: the actor the player's view
-// was last rendered for.
-void UpdateFigureHide(bool unwanted, void* viewActor, void* viewport, UInt32 tick);
+// Once a tick, on the game's thread, before the tick's renders. Whether the
+// figure is left out of the picture or posed by the runtime's body is
+// decided here by the settings (vr/FigureHide.h, FigureUnwanted,
+// FigurePosed). `follows`: the game's camera follows the figure.
+// `viewActor`: the actor the player's view was last rendered for.
+void UpdateFigureHide(const Settings& settings, bool follows, void* viewActor, void* viewport, UInt32 tick);
 
 }  // namespace blvr::vr

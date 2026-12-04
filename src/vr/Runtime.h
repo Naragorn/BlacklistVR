@@ -59,6 +59,7 @@ struct FrameReport {
 	bool directed = false;  // a shot the game directs: its camera does not follow the figure
 	bool covered = false;   // a menu or a dialog covers the game
 	bool rig = false;       // the runtime's own body and hands are wanted
+	bool drawsBody = false; // and the game draws the figure for them (RuntimeGameDrawsBody)
 	float unitsPerMetre = 0.0f;
 	ViewMapping eye[2];     // what each eye's picture was drawn with
 	ViewMapping now;        // the newest
@@ -98,6 +99,12 @@ void RuntimeGunAmmo(UInt32 kind, const AmmoCounts& counts);
 void RuntimeGunsCarried(UInt32 guns);
 // How the game's weapon for gun `kind` fires (vr/GameAmmo.h). Nothing with OpenVR.
 void RuntimeGunFire(UInt32 kind, const FireTold& fire);
+// The player's body as the framework's runtime solved it (vr/ChasmLink.h,
+// LinkBody). False with OpenVR and while the runtime has none.
+bool RuntimeBody(chasm::LinkBody& body);
+// Whether the game draws the figure posed by the runtime's body: the runtime
+// is told to draw none of its own (vr/FigureBodyGame.h). Nothing with OpenVR.
+void RuntimeGameDrawsBody(bool draws);
 RuntimeKind ActiveRuntime();
 const HeadsetInfo& Headset();
 

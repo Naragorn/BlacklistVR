@@ -1,0 +1,88 @@
+# The emulated headset's script for Sam's own body in first person ([VR] FigureBody):
+# his arms posed to the runtime's arms (docs/status.md, "Sam's body").
+#
+#   tools\blvr-run-win.py --chasm <release folder> --chasm-script tools\chasm\mission-body.toml
+#       --ini VR.FigureBody=1 ...
+#
+# The keys into the mission as for mission-look.toml, F8 at 400 (first person: about 410
+# of the script's clock), --seconds 470, --shot-every 5. Each pose is held 6 s, the head
+# a little down so the arms are in view. A hand's place is [right, up, forward] in metres
+# from the head.
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
+right = { pos = [0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0, trigger = 0 }
+
+# Looking a little down from first person on.
+[[key]]
+t = 412
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+[[key]]
+t = 413
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = -25 }
+
+# Both hands forward at the chest's height.
+[[key]]
+t = 414
+left = { pos = [-0.2, -0.55, 0.25] }
+right = { pos = [0.2, -0.55, 0.25] }
+[[key]]
+t = 415
+left = { pos = [-0.15, -0.35, 0.45] }
+right = { pos = [0.15, -0.35, 0.45] }
+
+# The right hand up high, the left out to the side.
+[[key]]
+t = 421
+left = { pos = [-0.15, -0.35, 0.45] }
+right = { pos = [0.15, -0.35, 0.45] }
+[[key]]
+t = 422
+left = { pos = [-0.55, -0.35, 0.15] }
+right = { pos = [0.2, 0.15, 0.35] }
+
+# Both hands before the face, palms turned in.
+[[key]]
+t = 428
+left = { pos = [-0.55, -0.35, 0.15], roll = 0 }
+right = { pos = [0.2, 0.15, 0.35], roll = 0 }
+[[key]]
+t = 429
+left = { pos = [-0.12, -0.15, 0.35], roll = 90 }
+right = { pos = [0.12, -0.15, 0.35], roll = -90 }
+
+# The pistol from the right hip, aimed; the left hand back down.
+[[key]]
+t = 435
+left = { pos = [-0.12, -0.15, 0.35], roll = 90 }
+right = { pos = [0.12, -0.15, 0.35], roll = -90, squeeze = 0 }
+[[key]]
+t = 436
+left = { pos = [-0.2, -0.55, 0.25], roll = 0 }
+right = { pos = [0.19, -0.55, 0.0], roll = 0, squeeze = 0 }
+[[key]]
+t = 436.5
+right = { squeeze = 0 }
+[[key]]
+t = 436.52
+right = { squeeze = 1 }
+[[key]]
+t = 437.5
+right = { pos = [0.19, -0.55, 0.0] }
+[[key]]
+t = 438.5
+right = { pos = [0.15, -0.25, 0.40] }
+
+# The gun held further out, the head level.
+[[key]]
+t = 444
+right = { pos = [0.15, -0.25, 0.40] }
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = -25 }
+[[key]]
+t = 445
+right = { pos = [0.1, -0.2, 0.6] }
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = -10 }

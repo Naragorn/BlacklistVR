@@ -242,6 +242,10 @@ void Flags() {
 	Check(StateFlags({false, false, true, false, true}) == kStateMenu,
 	      "what covers the game handed over as a screen: a menu, and the runtime shows its panel");
 	Check(StateFlags({true, false, true, true, true}) == (kStateInGame | kStateMenu), "over the world: a menu in the game");
+	Check(StateFlags({true, false, false, true, false, true}) == (kStateInGame | kStatePlayerRig | kStateDrawsBody),
+	      "the game draws the figure for the runtime's body: the runtime draws none of its own");
+	Check(StateFlags({true, false, false, false, false, true}) == kStateInGame, "only with the runtime's body asked for");
+	Check(StateFlags({true, true, false, true, false, true}) == (kStateInGame | kStateScripted), "not in a shot the game directs");
 
 	std::printf("A recenter the runtime asks for\n");
 	UInt32 seen = 0;

@@ -185,8 +185,9 @@ void InstallFigureHide(const game::GameImage& image, const game::SiteTable& site
 	}
 }
 
-void UpdateFigureHide(bool unwanted, void* viewActor, void* viewport, UInt32 tick) {
-	UpdateFigureBones(FigureOf(viewActor));
+void UpdateFigureHide(const Settings& settings, bool follows, void* viewActor, void* viewport, UInt32 tick) {
+	const bool unwanted = FigureUnwanted(settings.firstPerson, FigureStays(settings.firstPersonFigure, settings.figureBody), follows);
+	UpdateFigureBones(FigureOf(viewActor), FigurePosed(settings.firstPerson, settings.figureBody, follows));
 	if (g_hide == nullptr) {
 		return;
 	}

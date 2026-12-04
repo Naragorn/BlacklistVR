@@ -612,8 +612,39 @@ the log): 162 bones with human names - Hips, Spine to Spine2, Neck, Head, arms, 
 fingers of three bones a hand, legs, and 75 bones under the head (the face, the eyes, the goggles). The
 weapon in the hand hangs on bone 29, RightHand.
 
-Next: step 2, the skeleton's rest pose and how a bone's world rotation maps to the
-runtime's joints; then the arms posed to the runtime's hands in a run.
+**Step 2, built, not working yet: the arms posed to the player's.** `[VR] FigureBody=1`
+(a trial, off by default; vr/FigureBonesGame.cpp, vr/FigureArms.h with its test): in
+first person the figure stays drawn, its head and the 75 bones under it at scale 0, its
+arms posed to the runtime's body after AnimWorldPose, and the runtime is told the game
+draws the body (kStateDrawsBody, the protocol's GS_DRAWS_BODY). The runtime's body comes
+through the link's interface 8 (`blvr_chasm_body`: 22 joints in tracking space) and is
+put into the engine's space as the runtime's gun is (vr/GazeHooks.h,
+TrackingInEngineNow). The arm: the shoulder stays the game's; the upper arm turns so the
+elbow lies where both bones reach the runtime's wrist, bent towards the runtime's elbow;
+the forearm turns to the wrist; the hand turns so its frame (from the wrist to the
+middle finger's knuckle, from the little finger's knuckle to the index finger's) is the
+runtime's hand's (the protocol's canonical frames, world.rs "Body"); each turn takes the
+bones under it along. Which fingers are 1, 2 and 4 is DERIVED from the names.
+
+Runs `win-chasm-body`, script `tools/chasm/mission-body.toml` (four poses of the hands
+held 6 s each, then the pistol drawn):
+
+| | 13:15 | 13:26 (the same, with the places in the log) |
+| --- | --- | --- |
+| First person with FigureBody | posed: "the figure is posed by the runtime's body" | the game's thread stopped in the tick it went into first person; nothing more in the log, the runtime warned it stopped answering |
+| Arms posed | about 290 a second, both arms; the wrists 0.0 units from the runtime's in every 5 s | - |
+| The runtime's own body | gone, as asked | - |
+| In the captures | no arms, no hands; a dark shape at the bottom of the view that moves when the hands' pose changes (`81-t0409` .. `90-t0454`) | - |
+| The pistol drawn by the script | not drawn (still "in its holster") | - |
+
+Not known: why no arm is seen while the log says each wrist is on the runtime's (the
+targets may stand elsewhere than the view thinks; the dark shape may be the posed arm
+right at the camera - GUESSED); why the second run hung. The one change since then: the
+bones' hook and the game's thread never wait for each other any more (each takes the
+lock only where it is free, and otherwise leaves things for that once) - one candidate
+for the hang removed, the cause NOT found. The log now gives, every 5 s, the runtime's
+head, the figure's head bone, and each arm's shoulder, elbow and wrist of the runtime
+and of the figure, in the engine's space: the next run says where the arms stand.
 
 **Not measured, not seen:**
 

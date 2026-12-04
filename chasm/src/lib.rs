@@ -45,7 +45,7 @@ pub use gun::{GUN_NONE, GUN_PISTOL, GUN_RIFLE, GunState};
 use gun::{Fire, GUNS, GameAmmo, GunMemory, Write, Written};
 
 /// Changes whenever a structure or a function below does: the plugin refuses another.
-pub const ABI: u32 = 7;
+pub const ABI: u32 = 8;
 
 /// The runtime's frame, as [`blvr_chasm_frame`] gives it.
 #[repr(C)]
@@ -95,6 +95,34 @@ pub struct Hands {
     pub weapon_to_tracking: [f32; 16],
     /// Per `Action`: one more for every press (wraps).
     pub presses: [u16; 64],
+}
+
+/// The player's whole body as the runtime solved it from the head and the hands: the protocol's
+/// `RtBody` without the fingers - 22 joints, each its canonical frame's place and turn in tracking
+/// space (the protocol's world.rs, "Body": `rot * Y` along the bone).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Body {
+    pub frame_index: u64,
+    /// `BODY_*` of the protocol.
+    pub flags: u32,
+    /// `BODYVIS_*` of the protocol: how much of it the runtime draws.
+    pub visibility: u32,
+    /// The player's standing eye height, metres, and the scale the runtime fits its avatar with.
+    pub eye_height: f32,
+    pub scale: f32,
+    pub joints: [Pose; rustvr_protocol::JOINT_COUNT],
+}
+
+pub fn body_of(rt: &rustvr_protocol::RtBody) -> Body {
+    Body {
+        frame_index: rt.frame_index,
+        flags: rt.flags,
+        visibility: rt.visibility,
+        eye_height: rt.eye_height,
+        scale: rt.scale,
+        joints: rt.joints,
+    }
 }
 
 /// The textures of the slot to render into: `ID3D11Texture2D` of the game's device, the runtime's
@@ -360,6 +388,28 @@ pub unsafe extern "C" fn blvr_chasm_hands(out: *mut Hands) -> i32 {
         match hands {
             Some(hands) => {
                 unsafe { out.write(hands) };
+                1
+            }
+            None => 0,
+        }
+    })
+}
+
+/// The player's body as the runtime solved it last (its `BODY_VALID` set). 0 while there is none:
+/// no adapter, the runtime not acknowledging it, or no body solved yet.
+///
+/// # Safety
+/// `out` points to a [`Body`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn blvr_chasm_body(out: *mut Body) -> i32 {
+    if out.is_null() {
+        return 0;
+    }
+    with(0, |chasm| {
+        let body = chasm.adapter.as_ref().and_then(|adapter| adapter.read_body()).map(|rt| body_of(&rt));
+        match body {
+            Some(body) => {
+                unsafe { out.write(body) };
                 1
             }
             None => 0,
@@ -677,6 +727,25 @@ mod tests {
         state.game_zoom = 2.0;
         fill_game_state(&mut into, &state, "blacklist", request, 10, 1234);
         assert_eq!((into.time_qpc, into.game_zoom, into.frame), (77, 2.0, 10));
+    }
+
+    #[test]
+    fn the_body_is_the_runtimes_solved_joints() {
+        let mut rt = rustvr_protocol::RtBody::zeroed();
+        rt.frame_index = 12;
+        rt.flags = rustvr_protocol::BODY_VALID;
+        rt.eye_height = 1.72;
+        rt.scale = 1.01;
+        rt.visibility = rustvr_protocol::BODYVIS_FULL;
+        for (i, joint) in rt.joints.iter_mut().enumerate() {
+            *joint = pose(i as f32);
+        }
+        let body = body_of(&rt);
+        assert_eq!((body.frame_index, body.flags, body.visibility), (12, rustvr_protocol::BODY_VALID, rustvr_protocol::BODYVIS_FULL));
+        assert_eq!((body.eye_height, body.scale), (1.72, 1.01));
+        assert_eq!(body.joints.len(), 22, "the protocol's 22 joints");
+        assert_eq!(body.joints[13].pos[0], 13.0, "each in its place: the right hand the 14th");
+        assert_eq!(body.joints[21].valid, 1);
     }
 
     #[test]

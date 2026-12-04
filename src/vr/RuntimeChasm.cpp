@@ -42,6 +42,7 @@ struct EyeNote {
 };
 float g_turnApplied = 0.0f;  // the runtime's turning the game has answered for (NoteTurnApplied)
 UInt32 g_gunAsked = kGunNone;  // the guns the runtime's hands were last asked to get (vr/HandGun.h, GunWanted)
+bool g_drawsBody = false;           // NoteGameDrawsBody
 UInt32 g_gunsCarried = kGunPistol;  // the guns the game carries a weapon for (NoteGunsCarried)
 
 EyeNote g_eyes[2];
@@ -84,7 +85,8 @@ bool LoadLink() {
 	                   Resolve(g_api.submit, "blvr_chasm_submit") && Resolve(g_api.state, "blvr_chasm_state") &&
 	                   Resolve(g_api.close, "blvr_chasm_close") && Resolve(g_api.hands, "blvr_chasm_hands") &&
 	                   Resolve(g_api.gun, "blvr_chasm_gun") && Resolve(g_api.gunAmmo, "blvr_chasm_gun_ammo") &&
-	                   Resolve(g_api.gunState, "blvr_chasm_gun_state") && Resolve(g_api.gunFire, "blvr_chasm_gun_fire");
+	                   Resolve(g_api.gunState, "blvr_chasm_gun_state") && Resolve(g_api.gunFire, "blvr_chasm_gun_fire") &&
+	                   Resolve(g_api.body, "blvr_chasm_body");
 	if (!whole) {
 		return false;
 	}
@@ -333,6 +335,10 @@ void GunAmmo(UInt32 kind, const AmmoCounts& counts) {
 
 void NoteGunsCarried(UInt32 guns) { g_gunsCarried = guns; }
 
+void NoteGameDrawsBody(bool draws) { g_drawsBody = draws; }
+
+bool Body(LinkBody& out) { return g_api.body != nullptr && g_api.body(&out) != 0 && (out.flags & kBodyValid) != 0; }
+
 void GunFire(UInt32 kind, const FireTold& fire) {
 	if (g_api.gunFire != nullptr && fire.known) {
 		g_api.gunFire(kind, fire.automatic ? 1 : 0, fire.roundsPerSecond);
@@ -375,7 +381,9 @@ void Finish(const FrameReport& report, const HeadsetInfo& headset) {
 	}
 	// The state every time, pictures or none: the runtime makes its textures
 	// for a game whose state it reads, and holds the game for gone without it.
-	LinkState state = StateOf(report, g_recenterSeen, shown.screen);
+	FrameReport told = report;
+	told.drawsBody = g_drawsBody;
+	LinkState state = StateOf(told, g_recenterSeen, shown.screen);
 	state.tracking.appliedTurn = g_turnApplied;
 	// The gun comes and goes with the runtime's own body, in the same tick
 	// as the state that asks for that body or sends it away.

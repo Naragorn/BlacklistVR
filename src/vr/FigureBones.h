@@ -15,6 +15,10 @@ namespace blvr::vr {
 // model's and its own, never its parent's), so whatever is done to a bone
 // in the world is done to each bone under it too.
 
+// The most bones a model has (READ: the bitset of its bones, 0x01CE04A0, is
+// seven words).
+constexpr UInt32 kMostBones = 224;
+
 namespace detail {
 
 inline char Lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }

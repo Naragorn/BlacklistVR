@@ -1,0 +1,136 @@
+#pragma once
+
+#include "core/Types.h"
+#include "vr/BoneMath.h"
+#include "vr/FigureBones.h"
+
+namespace blvr::vr {
+
+// The figure's arm posed to the player's: its wrist where the runtime has the
+// player's wrist, its elbow bent the way the player's is, its hand turned as
+// the player's hand. Pure; the caller is vr/FigureBodyGame.cpp.
+//
+// The game has worked the figure's bones out in the world (game/Sites.h,
+// AnimWorldPose); this changes them there. The shoulder stays where the
+// game's animation has it and the bones keep their lengths: the upper arm is
+// turned so the elbow comes where both bones reach the wrist (two bones'
+// inverse kinematics, bent towards the runtime's elbow), the forearm towards
+// the wrist, the hand so its frame is the runtime's hand's. A bone in the
+// world does not carry its children (vr/FigureBones.h), so each turn takes
+// every bone under the turned one with it - the fingers, the helper bones of
+// the muscles.
+//
+// The hand's frame is the framework's convention for any skeleton (READ: its
+// protocol's world.rs, "Body"): Y along the hand towards the fingers, Z to the
+// thumb's side, X = Y x Z. The figure's hand gives it by its own bones: Y
+// from the wrist to the middle finger's knuckle, Z from the pinky's knuckle
+// to the index finger's - the knuckles are fixed on the hand, so the frame
+// is too.
+
+// The arm's bones by their index in the skeleton; -1 for one not found.
+struct ArmBones {
+	int upper = -1, fore = -1, hand = -1;
+	int index = -1, middle = -1, pinky = -1;  // the knuckles: each finger's first bone
+};
+
+// The bones each turn takes with it (vr/FigureBones.h, SubtreeOf).
+struct ArmMasks {
+	bool upper[kMostBones] = {};
+	bool fore[kMostBones] = {};
+	bool hand[kMostBones] = {};
+};
+
+// The runtime's arm in the engine's space: its joints' places, and its
+// hand's frame as two of its axes (Y and Z above).
+struct ArmTarget {
+	game::Vector shoulder{0.0f, 0.0f, 0.0f}, elbow{0.0f, 0.0f, 0.0f}, wrist{0.0f, 0.0f, 0.0f};
+	game::Vector along{0.0f, 0.0f, 0.0f}, thumb{0.0f, 0.0f, 0.0f};
+};
+
+struct ArmPosed {
+	bool posed = false;  // the bones were changed
+	float missed = 0.0f;  // how far the wrist is from the runtime's, in the engine's units: beyond the arm's reach
+};
+
+namespace detail {
+
+// A frame from its Y and a second direction for its Z; false where they make none.
+inline bool FrameOf(game::Vector along, game::Vector thumb, game::Vector& x, game::Vector& y, game::Vector& z) {
+	y = Normalized(along);
+	z = Normalized(thumb - y * Dot(thumb, y));
+	x = Cross(y, z);
+	return Length(y) > 0.5f && Length(z) > 0.5f;
+}
+
+inline bool Within(int bone, UInt32 count) { return bone >= 0 && static_cast<UInt32>(bone) < count; }
+
+// Any direction at right angles to `d`.
+inline game::Vector Across(game::Vector d) {
+	const game::Vector a = Cross(d, game::Vector{0.0f, 0.0f, 1.0f});
+	return Normalized(Length(a) > 1e-3f ? a : Cross(d, game::Vector{0.0f, 1.0f, 0.0f}));
+}
+
+}  // namespace detail
+
+// Where the elbow goes for a shoulder `s`, bones of lengths `a` (upper) and
+// `b` (forearm) and a wrist wanted at `t`: on both lengths, in the plane
+// towards `pole` (or towards `fallback` where `pole` lies along the reach).
+// `clamped`: the wrist is beyond the bones' reach, or nearer than they fold
+// - the elbow is then as the nearest reach has it.
+inline game::Vector ElbowFor(game::Vector s, float a, float b, game::Vector t, game::Vector pole, game::Vector fallback,
+                             bool& clamped) {
+	const game::Vector reach = t - s;
+	float c = Length(reach);
+	const game::Vector d = c > 1e-6f ? reach * (1.0f / c) : detail::Across(pole);
+	const float longest = a + b, shortest = a > b ? a - b : b - a;
+	clamped = c > longest || c < shortest;
+	c = c > longest ? longest : c < shortest ? shortest : c;
+	const float x = c > 1e-6f ? (a * a - b * b + c * c) / (2.0f * c) : 0.0f;
+	const float h2 = a * a - x * x;
+	const float h = h2 > 0.0f ? std::sqrt(h2) : 0.0f;
+	game::Vector p = Normalized(pole - d * Dot(pole, d));
+	if (Length(p) < 0.5f) {
+		p = Normalized(fallback - d * Dot(fallback, d));
+	}
+	if (Length(p) < 0.5f) {
+		p = detail::Across(d);
+	}
+	return s + d * x + p * h;
+}
+
+// Poses the arm. Nothing is changed where a bone is not there or the
+// runtime's hand has no frame.
+inline ArmPosed PoseArm(WorldBone* bones, UInt32 count, const ArmBones& arm, const ArmMasks& masks, const ArmTarget& target) {
+	ArmPosed result;
+	const int all[] = {arm.upper, arm.fore, arm.hand, arm.index, arm.middle, arm.pinky};
+	for (const int bone : all) {
+		if (!detail::Within(bone, count) || count > kMostBones) {
+			return result;
+		}
+	}
+	game::Vector rx, ry, rz, sx, sy, sz;
+	if (!detail::FrameOf(target.along, target.thumb, rx, ry, rz) ||
+	    !detail::FrameOf(bones[arm.middle].place - bones[arm.hand].place, bones[arm.index].place - bones[arm.pinky].place, sx, sy, sz)) {
+		return result;
+	}
+	const game::Vector s = bones[arm.upper].place, e = bones[arm.fore].place, w = bones[arm.hand].place;
+	const float a = Length(e - s), b = Length(w - e);
+	if (a < 1e-3f || b < 1e-3f) {
+		return result;
+	}
+	bool clamped = false;
+	const game::Vector elbow = ElbowFor(s, a, b, target.wrist, target.elbow - target.shoulder, e - s, clamped);
+	TurnBones(bones, masks.upper, count, FromTo(Normalized(e - s), Normalized(elbow - s)), s);
+	const game::Vector e1 = bones[arm.fore].place;
+	TurnBones(bones, masks.fore, count, FromTo(Normalized(bones[arm.hand].place - e1), Normalized(target.wrist - e1)), e1);
+	// The hand: the turn that takes the figure's hand frame (as the turns
+	// above left it) to the runtime's.
+	detail::FrameOf(bones[arm.middle].place - bones[arm.hand].place, bones[arm.index].place - bones[arm.pinky].place, sx, sy, sz);
+	const game::Vector column[3] = {rx * sx.x + ry * sy.x + rz * sz.x, rx * sx.y + ry * sy.y + rz * sz.y, rx * sx.z + ry * sy.z + rz * sz.z};
+	TurnBones(bones, masks.hand, count, OfColumns(column[0], column[1], column[2]), bones[arm.hand].place);
+	result.posed = true;
+	result.missed = Length(bones[arm.hand].place - target.wrist);
+	return result;
+}
+
+}  // namespace blvr::vr

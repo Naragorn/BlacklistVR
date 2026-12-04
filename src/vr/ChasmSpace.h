@@ -201,6 +201,7 @@ struct StateInput {
 	bool covered = false;   // a menu, a dialog covers the game
 	bool rig = false;       // the runtime's own body and hands are asked for
 	bool screen = false;    // what covers the game is handed over as a screen (InterfaceGiven)
+	bool drawsBody = false; // the game draws the figure posed by the runtime's body ([VR] FigureBody)
 };
 
 // A menu is said as one only where its picture is handed over as a screen:
@@ -219,7 +220,7 @@ inline UInt32 StateFlags(const StateInput& in) {
 	if (in.directed) {
 		flags |= kStateScripted;
 	} else if (in.rig) {
-		flags |= kStatePlayerRig;
+		flags |= kStatePlayerRig | (in.drawsBody ? kStateDrawsBody : 0u);
 	}
 	return flags;
 }
@@ -228,7 +229,7 @@ inline UInt32 StateFlags(const StateInput& in) {
 // get the world from a known place, where the plugin has the player.
 inline LinkState StateOf(const FrameReport& report, UInt32 recenterSeq, bool screen = false) {
 	LinkState state;
-	state.flags = StateFlags({report.world, report.directed, report.covered, report.rig, screen});
+	state.flags = StateFlags({report.world, report.directed, report.covered, report.rig, screen, report.drawsBody});
 	if (report.world && report.now.known) {
 		const LinkMap map =
 		    MapOf(report.now.base, report.now.baseYaw, report.now.referenceYaw, report.now.referencePosition, report.unitsPerMetre);
