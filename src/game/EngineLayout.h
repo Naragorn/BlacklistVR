@@ -226,6 +226,18 @@ constexpr UInt32 kAttachOffset = 0x34;
 // the bones under it after AnimWorldPose for 30 s: the figure was drawn
 // without its head in every capture of those seconds, with it before and
 // after (docs/status.md, "Sam's body").
+// The pawn an animation model moves (READ: 0x009B0980 reads it at +BC8h and
+// hands it to its physics), the pawn's velocity (+19Ch, the three writes of
+// 0x009B2A60; physWalking 0x006268F0 sweeps by it), and the move the
+// controller's MoveDirection (0x00E71240) took from the stick: a direction
+// of two floats at +578h and the stick's share at +584h (READ by the
+// subagent's disassembly of 0x00E71240, 2026-12-04; the plugin's
+// MoveDirection hook, vr/GazeHooks.cpp). MEASURED: docs/status.md, "Sam's
+// body".
+constexpr UInt32 kModelPawn = 0xBC8;
+constexpr UInt32 kPawnVelocity = 0x19C;            // FVector
+constexpr UInt32 kControllerMoveDirection = 0x578;  // two floats
+constexpr UInt32 kControllerMoveShare = 0x584;      // a float
 constexpr UInt32 kModelFlags = 0x16;             // a byte
 constexpr UInt8 kModelWorldDone = 0x80;          // its bit 7
 constexpr UInt32 kModelBoneCount = 0x1C;

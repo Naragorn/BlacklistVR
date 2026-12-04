@@ -667,6 +667,27 @@ second (vr/ViewBase.h, EyesFollow and ViewPlace with their tests; vr/FigureBones
 FollowEyes). `FirstPersonHeight` and `FirstPersonAhead` are not used then. The log gives
 every 5 s the eyes from the figure's place as seen and as followed. Not run.
 
+**The player on the feel (2026-12-04):** the arms are fine; starting, stopping and
+turning are heavy, and the body lags when looking about - Sam's body as the game moves
+it. Three answers, none run yet:
+
+- The view takes only the eyes' height; across it keeps to the place and
+  `FirstPersonAhead` (riding the body's lean of some 0.4 m would lurch it at each
+  start).
+- The torso turns with the player's (vr/FigureArms.h, TorsoTurn): the spine and all on
+  it about the upright, so the shoulders' line is the runtime's, at most 70 degrees from
+  the hips the game keeps; then the arms.
+- `[VR] DirectWalk=1` (a trial, off by default; vr/DirectWalk.h with its test,
+  vr/DirectWalkGame.cpp): Sam's walk is root motion (READ: 0x009B0980 sets the pawn's
+  velocity from his animation root's move, then the physics sweeps him by it; the ramp is
+  the walking state's start, plant, stop and turn clips). A tap between the two
+  (game/Sites.h, RootVelocity) sets the velocity again in first person while he walks:
+  along the direction the game took from the stick, at the stick's share of
+  `DirectWalkSpeed` (2.5 m/s, DERIVED from 6.93 m in 3 s with the stick held, run of
+  2026-12-02), at once; up and down stay the game's. Unknown until run: whether the
+  controller's +578h is the world direction, whether the animation's root then pulls
+  the pawn back next frame, how the legs look.
+
 **Not measured, not seen:**
 
 - A real headset, and SteamVR's or any other real OpenXR runtime.

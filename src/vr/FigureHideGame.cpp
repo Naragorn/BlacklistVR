@@ -6,6 +6,7 @@
 #include "core/Readable.h"
 #include "game/EngineLayout.h"
 #include "game/Rtti.h"
+#include "vr/DirectWalkGame.h"
 #include "vr/FigureBonesGame.h"
 #include "vr/FigureHide.h"
 #include "vr/HandWeapon.h"
@@ -177,6 +178,7 @@ void InstallFigureHide(const game::GameImage& image, const game::SiteTable& site
 	g_image = image;
 	InstallHandWeapon(image, sites, settings);
 	InstallFigureBones(image, sites, settings);
+	InstallDirectWalk(sites, settings);
 	g_hide = reinterpret_cast<ActorViewportFn>(sites.Get(game::Site::HideActorForViewport));
 	g_show = reinterpret_cast<ActorViewportFn>(sites.Get(game::Site::ShowActorForViewport));
 	if (g_hide == nullptr || g_show == nullptr) {
@@ -188,6 +190,7 @@ void InstallFigureHide(const game::GameImage& image, const game::SiteTable& site
 void UpdateFigureHide(const Settings& settings, bool follows, void* viewActor, void* viewport, UInt32 tick) {
 	const bool unwanted = FigureUnwanted(settings.firstPerson, FigureStays(settings.firstPersonFigure, settings.figureBody), follows);
 	UpdateFigureBones(FigureOf(viewActor), FigurePosed(settings.firstPerson, settings.figureBody, follows));
+	UpdateDirectWalk(settings, follows, FigureOf(viewActor), viewport);
 	if (g_hide == nullptr) {
 		return;
 	}

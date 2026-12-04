@@ -381,6 +381,20 @@ enum class Site : UInt32 {
 	// (vr/FigureBonesGame.cpp).
 	AnimWorldPose,             // 0x01CE5120 / 0x01CBDC30
 
+	// The point in the root-motion step of a figure's animation model
+	// (0x009B0980, CSCAnimModel's vtable +4Ch) after it has set the pawn's
+	// velocity from the animation root's move (+19Ch, +1A0h, +1A4h: the move
+	// over the frame's time) and before it hands the pawn to its physics
+	// (its vtable +1C0h, which for walking sweeps the pawn by that velocity,
+	// physWalking 0x006268F0). esi is the animation model there, its +BC8h
+	// the pawn. A branch for another kind of move (0x009B29F2) comes to the
+	// same point without the velocity written. READ, 2026-12-04, the
+	// disassembly and Ghidra's decompile of 0x009B0980 and 0x00596170; the
+	// pattern - the three writes and the call - matches once in each
+	// executable (0x009B2A60 / 0x00C4C340, the site 18h on). Tapped with
+	// [VR] DirectWalk (vr/DirectWalkGame.cpp). Not yet measured.
+	RootVelocity,              // 0x009B2A78 / 0x00C4C358
+
 	Count
 };
 
@@ -479,6 +493,9 @@ inline constexpr SiteSpec kSites[kSiteCount] = {
 	{"RequestWeapon",
 	 "55 8B EC 53 8B 5D 0C 56 8B 75 08 53 56 E8 ? ? ? ? 83 C4 08 84 C0 74 ? 8B 8E B8 04 00 00 85 C9 74 ? E8 ? ? ? ? 3B C3 74 ? 8B 8E 3C 09 00 00",
 	 0, 1, 0, nullptr, 0},
+	{"RootVelocity",
+	 "F3 0F 11 80 9C 01 00 00 F3 0F 11 88 A0 01 00 00 F3 0F 11 90 A4 01 00 00 8B 8E C8 0B 00 00 51 F3 0F 11 1C 24 8B 01 8B 90 C0 01 00 00 FF D2",
+	 0x18, 1, 0, nullptr, 0},
 	{"AnimWorldPose",
 	 "83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC 81 EC 58 04 00 00 A1 ? ? ? ? 33 C5 89 45 FC 56 57 8B F1 E8 ? ? ? ? F6 46 16 80 0F 85 ? ? ? ? 0F BE 46 14 0F BE 4E 15",
 	 -6, 1, 0, nullptr, 0},
@@ -529,6 +546,8 @@ inline constexpr UInt8 kReticlePlaceEntry[6] = {0x55, 0x8B, 0xEC, 0x56, 0x8B, 0x
 inline constexpr UInt8 kCoveredScenesSite[6] = {0x88, 0x9E, 0x2C, 0x05, 0x00, 0x00};
 //   AttachedRoot:   push ebx; mov ebx, esp; sub esp, 8 (as SubmitView)
 inline constexpr UInt8 kAttachedRootEntry[6] = {0x53, 0x8B, 0xDC, 0x83, 0xEC, 0x08};
+//   RootVelocity:   mov ecx, [esi+0BC8h]
+inline constexpr UInt8 kRootVelocitySite[6] = {0x8B, 0x8E, 0xC8, 0x0B, 0x00, 0x00};
 //   AnimWorldPose:  push ebx; mov ebx, esp; sub esp, 8 (as SubmitView)
 inline constexpr UInt8 kAnimWorldPoseEntry[6] = {0x53, 0x8B, 0xDC, 0x83, 0xEC, 0x08};
 //   InputUpdateKeys: cmp dword ptr [esi+84Ch], 0
