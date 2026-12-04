@@ -485,6 +485,52 @@ chamber, then a reload: the game's reload then puts a round in its chamber that 
 runtime does not have, one round more for the game (derived from the third reload, not
 run). Other weapons, the game modes the reload treats apart, Windows.
 
+**The player's first game in a headset** (2026-12-03, 22:36, `play-test-chasm`, SteamVR,
+the player's own words): grabbing the pistol, shots, hits and their marks, the head's
+depth, the pistol in the fist, the body, crouching, the goggles, walking and smooth
+pictures worked; snap turns only sometimes; no magazine found, so no reload; menus
+only with the keyboard. What was found and done (runs `win-chasm-fixes` of 2026-12-04,
+09:31 and 09:41, the script `tools/chasm/mission-fixes.toml`):
+
+| | Before | After |
+| --- | --- | --- |
+| Snap turns while the camera blends (kind 4: the rest after the mission's entry, between walking and aiming) | lost: eight turns from 68.6 to 73.0 s all began at heading -28674 (the player's run) | the turn waits a tick, the blend is ended the game's way, and it holds: 17667 to 25859, on to 34050, back to 25858 (09:31) |
+| The magazine from the pouch | drawn by nobody: the game draws its pistol at the gun, the runtime only models it has | a box in the hand (`magazine-in-the-hand.png`) |
+| Where the pouches are | zones only, a faint tick in the controller | amber marks while the gun has no magazine (`pouches-shown.png`); at their whole reach they filled the view looking down, a third of it since (not seen yet) |
+| The laser on a menu | moves nothing | puts the game's cursor where it points: the laser met the panel at 0.58, 0.57 and the cursor was written at the same point of the menu's part of the frame (09:31) |
+| The laser's trigger on "Resume game" (09:41) | - | the button goes down and up, the game does not resume |
+
+Why the turns were lost (READ, docs/engine.md, the camera's states): kind 4 is the game's
+blend from one camera state to the next; its look gives the state it comes from, turned
+by its share of the way, and at rest that share stays 0 until the figure moves. Why the
+click does nothing is not known: the menus' hover asks whether the game's window is in
+front (READ: 0x0191FDB0), and in the run of 09:56 the log said at the click: "the window
+in front is another" - the harness's hidden desktop never gives it. So the click is not
+judged until the game's window is in front: in the player's own play.
+
+**The long gun in the hand** (run `win-chasm-weapons` of 2026-12-04, 09:56, the script
+`tools/chasm/mission-weapons.toml`). The runtime's hands get a gun for each of the
+game's weapons the inventory holds: the pistol at the right hip and the long gun over
+the right shoulder, held with both hands (`chasm/src/gun.rs`, interface 6). The game
+follows the hand (`vr/Armoury.h`): a gun drawn that the game does not hold is asked of
+the game (game/Sites.h, RequestWeapon), and its shots wait for the swap.
+
+| What the emulated hands did | What the runtime and the game did (the log) |
+| --- | --- |
+| F8: first person | both guns registered: "a pistol in the right hip holster with the game's 19 round(s)", "a long gun over the right shoulder with the game's 61 round(s), magazines of 60" |
+| The right hand over the shoulder, closed | "the hand holds the long gun, the game the slot 2's - the game is asked for it"; the game's weapon is the first slot's 0.39 s later |
+| The left hand on the foregrip, three shots | three shots counted; the game's long gun from 60 to 56 - four rounds: one press fired two |
+| The long gun back over the shoulder, the pistol from the hip | the game is asked for the pistol; its slot in the hand 0.38 s later; a shot, the pistol from 18 to 17 |
+
+The game's long gun is drawn at the runtime's long gun (`long-gun-in-both-hands.png`):
+along the barrel, the right hand at its magazine rather than its grip - its fit is
+the pistol's way of reckoning with the long gun's grip, not measured. The press for a
+long gun's shot is 30 ms since (`vr/HandGun.h`, kLongGunShotDownMs): in the same run of
+10:06 three shots took the game's long gun from 60 to 57 and the runtime's alike, the
+swaps 0.38 and 0.42 s, the pistol's shot one round. Not done: the
+special weapon, the game's fire modes and rate of fire, a reload of the long gun, the
+weapons drawn while holstered, a swap the game refuses (in cover, hanging).
+
 **Not measured, not seen:**
 
 - A real headset, and SteamVR's or any other real OpenXR runtime.

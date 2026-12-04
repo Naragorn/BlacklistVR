@@ -145,6 +145,19 @@ void Keys() {
 	Check(keys.Update(&gun, 5000) == GunKeyBit(pad::kRightTrigger), "a shot ...");
 	Check(keys.Update(nullptr, 5001) == 0, "the gun gone: everything up");
 	Check(keys.Update(&gun, 5002) == 0 && keys.Update(&gun, 5200) == 0, "back: nothing left over");
+
+	std::printf("The long gun's trigger\n");
+	GunKeys rifleKeys;
+	LinkGun rifle = Gun(1, 0, 60);
+	rifle.kind = chasm::kGunRifle;
+	rifleKeys.Update(&rifle, 1000);
+	rifle.shots = 1;
+	Check(rifleKeys.Update(&rifle, 1010) == GunKeyBit(pad::kRightTrigger), "a shot: the right trigger");
+	Check(rifleKeys.Update(&rifle, 1010 + kLongGunShotDownMs) == 0,
+	      "up after a shorter press: the game's long gun fires on while its trigger is held (two rounds a press of 80 ms)");
+	Check(kLongGunShotDownMs < kShotDownMs && ShotDownMs(chasm::kGunPistol) == kShotDownMs &&
+	          ShotDownMs(chasm::kGunRifle) == kLongGunShotDownMs,
+	      "the pistol's press as measured, the long gun's shorter");
 }
 
 void Aim() {

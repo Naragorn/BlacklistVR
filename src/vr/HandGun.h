@@ -70,13 +70,23 @@ private:
 // fires once a press (MEASURED: six presses, six rounds; docs/engine.md).
 constexpr UInt32 kShotDownMs = 80;
 constexpr UInt32 kShotGapMs = 80;
+// The long gun's press is shorter: the game's long gun fires on while its
+// trigger is held (READ: fire mode 2 shoots every so often while the firing
+// bit stays set, 0x00E563A0), and a press of 80 ms fired two rounds once in
+// three (MEASURED: run win-chasm-weapons of 2026-12-04, 09:56 - three shots,
+// four rounds). The first round goes at the press (0x00E566D0); a press of a
+// few of the game's ticks is seen and ends before the next round.
+constexpr UInt32 kLongGunShotDownMs = 30;
+
+inline UInt32 ShotDownMs(UInt32 gunKind) { return gunKind == chasm::kGunRifle ? kLongGunShotDownMs : kShotDownMs; }
 
 class ShotKeys {
 public:
 	// `nowMs`: any clock that only wraps. True while the trigger is down.
-	bool Update(UInt32 fresh, UInt32 nowMs) {
+	// `downMs`: how long a press holds the trigger (ShotDownMs).
+	bool Update(UInt32 fresh, UInt32 nowMs, UInt32 downMs = kShotDownMs) {
 		waiting_ = waiting_ + fresh < kShotsWaiting ? waiting_ + fresh : kShotsWaiting;
-		if (down_ && nowMs - since_ >= kShotDownMs) {
+		if (down_ && nowMs - since_ >= downMs) {
 			down_ = false;
 			since_ = nowMs;
 		} else if (!down_ && waiting_ != 0 && (!pressed_ || nowMs - since_ >= kShotGapMs)) {
@@ -145,7 +155,7 @@ public:
 		if (reloading_ && nowMs - reloadBegan_ >= kPulseMs) {
 			reloading_ = false;
 		}
-		return (trigger_.Update(fresh, nowMs) ? GunKeyBit(pad::kRightTrigger) : 0) |
+		return (trigger_.Update(fresh, nowMs, ShotDownMs(gun->kind)) ? GunKeyBit(pad::kRightTrigger) : 0) |
 		       (reloading_ ? GunKeyBit(pad::kRightStick) : 0);
 	}
 	// The game's trigger is down for a shot, or a shot waits for its press.

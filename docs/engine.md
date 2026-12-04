@@ -533,6 +533,33 @@ set again a second after the map was opened.
   stood at 25866 half a minute later; -8192 took it back to 17674. Following the
   figure in the mission, with the figure drawn and with it hidden (`win-chasm-hands`,
   19:42). Not tried: aiming, cover, a shot the game directs.
+- **In a blend the camera takes no turn from outside.** The camera's state at +2Ch is a
+  `CameraEntity` (RTTI); its kind at +8 is 2 for the figure's own camera (`_Mode`,
+  `_FollowCam`), 3 `_NewFixed`, 4 **`_Blender`**, 8 `_NewCinematic` and others. The
+  update (`0x00DC2090`) makes a blend for every change of state and swaps it for the
+  state it blends to (+2C8h) once it says it is done: progress +2D0h at 0.999 or more
+  (`0x00D0ED50`). The blend's look (`0x00D42010`) gives the state it comes from, turned
+  towards the next by its share +2D4h; at rest that share grows only with the figure's
+  movement or the look input (`0x00D40C90`), so at rest the heading of the state before
+  stands, and a turn added to +6Ch is written over in the next tick. READ in Ghidra's
+  decompiles, 2026-12-04. MEASURED: run play-test-chasm of 2026-12-03, eight turns lost
+  at rest; run win-chasm-fixes of 2026-12-04, 09:31, with the blend ended by setting
+  +2D0h and +2D4h to 1 (what the blend's constructor `0x00D71910` does for one of no
+  length) the next tick's state was kind 2, mode 10, and the turn held.
+- **The menu's cursor** is two floats on the viewport, +3Ch and +40h, in its pixels: the
+  window procedure (`0x01AF55C0`) writes the system's cursor there on WM_MOUSEMOVE while
+  the menus have the mouse, and the interface turns it into its 1280x720 stage by the
+  viewport's size (`0x018F2040`); the button is the key 01h through CauseInputEvent.
+  READ; the Fusion Fix's IsMenuCursor reads the same fields. MEASURED (win-chasm-fixes,
+  09:41): written there from the runtime's laser, with the button pressed on "Resume
+  game", the game did not resume - not yet known why.
+- **The weapons by category**: the inventory's slots +50h, +54h, +58h hold the weapons
+  of the categories 1 (two-handed, the engine's "Alternate"), 2 (the pistol, "Primary")
+  and 3 (the special weapon), as EquipAlternate, EquipPrimary and EquipSpecial name them
+  (READ: `0x014EAC20`, the getter `0x00D157E0`); `0x00E93B50` (cdecl: pawn, category)
+  asks for one - the directional pad's way without its toggle (a second press of the
+  long gun's key cycles its fire mode, `0x00EEA2D0`). MEASURED (win-chasm-fixes, 09:41,
+  `[Debug] WeaponLog`): three ABasicWeapon in the slots, the second in the hand.
 - **The game presses a key anew at every input update while it has not seen it go
   down**, and sends no release for it: with a press kept from the game, the same
   press came 37 times in the half second the button was held, and nothing when it

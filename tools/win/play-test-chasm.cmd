@@ -13,15 +13,19 @@ rem runtime: SteamVR (or another) has to run and the headset has to be tracked, 
 rem the game starts flat. It gets 25 seconds before the game. F9 recenters, F8
 rem switches first person, where the runtime's own body and hands stand in for Sam.
 rem Menus, films and loading screens are a panel in the runtime's own room, the HUD a
-rem panel in front of you that follows the head; the laser on a menu moves nothing yet.
+rem panel in front of you that follows the head. The laser on a menu is the game's
+rem mouse, its trigger the click (judged only with the game's window in front).
 rem The controllers play the game as a gamepad: the left stick walks, the right turns,
 rem its press crouches, the menu button pauses, B goes back. The right trigger shoots.
-rem In first person a pistol hangs at your right hip: reach down, close the grip, and
-rem the trigger fires the game's gun along the pistol's line. The pistol you see is
-rem the game's own, drawn in your hand. An empty hand's trigger is "use". It holds the
-rem game's rounds. A reload by hand: A throws the magazine out, the left hand takes a
-rem fresh one from the pouch at the belt's left front and pushes it into the pistol
-rem from below; the game reloads with it (run on Linux only so far).
+rem In first person a pistol hangs at your right hip and the long gun over your right
+rem shoulder: reach there, close the grip; the long gun takes the left hand on its
+rem foregrip too. The game takes the weapon you draw (its own animation, under half a
+rem second) and the trigger fires it along the gun's line. The gun you see is the
+rem game's own, drawn in your hand. An empty hand's trigger is "use". Each gun holds
+rem the game's rounds. A reload by hand: A throws the magazine out; with no magazine
+rem in the gun the pouches show as amber marks, at the chest and the belt's left
+rem front; the left hand takes a fresh one there and pushes it into the gun from
+rem below; the game reloads with it.
 rem (%* passes the options as typed: cmd splits %2, %3 ... at "=", so --ini A.B=1
 rem came to the harness as "--ini A.B" and "1".)
 setlocal
