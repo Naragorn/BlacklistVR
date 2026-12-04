@@ -21,7 +21,8 @@ namespace blvr::vr {
 // Action, lib.rs).
 namespace act {
 constexpr int kFire = 0, kAimDownSights = 1, kJump = 2, kCrouch = 3, kSprint = 4, kUse = 5, kUseHold = 6, kReload = 7,
-              kNextWeapon = 9, kPrevWeapon = 10, kMenu = 11, kFlashlight = 12, kThrow = 14, kMelee = 15, kMenuAccept = 22,
+              kNextWeapon = 9, kPrevWeapon = 10, kMenu = 11, kFlashlight = 12, kThrow = 14, kMelee = 15, kGestureHeadTop = 18, kGestureChest = 19,
+              kMenuAccept = 22,
               kMenuBack = 23, kMenuUp = 24, kMenuDown = 25, kMenuLeft = 26, kMenuRight = 27;
 constexpr int kCount = 64;
 }  // namespace act
@@ -47,8 +48,17 @@ constexpr UInt32 kLeftTriggerAxis = 0xE8, kRightTriggerAxis = 0xE3;
 // shoot; A uses, climbs and - held - sprints; the left stick pressed
 // crouches, the right reloads; X is hand to hand; the left shoulder a gadget;
 // the directional pad: up the goggles, right the pistol, down the other
-// weapon. Not reached by any action yet: cover (B), mark (the right
-// shoulder), execute (Y), the special weapon (left), the whistle (Back).
+// weapon; B takes cover. Cover is a hand's grip squeezed on top of the head
+// (the framework's gesture there, either hand; MEASURED: run win-chasm-moves of
+// 2026-12-04 11:53, the left hand's in first and in third person). A first
+// way to reach it, to see what the game does with cover in first person;
+// leaning on a wall is the aim. The chest's grip is not used: in that run the
+// left hand's never came (READ, the framework's mechanics.rs: it leaves the
+// off hand's out while its own magazine is not "in"; that with the game's
+// guns it never is, is DERIVED from the run), the right hand's did - but that hand holds the gun, and a
+// hand that holds something makes no gesture. Not reached by any action yet:
+// mark (the right shoulder), execute (Y), the special weapon (left), the
+// whistle (Back).
 inline UInt32 KeyOf(int action) {
 	switch (action) {
 	case act::kFire:
@@ -79,6 +89,7 @@ inline UInt32 KeyOf(int action) {
 		return pad::kLeftShoulder;
 	case act::kMelee:
 		return pad::kX;
+	case act::kGestureHeadTop:
 	case act::kMenuBack:
 		return pad::kB;
 	case act::kMenuLeft:

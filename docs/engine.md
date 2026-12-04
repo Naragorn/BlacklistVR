@@ -682,6 +682,25 @@ Offsets in `game/EngineLayout.h`, the clip size's function in `game/Sites.h`
   was not found). Not measured: the three kinds of weapon and the game modes the
   reload treats apart.
 
+## What the figure is doing: its state machines
+
+Read in the DirectX 11 executable (2026-12-04), measured in runs `win-chasm-moves`.
+
+- The player's actions are objects of classes derived from `UEPLPlayerState` (315 of
+  them in the RTTI: `UMovementState`, `UCoverNavState`, `UCoverToCoverMkIIState`,
+  `UHandToHandBaseState`, `UStealthKillState`, `UGeoLedgeNavState`, `UMarkExecutionState`
+  ...). They are C++ objects, not UnrealScript states.
+- The pawn holds three state machines (`UStateMachine`) at +16E0h, +16E4h, +16E8h, made
+  in 0x00D9F100. A machine's current state is its +28h, valid while bit 0 of its +58h
+  is set; the change of state (0x00E9F8F0) also copies the state's name to the
+  machine's +34h. Read so by GetLayerState 0x00D311A0, the event dispatch 0x00D873F0,
+  and 0x01542572 (layer 0 against CoverNavStartState). The game's own cover checks ask
+  layer 0 (0x015385E3: Movement, CoverNav, CoverShoot).
+- Measured: layer 0 is `UMovementState` in the mission, `UCustomInteractionState` on the
+  way in; layer 1 `UIdleLayerState` or `UInstantAttachState`; layer 2 none; all none
+  while loading. The plugin reads the class from the RTTI (game/Rtti.h), not the name,
+  so no table of names is needed (game/EngineLayout.h, kPawnStateMachines).
+
 ## Units
 
 Unverified: 100 world units to the metre. Derived from the near plane (2) and the far

@@ -8,6 +8,7 @@
 #include "core/Log.h"
 #include "game/EngineLayout.h"
 #include "vr/Armoury.h"
+#include "vr/FigureMoveGame.h"
 #include "vr/GameAmmoGame.h"
 #include "vr/GazeHooks.h"
 #include "vr/HandGun.h"
@@ -49,6 +50,23 @@ DWORD g_walkBegan = 0;
 void SayKeys(const KeyChange* changes, UInt32 count) {
 	for (UInt32 i = 0; i < count && g_keysSaid < kKeysSaid; ++i, ++g_keysSaid) {
 		BLVR_LOG("Hands: the pad's key %02Xh %s", changes[i].key, changes[i].down ? "goes down" : "comes up");
+	}
+}
+
+// Each of the runtime's presses, by the action's number (vr/HandInput.h,
+// act): also those the game has no key for - a gesture the runtime saw is in
+// the log even where nothing follows from it.
+UInt16 g_pressesSeen[act::kCount] = {};
+UInt32 g_pressesSaid = 0;
+
+void SayPresses(const chasm::LinkHands* hands) {
+	for (int action = 0; action < act::kCount; ++action) {
+		const UInt16 count = hands != nullptr ? hands->presses[action] : g_pressesSeen[action];
+		if (count != g_pressesSeen[action] && g_pressesSaid < kKeysSaid) {
+			++g_pressesSaid;
+			BLVR_LOG("Hands: the runtime counts %u press(es) of action %d (the game's key %02Xh)", count, action, KeyOf(action));
+		}
+		g_pressesSeen[action] = count;
 	}
 }
 
@@ -241,6 +259,7 @@ void PointMenu(void* viewport, const chasm::LinkHands* hands) {
 
 void InstallHandInput(const game::GameImage& image, const game::SiteTable& sites) {
 	InstallGameAmmo(image, sites);
+	InstallFigureMove(image);
 	g_joyAxis = reinterpret_cast<JoyAxisFn>(sites.Get(game::Site::JoyAxis));
 	if (g_joyAxis == nullptr) {
 		BLVR_LOG("Hands: the game's stick input is not found - the runtime's stick will not walk the figure");
@@ -257,6 +276,8 @@ SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure) {
 		BLVR_LOG(given ? "Hands: the runtime says what the player's hands ask for - it goes to the game as a gamepad's input"
 		               : "Hands: the runtime gives no hands - nothing of them reaches the game");
 	}
+	// What the figure is doing, in the log (vr/FigureMoveGame.h).
+	FigureMoveNow(figure);
 	if (given) {
 		// Before the guns' states are read: the runtime's guns hold the
 		// rounds of the game's weapons (vr/GameAmmoGame.h).
@@ -265,6 +286,7 @@ SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure) {
 	const DWORD now = GetTickCount();
 	const float seconds = g_lastTick != 0 ? static_cast<float>(now - g_lastTick) / 1000.0f : 0.0f;
 	g_lastTick = now;
+	SayPresses(given ? &hands : nullptr);
 	PadWish wish = g_keys.Update(given ? &hands : nullptr, headRight, now);
 	// The gun in the hand: a shot the runtime counts is the game's trigger,
 	// a magazine seated its reload (vr/HandGun.h).

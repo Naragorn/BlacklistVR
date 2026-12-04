@@ -547,6 +547,42 @@ Not done: the
 special weapon, a burst (fire mode 3) and a change of mode, the
 weapons drawn while holstered, a swap the game refuses (in cover, hanging).
 
+### Cover and hand to hand (started 2026-12-04)
+
+The player wants to try, in first person: leaning on a real wall for cover, and a
+takedown three ways - the game's animation on both, on the guard alone, none (a punch).
+All of them need to know what Sam is doing, so that comes first.
+
+- **What Sam is doing** (vr/FigureMove.h with its test, vr/FigureMoveGame.cpp;
+  game/EngineLayout.h, kPawnStateMachines): the pawn's three state machines and their
+  current states, read from the disassembly and measured. The log names each machine's
+  state whenever it changes ("Figure: state machine 0 is in .?AVUMovementState@@
+  (moving)"); the states are sorted into moving, cover, hand to hand, climbing, mark and
+  execute, other. Seen so far: moving, the interaction on the mission's way in, no state
+  while loading. Not seen yet: cover, hand to hand, climbing - no wall and no guard stand
+  where Sam starts.
+- **Cover in first person**: a grip squeezed on top of the head is B (vr/HandInput.h).
+  Runs `win-chasm-moves`, script `tools/chasm/mission-moves.toml`:
+
+| What the hands did | 11:43 | 11:53 |
+| --- | --- | --- |
+| The left hand's grip at the chest, right side | no press | no press |
+| The left hand's grip at the chest, left side | | no press, also in third person |
+| The left hand's grip on top of the head | | the runtime's head-top gesture, in first and in third person |
+| The right hand's grip at the chest | | the runtime's chest gesture; it went to the game as B |
+| A punch, 5.5 m/s forward | X, in first and third person | the same |
+
+  The chest was the first choice and is not used: the left hand's never comes, the
+  right hand holds the gun. Sam's state stayed "moving" with each B and X: nothing to
+  take cover at or to take down there.
+- **A takedown by a punch** needs nothing new: the framework's strike is a press of X,
+  the game's hand to hand. What the game shows in first person meanwhile is not known.
+
+Next: the player's game in the headset, a cover and a takedown, the log read after it.
+Then, by what it shows: the view held while the guard alone is animated, or third
+person for the takedown, or leaning (which needs the game to say where a wall is: the
+runtime does not know the game's walls).
+
 **Not measured, not seen:**
 
 - A real headset, and SteamVR's or any other real OpenXR runtime.

@@ -40,6 +40,8 @@ void Bindings() {
 	Check(KeyOf(act::kMenuUp) == pad::kUp && KeyOf(act::kMenuDown) == pad::kDown && KeyOf(act::kMenuLeft) == pad::kLeft &&
 	          KeyOf(act::kMenuRight) == pad::kRight,
 	      "through a menu: the directional pad");
+	Check(KeyOf(act::kGestureHeadTop) == pad::kB && !IsHeld(act::kGestureHeadTop), "cover: a hand's grip on top of the head presses B");
+	Check(KeyOf(act::kGestureChest) == 0, "the chest's grip: nothing (the off hand's never comes, the gun hand's is the gun's)");
 	Check(KeyOf(act::kUseHold) == 0 && KeyOf(16) == 0 && KeyOf(63) == 0 && KeyOf(-1) == 0 && KeyOf(64) == 0,
 	      "an action the game has no key for, and a number that is none: no key");
 	Check(IsHeld(act::kFire) && IsHeld(act::kAimDownSights) && IsHeld(act::kJump) && IsHeld(act::kSprint) && IsHeld(act::kMenuUp),

@@ -25,7 +25,9 @@ rem game's own, drawn in your hand. An empty hand's trigger is "use". Each gun h
 rem the game's rounds. A reload by hand: A throws the magazine out; with no magazine
 rem in the gun the pouches show as amber marks, at the chest and the belt's left
 rem front; the left hand takes a fresh one there and pushes it into the gun from
-rem below; the game reloads with it.
+rem below; the game reloads with it. A grip squeezed on top of your head is B: cover
+rem (in and out); a fast punch forward is X: hand to hand, a takedown by a guard. The
+rem log says what Sam is doing ("Figure: state machine 0 is in ...").
 rem (%* passes the options as typed: cmd splits %2, %3 ... at "=", so --ini A.B=1
 rem came to the harness as "--ini A.B" and "1".)
 setlocal

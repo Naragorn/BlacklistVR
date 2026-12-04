@@ -135,6 +135,31 @@ constexpr UInt32 kInventoryItems = 0x38;         // the data; the count 4 on
 constexpr UInt32 kItemKind = 0x28;
 constexpr UInt32 kItemActors = 0x2C;             // the data; the count 4 on
 
+// --- What the figure is doing: its state machines -----------------------------
+// READ in the disassembly and Ghidra's decompiles of the DirectX 11
+// executable, 2026-12-04. The player's pawn has three state machines
+// (UStateMachine, vtable 0x02A12E94), made in 0x00D9F100 (a loop of three
+// that sets each one's +5Ch to its number), at +16E0h, +16E4h, +16E8h. A
+// machine's current state is its +28h, set by the change of state 0x00E9F8F0
+// (which then copies the state's name from its +20h to the machine's +34h);
+// it counts only while bit 0 of the machine's +58h is set. Read so by
+// GetLayerState 0x00D311A0 (pattern 55 8B EC 8B 45 08 8B 84 81 E0 16 00 00 85
+// C0 74 ? F6 40 58 01 74 ? 8B 40 28 5D C2 04 00, once in each executable:
+// 0x00D311A0 / 0x00FC6DA0), by the dispatch of events to the three states
+// 0x00D873F0, and by 0x01542572, which compares layer 0's state's name with
+// CoverNavStartState. Each state is an object of a class derived from
+// UEPLPlayerState (vr/FigureMove.h). MEASURED (runs win-chasm-moves of
+// 2026-12-04, 11:43 and 11:53, the DirectX 11 executable): read so, machine
+// 0 is in UMovementState in the mission and UCustomInteractionState on its
+// way in, machine 1 in UIdleLayerState or UInstantAttachState, machine 2 in
+// none; all of them in none while a loading screen stands. Not seen yet: a
+// state of cover, of hand to hand, of climbing.
+constexpr UInt32 kPawnStateMachines = 0x16E0;
+constexpr UInt32 kPawnStateMachineCount = 3;
+constexpr UInt32 kMachineState = 0x28;
+constexpr UInt32 kMachineFlags = 0x58;
+constexpr UInt32 kMachineStateValid = 1;   // bit 0 of the flags
+
 // --- The weapon in the hand --------------------------------------------------
 // READ in the disassembly and Ghidra's decompiles, 2026-12-02. MEASURED with
 // [Debug] WeaponLog (runs win-chasm-weapon-hand, 2026-12-02, the DirectX 11

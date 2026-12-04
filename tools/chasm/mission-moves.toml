@@ -1,0 +1,150 @@
+# The emulated headset's script for cover and hand to hand: what the game does with them
+# in first person, and in third person to compare (docs/status.md, "Cover and hand to
+# hand").
+#
+#   tools\blvr-run-win.py --chasm <release folder> --chasm-script tools\chasm\mission-moves.toml ...
+#
+# The keys into the mission as for mission-look.toml, F8 at 400 (first person: about 410
+# of the script's clock) and F8 again at 445 (third person: about 455), --seconds 490,
+# --ini Debug.AimLog=1 for the camera's kinds.
+#
+# A grip squeezed in a body zone is a gesture of the framework's (READ in its
+# mechanics.rs, zone_of: the chest 0.25 to 0.60 m under the head and up to 0.40 m aside,
+# the top of the head 0.06 to 0.30 m over it). Tried here: the chest's right and left
+# sides with the left hand, the chest with the right hand, the top of the head; the log
+# names every press the runtime counts. A punch: the left hand 0.55 m forward in 0.1 s
+# (5.5 m/s; the framework's strike is 2.8 m/s forward), which is X, hand to hand. Where
+# Sam stands at the mission's entry no wall and no guard may be near: the log says what
+# the game made of the keys.
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
+right = { pos = [0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0, trigger = 0 }
+
+# First person. The left hand at the chest, right side.
+[[key]]
+t = 414
+left = { pos = [-0.2, -0.55, 0.25], squeeze = 0 }
+[[key]]
+t = 414.5
+left = { pos = [0.25, -0.45, 0.15], squeeze = 0 }
+[[key]]
+t = 414.8
+left = { pos = [0.25, -0.45, 0.15], squeeze = 1 }
+[[key]]
+t = 415.2
+left = { pos = [0.25, -0.45, 0.15], squeeze = 0 }
+[[key]]
+t = 415.7
+left = { pos = [-0.2, -0.55, 0.25], squeeze = 0 }
+
+# The left hand at the chest, left side.
+[[key]]
+t = 418
+left = { pos = [-0.2, -0.55, 0.25], squeeze = 0 }
+[[key]]
+t = 418.5
+left = { pos = [-0.3, -0.35, 0.1], squeeze = 0 }
+[[key]]
+t = 418.8
+left = { pos = [-0.3, -0.35, 0.1], squeeze = 1 }
+[[key]]
+t = 419.2
+left = { pos = [-0.3, -0.35, 0.1], squeeze = 0 }
+[[key]]
+t = 419.7
+left = { pos = [-0.2, -0.55, 0.25], squeeze = 0 }
+
+# The left hand on top of the head.
+[[key]]
+t = 422
+left = { pos = [-0.2, -0.55, 0.25], squeeze = 0 }
+[[key]]
+t = 422.5
+left = { pos = [0, 0.15, 0.05], squeeze = 0 }
+[[key]]
+t = 422.8
+left = { pos = [0, 0.15, 0.05], squeeze = 1 }
+[[key]]
+t = 423.2
+left = { pos = [0, 0.15, 0.05], squeeze = 0 }
+[[key]]
+t = 423.7
+left = { pos = [-0.2, -0.55, 0.25], squeeze = 0 }
+
+# The right hand at the chest.
+[[key]]
+t = 426
+right = { pos = [0.2, -0.55, 0.25], squeeze = 0 }
+[[key]]
+t = 426.5
+right = { pos = [0.15, -0.45, 0.15], squeeze = 0 }
+[[key]]
+t = 426.8
+right = { pos = [0.15, -0.45, 0.15], squeeze = 1 }
+[[key]]
+t = 427.2
+right = { pos = [0.15, -0.45, 0.15], squeeze = 0 }
+[[key]]
+t = 427.7
+right = { pos = [0.2, -0.55, 0.25], squeeze = 0 }
+
+# A punch.
+[[key]]
+t = 431
+left = { pos = [-0.2, -0.3, 0.1], squeeze = 0 }
+[[key]]
+t = 431.1
+left = { pos = [-0.2, -0.25, 0.65], squeeze = 0 }
+[[key]]
+t = 431.6
+left = { pos = [-0.2, -0.55, 0.25], squeeze = 0 }
+
+# Third person. The left hand on top of the head.
+[[key]]
+t = 459
+left = { pos = [-0.2, -0.55, 0.25], squeeze = 0 }
+[[key]]
+t = 459.5
+left = { pos = [0, 0.15, 0.05], squeeze = 0 }
+[[key]]
+t = 459.8
+left = { pos = [0, 0.15, 0.05], squeeze = 1 }
+[[key]]
+t = 460.2
+left = { pos = [0, 0.15, 0.05], squeeze = 0 }
+[[key]]
+t = 460.7
+left = { pos = [-0.2, -0.55, 0.25], squeeze = 0 }
+
+# The left hand at the chest, left side.
+[[key]]
+t = 463
+left = { pos = [-0.2, -0.55, 0.25], squeeze = 0 }
+[[key]]
+t = 463.5
+left = { pos = [-0.3, -0.35, 0.1], squeeze = 0 }
+[[key]]
+t = 463.8
+left = { pos = [-0.3, -0.35, 0.1], squeeze = 1 }
+[[key]]
+t = 464.2
+left = { pos = [-0.3, -0.35, 0.1], squeeze = 0 }
+[[key]]
+t = 464.7
+left = { pos = [-0.2, -0.55, 0.25], squeeze = 0 }
+
+# A punch.
+[[key]]
+t = 470
+left = { pos = [-0.2, -0.3, 0.1], squeeze = 0 }
+[[key]]
+t = 470.1
+left = { pos = [-0.2, -0.25, 0.65], squeeze = 0 }
+[[key]]
+t = 470.6
+left = { pos = [-0.2, -0.55, 0.25], squeeze = 0 }
