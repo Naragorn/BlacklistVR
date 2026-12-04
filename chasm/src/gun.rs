@@ -21,7 +21,7 @@
 use bytemuck::Zeroable;
 use rustvr_protocol::{
     MAX_OBJECTS, OBJ_MAGAZINE, OBJ_WEAPON, OBJF_GAME_AMMO, OBJF_GRABBABLE, OBJF_HOLSTERABLE, OBJF_STAND_IN, OBJF_TEMPLATE, OBJF_TWO_HANDED,
-    ObjectDesc, ObjectStates, ObjectTable, Pose, SHAPE_BOX, SLOT_BACK_RIGHT, SLOT_HIP_RIGHT, WPN_PISTOL, WPN_STOCK, set_name,
+    ObjectDesc, ObjectStates, ObjectTable, Pose, SHAPE_BOX, SLOT_BACK_RIGHT, SLOT_HIP_RIGHT, WPN_AUTOMATIC, WPN_PISTOL, WPN_STOCK, set_name,
 };
 
 /// Which guns the plugin asks for ([`crate::blvr_chasm_gun`]), a bit each: the pistol (the game's
@@ -41,6 +41,31 @@ const AMMO: u32 = 1;
 const RIFLE_AMMO: u32 = 2;
 const MAGAZINE_ROUNDS: u32 = 15;
 const RIFLE_MAGAZINE_ROUNDS: u32 = 30;
+
+/// How the game's weapon fires, as the plugin reads it ([`crate::blvr_chasm_gun_fire`]): on while
+/// its trigger is held or a round a pull, and how many rounds a second.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fire {
+    pub automatic: bool,
+    pub rounds_per_second: f32,
+}
+
+/// Whether two reads are the same fire: the mode, and the rate within a round a minute.
+fn same_fire(a: Option<Fire>, b: Option<Fire>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => a.automatic == b.automatic && (a.rounds_per_second - b.rounds_per_second).abs() * 60.0 < 1.0,
+        (a, b) => a.is_none() && b.is_none(),
+    }
+}
+
+/// [`what_to_write`] with the gun's fire: another fire registers the gun anew, as another magazine
+/// size does - the runtime takes a gun's description as it arrives.
+pub fn with_fire(write: Write, wanted: u32, written: Option<Fire>, fire: Option<Fire>) -> Write {
+    if wanted == GUN_NONE || write == Write::Register || same_fire(written, fire) {
+        return write;
+    }
+    Write::Register
+}
 
 /// A gun's place in the per-gun lists; none for anything but one gun.
 pub fn index_of(gun: u32) -> Option<usize> {
@@ -146,9 +171,10 @@ fn pistol(spawn_seq: u32, rounds: Option<Rounds>) -> ObjectDesc {
 
 /// The long gun, held with both hands, hanging over the right shoulder. Its points are the
 /// framework's own test rifle's (its `rig/tests.rs`, `rifle`), a gun of ordinary size, with no
-/// handle to rack and one shot a pull: the game's own fire modes and rate are not given to the
-/// runtime yet. `grip_rot` left zero: the barrel follows the controller's aim ray.
-fn rifle(spawn_seq: u32, rounds: Option<Rounds>) -> ObjectDesc {
+/// handle to rack. It fires as the game's weapon does where that is known (`fire`): on while the
+/// trigger is held, at the game's rate; else a round a pull. `grip_rot` left zero: the barrel
+/// follows the controller's aim ray.
+fn rifle(spawn_seq: u32, rounds: Option<Rounds>, fire: Option<Fire>) -> ObjectDesc {
     let mut gun = ObjectDesc::zeroed();
     gun.id = RIFLE_ID;
     gun.kind = OBJ_WEAPON;
@@ -172,6 +198,12 @@ fn rifle(spawn_seq: u32, rounds: Option<Rounds>) -> ObjectDesc {
     gun.ammo_type = RIFLE_AMMO;
     gun.weapon_flags = WPN_STOCK;
     gun.fire_rate = 10.0;
+    if let Some(fire) = fire {
+        gun.fire_rate = fire.rounds_per_second;
+        if fire.automatic {
+            gun.weapon_flags |= WPN_AUTOMATIC;
+        }
+    }
     gun.recoil_pitch = 3.0;
     gun.recoil_back = 0.01;
     set_name(&mut gun.name, "blacklist/rifle");
@@ -213,7 +245,7 @@ fn magazine(well: [f32; 3], rounds: Option<Rounds>) -> ObjectDesc {
 /// gun back into its holster, with the rounds the table gives, and leaves the other where it is;
 /// `rounds` - the game's ammunition (none: the runtime's own, a full magazine and as many more as
 /// the hand takes). `seq`: another one for every table written, or the runtime does not read it.
-pub fn table_of(wanted: u32, spawn_seqs: [u32; 2], seq: u32, rounds: [Option<Rounds>; 2]) -> Box<ObjectTable> {
+pub fn table_of(wanted: u32, spawn_seqs: [u32; 2], seq: u32, rounds: [Option<Rounds>; 2], fires: [Option<Fire>; 2]) -> Box<ObjectTable> {
     let mut table: Box<ObjectTable> = bytemuck::allocation::zeroed_box();
     table.seq = seq;
     let mut count = 0;
@@ -227,7 +259,7 @@ pub fn table_of(wanted: u32, spawn_seqs: [u32; 2], seq: u32, rounds: [Option<Rou
                 (gun, magazine(gun.mag_well, rounds[i]))
             }
             _ => {
-                let gun = rifle(spawn_seqs[i], rounds[i]);
+                let gun = rifle(spawn_seqs[i], rounds[i], fires[i]);
                 (gun, rifle_magazine(gun.mag_well, rounds[i]))
             }
         };
@@ -258,6 +290,8 @@ pub struct Written {
     pub on: u32,
     pub rounds: Option<Rounds>,
 }
+
+
 
 /// Whether and how the table has to be written. Another connection is a runtime that knows nothing
 /// of the game yet. The gun is registered when it is asked for, anew for a new runtime, and when
@@ -362,16 +396,16 @@ mod tests {
 
     #[test]
     fn no_gun_is_an_empty_table() {
-        let table = table_of(GUN_NONE, [3, 3], 4, [None, None]);
+        let table = table_of(GUN_NONE, [3, 3], 4, [None, None], [None, None]);
         assert_eq!(table.count, 0);
         assert_eq!(table.seq, 4, "written all the same: the runtime takes it");
         assert!(table.descs.iter().all(|desc| desc.id == 0));
-        assert_eq!(table_of(4, [3, 3], 4, [None, None]).count, 0, "a gun this library does not know: none");
+        assert_eq!(table_of(4, [3, 3], 4, [None, None], [None, None]).count, 0, "a gun this library does not know: none");
     }
 
     #[test]
     fn the_pistol_comes_with_its_magazine_in_the_right_hip_holster() {
-        let table = table_of(GUN_PISTOL, [7, 0], 9, [None, None]);
+        let table = table_of(GUN_PISTOL, [7, 0], 9, [None, None], [None, None]);
         assert_eq!((table.count, table.seq), (2, 9));
         let (gun, mag) = (&table.descs[0], &table.descs[1]);
         assert_eq!((gun.id, gun.kind), (GUN_ID, OBJ_WEAPON));
@@ -390,12 +424,12 @@ mod tests {
         assert_eq!((mag.capacity, mag.rounds), (gun.capacity, gun.capacity));
         assert_eq!(mag.mag_well, gun.mag_well);
         assert_eq!(mag.start_slot, 0, "a template lies nowhere");
-        assert_ne!(table_of(GUN_PISTOL, [8, 0], 10, [None, None]).descs[0].spawn_seq, gun.spawn_seq, "registered anew: placed anew");
+        assert_ne!(table_of(GUN_PISTOL, [8, 0], 10, [None, None], [None, None]).descs[0].spawn_seq, gun.spawn_seq, "registered anew: placed anew");
     }
 
     #[test]
     fn the_long_gun_hangs_over_the_right_shoulder_with_magazines_of_its_own() {
-        let table = table_of(GUN_RIFLE, [0, 5], 9, [None, None]);
+        let table = table_of(GUN_RIFLE, [0, 5], 9, [None, None], [None, None]);
         assert_eq!(table.count, 2, "the long gun and its magazine, no pistol");
         let (gun, mag) = (&table.descs[0], &table.descs[1]);
         assert_eq!((gun.id, gun.kind, gun.spawn_seq), (RIFLE_ID, OBJ_WEAPON, 5));
@@ -414,7 +448,7 @@ mod tests {
     fn both_guns_each_with_its_own_magazines_and_its_own_registration() {
         let pistol_rounds = rounds_of(Some(AMMO_12));
         let rifle_rounds = Some(Rounds { gun: 31, pouch: 30, capacity: 30 });
-        let table = table_of(GUN_PISTOL | GUN_RIFLE, [7, 3], 9, [pistol_rounds, rifle_rounds]);
+        let table = table_of(GUN_PISTOL | GUN_RIFLE, [7, 3], 9, [pistol_rounds, rifle_rounds], [None, None]);
         assert_eq!(table.count, 4);
         let ids: Vec<u32> = table.descs[..4].iter().map(|desc| desc.id).collect();
         assert_eq!(ids, [GUN_ID, MAGAZINE_ID, RIFLE_ID, RIFLE_MAGAZINE_ID]);
@@ -422,6 +456,34 @@ mod tests {
         assert_ne!(table.descs[0].ammo_type, table.descs[2].ammo_type, "the pouch hands each gun its own magazine");
         assert_eq!((table.descs[0].rounds, table.descs[2].rounds), (13, 31));
         assert_eq!((table.descs[1].rounds, table.descs[3].rounds), (12, 30));
+    }
+
+    #[test]
+    fn the_games_fire_mode_makes_the_long_gun_fire_on_while_held() {
+        let fire = Some(Fire { automatic: true, rounds_per_second: 13.3 });
+        let table = table_of(GUN_RIFLE, [0, 5], 9, [None, None], [None, fire]);
+        assert_ne!(table.descs[0].weapon_flags & WPN_AUTOMATIC, 0);
+        assert_eq!(table.descs[0].fire_rate, 13.3, "at the game's rate");
+        let single = Some(Fire { automatic: false, rounds_per_second: 4.0 });
+        let table = table_of(GUN_RIFLE, [0, 5], 9, [None, None], [None, single]);
+        assert_eq!(table.descs[0].weapon_flags & WPN_AUTOMATIC, 0, "a round a pull");
+        assert_eq!(table.descs[0].fire_rate, 4.0);
+        let table = table_of(GUN_RIFLE, [0, 5], 9, [None, None], [None, None]);
+        assert_eq!((table.descs[0].weapon_flags & WPN_AUTOMATIC, table.descs[0].fire_rate), (0, 10.0), "not known: a round a pull, 10 a second");
+    }
+
+    #[test]
+    fn another_fire_mode_registers_the_gun_anew() {
+        let auto = Some(Fire { automatic: true, rounds_per_second: 13.3 });
+        let single = Some(Fire { automatic: false, rounds_per_second: 13.3 });
+        assert_eq!(with_fire(Write::Nothing, GUN_RIFLE, None, auto), Write::Register, "known now: the runtime takes it only as the gun arrives");
+        assert_eq!(with_fire(Write::Nothing, GUN_RIFLE, auto, auto), Write::Nothing, "the same: nothing");
+        assert_eq!(with_fire(Write::Rewrite, GUN_RIFLE, auto, single), Write::Register, "another mode");
+        assert_eq!(with_fire(Write::Rewrite, GUN_RIFLE, auto, auto), Write::Rewrite, "counts only: rewritten");
+        assert_eq!(with_fire(Write::Nothing, GUN_NONE, auto, single), Write::Nothing, "no gun wanted: nothing to change");
+        assert_eq!(with_fire(Write::Register, GUN_RIFLE, auto, auto), Write::Register);
+        let nearly = Some(Fire { automatic: true, rounds_per_second: 13.31 });
+        assert_eq!(with_fire(Write::Nothing, GUN_RIFLE, auto, nearly), Write::Nothing, "a rate within a round a minute: the same");
     }
 
     #[test]
@@ -441,7 +503,7 @@ mod tests {
     #[test]
     fn with_the_games_ammunition_the_pistol_holds_what_the_games_gun_does() {
         let rounds = rounds_of(Some(AMMO_12)).expect("known");
-        let table = table_of(GUN_PISTOL, [7, 0], 9, [Some(rounds), None]);
+        let table = table_of(GUN_PISTOL, [7, 0], 9, [Some(rounds), None], [None, None]);
         let (gun, mag) = (&table.descs[0], &table.descs[1]);
         assert_ne!(gun.flags & OBJF_GAME_AMMO, 0);
         assert_eq!((gun.rounds, gun.capacity), (13, 12), "every round of the game's gun, the chambered one among them");

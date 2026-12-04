@@ -146,6 +146,24 @@ void Keys() {
 	Check(keys.Update(nullptr, 5001) == 0, "the gun gone: everything up");
 	Check(keys.Update(&gun, 5002) == 0 && keys.Update(&gun, 5200) == 0, "back: nothing left over");
 
+	std::printf("The long gun fired on at the game's rate: a press a round\n");
+	GunKeys autoKeys;
+	LinkGun automatic = Gun(1, 0, 60);
+	automatic.kind = chasm::kGunRifle;
+	autoKeys.Update(&automatic, 1000);
+	UInt32 presses = 0;
+	bool down = false;
+	// 13.3 rounds a second (75 ms apart) for a second, a tick every 8 ms.
+	for (UInt32 t = 1000; t <= 2100; t += 8) {
+		automatic.shots = t < 2000 ? (t - 1000) / 75 + 1 : 14;
+		const bool now = autoKeys.Update(&automatic, t) == GunKeyBit(pad::kRightTrigger);
+		presses += now && !down ? 1 : 0;
+		down = now;
+	}
+	Check(presses == 14, "fourteen shots, fourteen presses: none dropped, none run together");
+	Check(kLongGunShotDownMs + ShotGapMs(chasm::kGunRifle) < 75, "a press and its gap within the time between the game's rounds");
+	Check(ShotGapMs(chasm::kGunPistol) == kShotGapMs, "the pistol's gap as measured");
+
 	std::printf("The long gun's trigger\n");
 	GunKeys rifleKeys;
 	LinkGun rifle = Gun(1, 0, 60);

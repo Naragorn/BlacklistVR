@@ -84,7 +84,7 @@ bool LoadLink() {
 	                   Resolve(g_api.submit, "blvr_chasm_submit") && Resolve(g_api.state, "blvr_chasm_state") &&
 	                   Resolve(g_api.close, "blvr_chasm_close") && Resolve(g_api.hands, "blvr_chasm_hands") &&
 	                   Resolve(g_api.gun, "blvr_chasm_gun") && Resolve(g_api.gunAmmo, "blvr_chasm_gun_ammo") &&
-	                   Resolve(g_api.gunState, "blvr_chasm_gun_state");
+	                   Resolve(g_api.gunState, "blvr_chasm_gun_state") && Resolve(g_api.gunFire, "blvr_chasm_gun_fire");
 	if (!whole) {
 		return false;
 	}
@@ -332,6 +332,12 @@ void GunAmmo(UInt32 kind, const AmmoCounts& counts) {
 }
 
 void NoteGunsCarried(UInt32 guns) { g_gunsCarried = guns; }
+
+void GunFire(UInt32 kind, const FireTold& fire) {
+	if (g_api.gunFire != nullptr && fire.known) {
+		g_api.gunFire(kind, fire.automatic ? 1 : 0, fire.roundsPerSecond);
+	}
+}
 
 bool NoteInterface(void* texture, const EyeBounds& part, bool screen) {
 	render::TextureFacts facts;

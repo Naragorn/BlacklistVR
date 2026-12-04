@@ -42,10 +42,10 @@ mod gun;
 mod log;
 
 pub use gun::{GUN_NONE, GUN_PISTOL, GUN_RIFLE, GunState};
-use gun::{GUNS, GameAmmo, GunMemory, Write, Written};
+use gun::{Fire, GUNS, GameAmmo, GunMemory, Write, Written};
 
 /// Changes whenever a structure or a function below does: the plugin refuses another.
-pub const ABI: u32 = 6;
+pub const ABI: u32 = 7;
 
 /// The runtime's frame, as [`blvr_chasm_frame`] gives it.
 #[repr(C)]
@@ -234,6 +234,9 @@ struct GunSlot {
     written: Option<Written>,
     generation: u32,
     ammo: Option<GameAmmo>,
+    /// How the game's weapon fires, as told, and as the runtime was last given it.
+    fire: Option<Fire>,
+    fire_written: Option<Fire>,
     memory: GunMemory,
 }
 
@@ -374,7 +377,10 @@ fn keep_gun(chasm: &mut Chasm) {
     let connections = adapter.connections();
     let wanted = GUNS.map(|kind| if chasm.gun_wanted & kind != 0 { kind } else { GUN_NONE });
     let rounds = [0, 1].map(|i| gun::rounds_of(chasm.guns[i].ammo));
-    let writes = [0, 1].map(|i| gun::what_to_write(wanted[i], rounds[i], chasm.guns[i].written, connections));
+    let writes = [0, 1].map(|i| {
+        let write = gun::what_to_write(wanted[i], rounds[i], chasm.guns[i].written, connections);
+        gun::with_fire(write, wanted[i], chasm.guns[i].fire_written, chasm.guns[i].fire)
+    });
     if writes.iter().all(|write| *write == Write::Nothing) {
         return;
     }
@@ -383,7 +389,8 @@ fn keep_gun(chasm: &mut Chasm) {
         _ => chasm.guns[i].generation,
     });
     let seq = chasm.table_seq.wrapping_add(1).max(1);
-    if !adapter.write_objects(&gun::table_of(chasm.gun_wanted, generations, seq, rounds)) {
+    let fires = [0, 1].map(|i| chasm.guns[i].fire);
+    if !adapter.write_objects(&gun::table_of(chasm.gun_wanted, generations, seq, rounds, fires)) {
         return;
     }
     chasm.table_seq = seq;
@@ -391,6 +398,7 @@ fn keep_gun(chasm: &mut Chasm) {
         let slot = &mut chasm.guns[i];
         let pouch_before = slot.written.and_then(|last| last.rounds).map(|last| last.pouch);
         slot.written = Some(Written { gun: wanted[i], on: connections, rounds: rounds[i] });
+        slot.fire_written = slot.fire;
         match writes[i] {
             Write::Register => {
                 slot.generation = generations[i];
@@ -424,6 +432,19 @@ pub extern "C" fn blvr_chasm_gun_ammo(gun: u32, magazine: u32, chambered: u32, r
     with((), |chasm| {
         if let (Some(i), true) = (gun::index_of(gun), capacity != 0) {
             chasm.guns[i].ammo = Some(GameAmmo { magazine, chambered: chambered != 0, reserve, capacity });
+        }
+        keep_gun(chasm);
+    })
+}
+
+/// How the game's weapon for gun `gun` fires: on while its trigger is held (`automatic` not 0) or
+/// a round a pull, `rounds_per_second` (0 or less: not known - the last known stands). A change
+/// registers the gun anew. Each tick.
+#[unsafe(no_mangle)]
+pub extern "C" fn blvr_chasm_gun_fire(gun: u32, automatic: u32, rounds_per_second: f32) {
+    with((), |chasm| {
+        if let (Some(i), true) = (gun::index_of(gun), rounds_per_second > 0.0 && rounds_per_second.is_finite()) {
+            chasm.guns[i].fire = Some(Fire { automatic: automatic != 0, rounds_per_second });
         }
         keep_gun(chasm);
     })

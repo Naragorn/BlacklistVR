@@ -20,6 +20,8 @@ struct GameArmoury {
 	Loadout loadout;
 	AmmoCounts pistol;   // "not known now" (a capacity of 0) where nothing is read
 	AmmoCounts longGun;
+	FireTold pistolFire;  // how each fires; not known where nothing is read
+	FireTold longGunFire;
 };
 
 // At the tick's start, on the game's thread. `figure`: the player's figure or

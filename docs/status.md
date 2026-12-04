@@ -527,8 +527,24 @@ along the barrel, the right hand at its magazine rather than its grip - its fit 
 the pistol's way of reckoning with the long gun's grip, not measured. The press for a
 long gun's shot is 30 ms since (`vr/HandGun.h`, kLongGunShotDownMs): in the same run of
 10:06 three shots took the game's long gun from 60 to 57 and the runtime's alike, the
-swaps 0.38 and 0.42 s, the pistol's shot one round. Not done: the
-special weapon, the game's fire modes and rate of fire, a reload of the long gun, the
+swaps 0.38 and 0.42 s, the pistol's shot one round.
+
+The game's fire mode and rate (game/EngineLayout.h, kAmmoFireMode; vr/GameAmmo.h,
+FireOf): the long gun "fires on while its trigger is held, 12.5 rounds a second", and
+the runtime's long gun fires so too (the link's interface 7, `blvr_chasm_gun_fire`).
+Each of the runtime's shots is a press of the game's trigger of its own (30 ms down, 30
+up). Runs `win-chasm-long-gun` of 2026-12-04, script `tools/chasm/mission-long-gun.toml`:
+
+| | 10:56, the game's trigger held from shot to shot | 11:05, a press a shot |
+| --- | --- | --- |
+| Three pulls of 0.18 s | the runtime 3 shots a pull, the game 4 rounds a pull | the same counts in both |
+| The trigger held a second | 12 shots, 12 rounds | the same |
+| Up to the reload | the runtime 39 left, the game 36 | 21 shots, 21 rounds: 39 and 39 |
+| The magazine out with A, one from the belt's pouch seated | the game reloads: 60 and one, 36 in reserve | 60 and one, 39 in reserve |
+| Shots after it | | 4 shots, both at 56 |
+
+Not done: the
+special weapon, a burst (fire mode 3) and a change of mode, the
 weapons drawn while holstered, a swap the game refuses (in cover, hanging).
 
 **Not measured, not seen:**

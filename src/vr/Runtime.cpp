@@ -427,6 +427,12 @@ bool RuntimeMenuPart(PixelRect& part) { return g_kind == RuntimeKind::Chasm && g
 
 bool RuntimeGun(UInt32 kind, chasm::LinkGun& gun) { return g_kind == RuntimeKind::Chasm && g_active && chasm::Gun(kind, gun); }
 
+void RuntimeGunFire(UInt32 kind, const FireTold& fire) {
+	if (g_kind == RuntimeKind::Chasm && g_active) {
+		chasm::GunFire(kind, fire);
+	}
+}
+
 void RuntimeGunsCarried(UInt32 guns) {
 	if (g_kind == RuntimeKind::Chasm) {
 		chasm::NoteGunsCarried(guns);

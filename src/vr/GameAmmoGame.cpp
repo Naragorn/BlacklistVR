@@ -76,6 +76,24 @@ void Say(const char* gun, Said& said, const AmmoHeld& held, int capacity, const 
 	said.capacity = capacity;
 }
 
+// How a gun fires, in the log when it changes (the first dozen times).
+void SayFire(const char* gun, const FireTold& fire) {
+	static FireTold s_pistol, s_long;
+	static UInt32 s_lines = 0;
+	FireTold& said = gun[4] == 'p' ? s_pistol : s_long;
+	if (s_lines >= 12 || (fire.known == said.known && fire.automatic == said.automatic && fire.roundsPerSecond == said.roundsPerSecond)) {
+		return;
+	}
+	++s_lines;
+	said = fire;
+	if (fire.known) {
+		BLVR_LOG("Weapons: %s fires %s, %.1f rounds a second", gun, fire.automatic ? "on while its trigger is held" : "a round a pull",
+		         fire.roundsPerSecond);
+	} else {
+		BLVR_LOG("Weapons: how %s fires is not read", gun);
+	}
+}
+
 void SayLoadout(bool read, const Loadout& loadout) {
 	static bool s_read = false;
 	static Loadout s_loadout;
@@ -121,11 +139,15 @@ GameArmoury GameArmouryNow(void* figure) {
 	// Without the loadout the pistol is the weapon in the hand, as before.
 	const AmmoHeld pistol = armoury.read ? AmmoOfWeapon(memory, armoury.loadout.Weapon(kCategoryPistol)) : AmmoInHand(memory, pawn);
 	armoury.pistol = CountsOf(pistol, capacity);
+	armoury.pistolFire = FireToTell(FireOf(memory, pistol.holder));
 	Say("the pistol", s_pistol, pistol, capacity, armoury.pistol);
+	SayFire("the pistol", armoury.pistolFire);
 	if (armoury.read && armoury.loadout.Weapon(kCategoryLong) != 0) {
 		const AmmoHeld longGun = AmmoOfWeapon(memory, armoury.loadout.Weapon(kCategoryLong));
 		armoury.longGun = CountsOf(longGun, capacity);
+		armoury.longGunFire = FireToTell(FireOf(memory, longGun.holder));
 		Say("the long gun", s_long, longGun, capacity, armoury.longGun);
+		SayFire("the long gun", armoury.longGunFire);
 	}
 	return armoury;
 }

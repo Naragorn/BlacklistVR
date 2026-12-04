@@ -141,6 +141,8 @@ void TellArmoury(void* figure) {
 	RuntimeGunsCarried(GunsCarried(g_armoury.read, loadout.Weapon(kCategoryPistol) != 0, loadout.Weapon(kCategoryLong) != 0));
 	RuntimeGunAmmo(chasm::kGunPistol, g_armoury.pistol);
 	RuntimeGunAmmo(chasm::kGunRifle, g_armoury.longGun);
+	RuntimeGunFire(chasm::kGunPistol, g_armoury.pistolFire);
+	RuntimeGunFire(chasm::kGunRifle, g_armoury.longGunFire);
 }
 
 // The category of the game's weapon in the hand; the inventory not read, the

@@ -224,6 +224,20 @@ constexpr UInt32 kAmmoEntryReserve = 0x8;
 // mission's start, kept over five shots, set after the reload of 7.
 constexpr UInt32 kAmmoFlags = 0x140;
 constexpr UInt32 kAmmoFlagChambered = 0x20;
+// How the weapon fires. The holder's current fire mode, a byte: 1 a round a
+// pull, 2 on while the trigger is held, 3 a burst (its size the data's +A8h,
+// 0x00E00740) - READ: the getter 0x00E00210 (it answers the data's +41h
+// instead in a case not identified), StartFire 0x00E566D0 fires one round at
+// once in mode 1, the weapon's tick 0x00E563A0 fires on every so often while
+// the firing bit stays set; the setup 0x00E092D0 takes the data's first mode
+// (+3Eh; the modes it has are +3Eh..+40h, 0x00DE6290), 2 if none. The time
+// between rounds is the data's +A4h, a float in seconds, against the
+// holder's +170h (both functions). MEASURED (run win-chasm-weapons of
+// 2026-12-04, 09:56): a press of 80 ms fired two rounds of the long gun once
+// in three - it fires on while held.
+constexpr UInt32 kAmmoData = 0x2C;           // the holder -> its weapon's data
+constexpr UInt32 kAmmoFireMode = 0x1E4;      // a byte
+constexpr UInt32 kAmmoDataShotTime = 0xA4;   // a float, seconds
 
 // --- The player controller's view direction ---------------------------------
 // Where the player's look input ends up, engine units (65536 to the turn).

@@ -3,6 +3,7 @@
 // is taken.
 
 #include <cstdio>
+#include <cstring>
 #include <map>
 
 #include "vr/GameAmmo.h"
@@ -236,9 +237,38 @@ void TestLoadout() {
 	Check(!AmmoOfWeapon(both, kRifle).read, "a holder of another weapon's: nothing read");
 }
 
+void TestFire() {
+	std::printf("A weapon's fire mode and the time between its shots\n");
+	constexpr UInt32 kData = 0x2BEE0000;
+	FakeMemory memory = Pistol();
+	memory.Put(kHolder + game::kAmmoData, kData);
+	memory.Put(kHolder + game::kAmmoFireMode, 0xABCDEF02);  // the byte is the low one: 2, automatic
+	const float shot = 0.075f;  // 800 rounds a minute
+	UInt32 bits = 0;
+	std::memcpy(&bits, &shot, sizeof(bits));
+	memory.Put(kData + game::kAmmoDataShotTime, bits);
+	FireHeld fire = FireOf(memory, kHolder);
+	Check(fire.read && fire.mode == 2 && fire.shotSeconds == shot, "the holder's mode byte and its data's time between shots");
+	Check(FireToTell(fire).automatic && FireToTell(fire).roundsPerSecond > 13.3f && FireToTell(fire).roundsPerSecond < 13.4f,
+	      "automatic, at 13.3 rounds a second");
+	memory.Put(kHolder + game::kAmmoFireMode, 1);
+	Check(!FireToTell(FireOf(memory, kHolder)).automatic && FireToTell(FireOf(memory, kHolder)).known, "mode 1: one round a pull");
+	memory.Put(kHolder + game::kAmmoFireMode, 3);
+	Check(!FireToTell(FireOf(memory, kHolder)).automatic, "mode 3, a burst: one pull, not held (not given to the runtime yet)");
+	memory.Put(kHolder + game::kAmmoFireMode, 2);
+	const float never = 5.0f;
+	std::memcpy(&bits, &never, sizeof(bits));
+	memory.Put(kData + game::kAmmoDataShotTime, bits);
+	Check(!FireToTell(FireOf(memory, kHolder)).known, "a time between shots no gun has: not known");
+	memory.words.erase(kData + game::kAmmoDataShotTime);
+	Check(!FireOf(memory, kHolder).read && !FireToTell(FireOf(memory, kHolder)).known, "a word that cannot be read: nothing");
+	Check(!FireOf(memory, 0).read, "no holder: nothing");
+}
+
 }  // namespace
 
 int main() {
+	TestFire();
 	TestLoadout();
 	TestCounts();
 	TestNotKnown();

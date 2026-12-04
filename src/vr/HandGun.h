@@ -80,22 +80,34 @@ constexpr UInt32 kLongGunShotDownMs = 30;
 
 inline UInt32 ShotDownMs(UInt32 gunKind) { return gunKind == chasm::kGunRifle ? kLongGunShotDownMs : kShotDownMs; }
 
+// And its gap: the runtime fires the long gun on at the game's own rate while
+// its trigger is held (chasm/src/gun.rs, the game's fire), up to 800 rounds a
+// minute - a shot every 75 ms - and each is a press of its own. Holding the
+// game's trigger through them instead fired a round more each pull (MEASURED:
+// run win-chasm-long-gun of 2026-12-04, 10:56: three shots, four rounds, three
+// pulls in a row); a press of its own is the game's StartFire, one round at
+// once (0x00E566D0).
+constexpr UInt32 kLongGunShotGapMs = 30;
+
+inline UInt32 ShotGapMs(UInt32 gunKind) { return gunKind == chasm::kGunRifle ? kLongGunShotGapMs : kShotGapMs; }
+
 class ShotKeys {
 public:
 	// `nowMs`: any clock that only wraps. True while the trigger is down.
-	// `downMs`: how long a press holds the trigger (ShotDownMs).
-	bool Update(UInt32 fresh, UInt32 nowMs, UInt32 downMs = kShotDownMs) {
+	// `downMs`, `gapMs`: how long a press holds the trigger and how long it is
+	// let go before the next (ShotDownMs, ShotGapMs).
+	bool Update(UInt32 fresh, UInt32 nowMs, UInt32 downMs = kShotDownMs, UInt32 gapMs = kShotGapMs) {
 		waiting_ = waiting_ + fresh < kShotsWaiting ? waiting_ + fresh : kShotsWaiting;
 		if (down_ && nowMs - since_ >= downMs) {
 			down_ = false;
 			since_ = nowMs;
-		} else if (!down_ && waiting_ != 0 && (!pressed_ || nowMs - since_ >= kShotGapMs)) {
+		} else if (!down_ && waiting_ != 0 && (!pressed_ || nowMs - since_ >= gapMs)) {
 			down_ = true;
 			pressed_ = true;
 			since_ = nowMs;
 			--waiting_;
 		}
-		if (!down_ && waiting_ == 0 && pressed_ && nowMs - since_ >= kShotGapMs) {
+		if (!down_ && waiting_ == 0 && pressed_ && nowMs - since_ >= gapMs) {
 			pressed_ = false;  // long let go: the next shot's press comes at once
 		}
 		return down_;
@@ -155,7 +167,8 @@ public:
 		if (reloading_ && nowMs - reloadBegan_ >= kPulseMs) {
 			reloading_ = false;
 		}
-		return (trigger_.Update(fresh, nowMs, ShotDownMs(gun->kind)) ? GunKeyBit(pad::kRightTrigger) : 0) |
+		const bool pulled = trigger_.Update(fresh, nowMs, ShotDownMs(gun->kind), ShotGapMs(gun->kind));
+		return (pulled ? GunKeyBit(pad::kRightTrigger) : 0) |
 		       (reloading_ ? GunKeyBit(pad::kRightStick) : 0);
 	}
 	// The game's trigger is down for a shot, or a shot waits for its press.

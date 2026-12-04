@@ -52,6 +52,9 @@ void GunAmmo(UInt32 kind, const AmmoCounts& counts);
 // The guns the game carries a weapon for (vr/Armoury.h, GunsCarried): those
 // the runtime's hands get while its own body is wanted.
 void NoteGunsCarried(UInt32 guns);
+// How the game's weapon for gun `kind` fires (blvr_chasm_gun_fire); nothing
+// where it is not known.
+void GunFire(UInt32 kind, const FireTold& fire);
 
 // What the player's hands ask for in the newest frame taken, and the turning
 // the runtime asks for so far. False before the runtime acknowledged the game.

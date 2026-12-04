@@ -1,0 +1,245 @@
+# The emulated headset's script for the long gun in the hand (docs/status.md): in first
+# person the right hand takes the long gun from over the right shoulder, the left takes
+# its foregrip, three shots, the trigger held a second, a reload by hand, two shots.
+# The pistol and the menu: mission-fixes.toml and the run of 2026-12-04, 09:56.
+#
+#   tools\blvr-run-win.py --chasm <release folder> --chasm-script tools\chasm\mission-long-gun.toml ...
+#
+# The keys into the mission as for mission-look.toml, F8 at 400 (first person: about 410
+# of the script's clock) and --seconds 450.
+#
+# A hand's place is [right, up, forward] in metres from the head. The long gun's holster
+# (READ: the framework's rig/zones.rs and its test rifles_go_on_the_back_over_the_shoulder,
+# for eyes at 1.70 m): over the right shoulder, behind the head, about [0.18, -0.08, -0.15].
+# The long gun's foregrip is 40 cm ahead of its grip along the barrel (chasm/src/gun.rs).
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+
+# A few steps forward, still in third person.
+[[key]]
+t = 403
+left = { stick = [0, 0] }
+[[key]]
+t = 403.01
+left = { stick = [0, 1] }
+[[key]]
+t = 405.5
+left = { stick = [0, 1] }
+[[key]]
+t = 405.51
+left = { stick = [0, 0] }
+
+# First person: the right hand over the shoulder, closed - the long gun.
+[[key]]
+t = 413
+right = { pos = [0.25, -0.3, 0.3], yaw = 0, pitch = 0, squeeze = 0, trigger = 0 }
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
+[[key]]
+t = 414.5
+right = { pos = [0.18, -0.08, -0.15] }
+[[key]]
+t = 415.5
+right = { squeeze = 0 }
+[[key]]
+t = 415.52
+right = { squeeze = 1 }
+[[key]]
+t = 416
+right = { pos = [0.18, -0.08, -0.15] }
+[[key]]
+t = 417.5
+right = { pos = [0.15, -0.25, 0.40] }
+
+[[capture]]
+t = 418
+name = "long-gun-drawn"
+
+# The left hand on the foregrip.
+[[key]]
+t = 418.5
+left = { pos = [-0.2, -0.55, 0.25] }
+[[key]]
+t = 419.5
+left = { pos = [0.15, -0.23, 0.80] }
+[[key]]
+t = 420
+left = { squeeze = 0 }
+[[key]]
+t = 420.02
+left = { squeeze = 1 }
+
+[[capture]]
+t = 421
+name = "long-gun-in-both-hands"
+
+# Three shots, once the game has swapped (its animation).
+[[key]]
+t = 423
+right = { trigger = 0 }
+[[key]]
+t = 423.02
+right = { trigger = 1 }
+[[key]]
+t = 423.2
+right = { trigger = 1 }
+[[key]]
+t = 423.22
+right = { trigger = 0 }
+[[key]]
+t = 423.8
+right = { trigger = 0 }
+[[key]]
+t = 423.82
+right = { trigger = 1 }
+[[key]]
+t = 424
+right = { trigger = 1 }
+[[key]]
+t = 424.02
+right = { trigger = 0 }
+[[key]]
+t = 424.6
+right = { trigger = 0 }
+[[key]]
+t = 424.62
+right = { trigger = 1 }
+[[key]]
+t = 424.8
+right = { trigger = 1 }
+[[key]]
+t = 424.82
+right = { trigger = 0 }
+
+[[capture]]
+t = 425.5
+name = "after-the-long-gun-shots"
+
+# The trigger held a second: the game's long gun fires on while held, the runtime's at
+# the game's rate.
+[[key]]
+t = 426
+right = { trigger = 0 }
+[[key]]
+t = 426.02
+right = { trigger = 1 }
+[[key]]
+t = 427
+right = { trigger = 1 }
+[[key]]
+t = 427.02
+right = { trigger = 0 }
+
+[[capture]]
+t = 427.5
+name = "after-the-burst"
+
+# A reload by hand: the left hand off the foregrip, the magazine out with A, a fresh one
+# from the belt's pouch, up into the long gun's well (40 cm ahead of the grip's 15:
+# about [0.15, -0.31, 0.55] with the gun held at [0.15, -0.25, 0.40]).
+[[key]]
+t = 428
+left = { squeeze = 1 }
+[[key]]
+t = 428.02
+left = { squeeze = 0 }
+[[key]]
+t = 428.5
+right = { a = false }
+[[key]]
+t = 428.51
+right = { a = true }
+[[key]]
+t = 428.75
+right = { a = false }
+[[key]]
+t = 429
+left = { pos = [0.15, -0.23, 0.80] }
+[[key]]
+t = 430
+left = { pos = [-0.2, -0.55, 0.25] }
+[[key]]
+t = 431
+left = { pos = [-0.10, -0.50, 0.13] }
+
+[[capture]]
+t = 431.3
+name = "long-gun-pouches"
+
+[[key]]
+t = 431.6
+left = { squeeze = 0 }
+[[key]]
+t = 431.62
+left = { squeeze = 1 }
+[[key]]
+t = 432
+left = { pos = [-0.10, -0.50, 0.13], pitch = 0 }
+head = { yaw = 0, pitch = 0 }
+[[key]]
+t = 433.5
+left = { pos = [0.15, -0.62, 0.55], pitch = 90 }
+head = { yaw = 0, pitch = -35 }
+
+[[capture]]
+t = 434
+name = "long-gun-magazine-in-the-hand"
+
+[[key]]
+t = 434.5
+left = { pos = [0.15, -0.62, 0.55] }
+[[key]]
+t = 436.5
+left = { pos = [0.15, -0.38, 0.55] }
+
+[[capture]]
+t = 437
+name = "long-gun-magazine-seated"
+
+[[key]]
+t = 437.5
+left = { squeeze = 1 }
+[[key]]
+t = 437.52
+left = { squeeze = 0 }
+[[key]]
+t = 438
+left = { pos = [0.15, -0.38, 0.55], pitch = 90 }
+head = { yaw = 0, pitch = -35 }
+[[key]]
+t = 439
+left = { pos = [-0.2, -0.55, 0.25], pitch = 0 }
+head = { yaw = 0, pitch = 0 }
+
+# Two shots once the game's reload is over.
+[[key]]
+t = 442
+right = { trigger = 0 }
+[[key]]
+t = 442.02
+right = { trigger = 1 }
+[[key]]
+t = 442.1
+right = { trigger = 1 }
+[[key]]
+t = 442.12
+right = { trigger = 0 }
+[[key]]
+t = 443
+right = { trigger = 0 }
+[[key]]
+t = 443.02
+right = { trigger = 1 }
+[[key]]
+t = 443.1
+right = { trigger = 1 }
+[[key]]
+t = 443.12
+right = { trigger = 0 }
+
+[[capture]]
+t = 444
+name = "after-the-reload"

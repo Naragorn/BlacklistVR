@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstring>
+
 #include "core/Types.h"
 #include "game/EngineLayout.h"
 
@@ -139,6 +141,46 @@ bool LoadoutOf(const Memory& memory, UInt32 pawn, Loadout& out) {
 		}
 	}
 	return true;
+}
+
+// How a weapon fires (game/EngineLayout.h, kAmmoFireMode): its holder's mode
+// and the time between its rounds. Nothing read where a word on the way
+// cannot be.
+struct FireHeld {
+	bool read = false;
+	int mode = 0;
+	float shotSeconds = 0.0f;
+};
+
+template <class Memory>
+FireHeld FireOf(const Memory& memory, UInt32 holder) {
+	FireHeld fire;
+	UInt32 mode = 0, data = 0, shot = 0;
+	if (holder == 0 || !memory.Word(holder + game::kAmmoFireMode, mode) || !memory.Word(holder + game::kAmmoData, data) || data == 0 ||
+	    !memory.Word(data + game::kAmmoDataShotTime, shot)) {
+		return fire;
+	}
+	fire.read = true;
+	fire.mode = static_cast<int>(mode & 0xFF);
+	static_assert(sizeof(float) == sizeof(UInt32), "a float is a word");
+	std::memcpy(&fire.shotSeconds, &shot, sizeof(shot));
+	return fire;
+}
+
+// What the runtime is told of it: whether the gun fires on while its trigger
+// is held (mode 2; a burst is a pull for now), and how fast. Not known where
+// nothing was read or the time between rounds is no gun's (20 ms to 2 s).
+struct FireTold {
+	bool known = false;
+	bool automatic = false;
+	float roundsPerSecond = 0.0f;
+};
+
+inline FireTold FireToTell(const FireHeld& fire) {
+	if (!fire.read || !(fire.shotSeconds >= 0.02f && fire.shotSeconds <= 2.0f)) {
+		return {};
+	}
+	return {true, fire.mode == 2, 1.0f / fire.shotSeconds};
 }
 
 // What the runtime is told of what was read, with the clip size the game

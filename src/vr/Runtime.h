@@ -96,6 +96,8 @@ bool RuntimeGun(UInt32 kind, chasm::LinkGun& gun);
 void RuntimeGunAmmo(UInt32 kind, const AmmoCounts& counts);
 // The guns the game carries a weapon for (vr/Armoury.h). Nothing with OpenVR.
 void RuntimeGunsCarried(UInt32 guns);
+// How the game's weapon for gun `kind` fires (vr/GameAmmo.h). Nothing with OpenVR.
+void RuntimeGunFire(UInt32 kind, const FireTold& fire);
 RuntimeKind ActiveRuntime();
 const HeadsetInfo& Headset();
 
