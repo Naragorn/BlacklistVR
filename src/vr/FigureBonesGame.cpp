@@ -12,8 +12,11 @@
 #include "core/Readable.h"
 #include "game/EngineLayout.h"
 #include "vr/ChasmSpace.h"
+#include "vr/DirectWalk.h"
 #include "vr/FigureArms.h"
 #include "vr/FigureBones.h"
+#include "vr/FigureHands.h"
+#include "vr/FigureMoveGame.h"
 #include "vr/GazeHooks.h"
 #include "vr/Runtime.h"
 #include "vr/ViewBase.h"
@@ -34,6 +37,7 @@ float g_scale = 0.0f;
 float g_from = 0.0f;
 float g_until = 0.0f;
 bool g_body = false;  // [VR] FigureBody
+float g_unitsPerMetre = 100.0f;
 
 // One of the figure's arms: its bones, and the runtime's arm to pose it to.
 struct Arm {
@@ -42,6 +46,9 @@ struct Arm {
 	bool known = false;   // its bones were found
 	ArmTarget target;
 	bool aimed = false;   // the runtime's arm is known this tick
+	int fingers[4][3] = {{-1, -1, -1}, {-1, -1, -1}, {-1, -1, -1}, {-1, -1, -1}};  // index .. little, knuckle first
+	float curl[5] = {};   // the runtime's, thumb .. little
+	bool curled = false;  // the runtime gave them this tick
 };
 
 // The model whose bones are changed and how, written on the game's thread,
@@ -56,8 +63,11 @@ bool g_head[kMostBones] = {};
 Arm g_arms[2];  // left, right
 int g_spine = -1;                  // the spine's first bone: the torso turns about it
 bool g_torso[kMostBones] = {};     // and the bones it carries: the chest, the neck, the head, the arms
-// The most the torso is turned from the hips the game's animation keeps.
+// The most the torso is turned from the hips the game's animation keeps,
+// and moved across towards the runtime's shoulders.
 constexpr float kTorsoMostRadians = 1.22f;  // 70 degrees
+constexpr float kTorsoMostMetres = 0.3f;
+float g_weight = 0.0f;  // how far the player poses the torso and arms (vr/FigureArms.h, BlendBones)
 
 // Counted where the bones are worked out, taken by the game's thread.
 volatile LONG g_calls = 0;      // for the figure's model
@@ -127,6 +137,54 @@ void NoteMissed(int side, float missed) {
 
 // After the game has worked the bones out: what the probe and the runtime's
 // body want of them.
+// The torso to the runtime's: moved across to its shoulders, then turned so
+// its shoulders' line is the runtime's. The arms hang on it.
+void PoseTorso(WorldBone* bones) {
+	const Arm& left = g_arms[0];
+	const Arm& right = g_arms[1];
+	if (g_spine < 0 || !left.known || !left.aimed || !right.known || !right.aimed) {
+		return;
+	}
+	MoveBones(bones, g_torso, g_count,
+	          TorsoShift(bones[left.bones.upper].place, bones[right.bones.upper].place, left.target.shoulder, right.target.shoulder,
+	                     kTorsoMostMetres * g_unitsPerMetre));
+	bool turned = false;
+	const Quat torso = TorsoTurn(bones[left.bones.upper].place, bones[right.bones.upper].place, left.target.shoulder,
+	                             right.target.shoulder, kTorsoMostRadians, turned);
+	if (turned) {
+		TurnBones(bones, g_torso, g_count, torso, bones[g_spine].place);
+	}
+}
+
+// Each arm to the runtime's, then its fingers curled as the player's (the
+// thumb stays as the game has it). The palm is on the side of the hand's X
+// (Y x Z) for the right hand, the other for the left: DERIVED from the
+// protocol's reference pose (world.rs, "Body": palms down, the right hand's
+// X down, the left's up).
+void PoseArms(WorldBone* bones) {
+	for (int side = 0; side < 2; ++side) {
+		const Arm& arm = g_arms[side];
+		if (!arm.known || !arm.aimed) {
+			continue;
+		}
+		const ArmPosed posed = PoseArm(bones, g_count, arm.bones, arm.masks, arm.target);
+		if (!posed.posed) {
+			continue;
+		}
+		InterlockedIncrement(&g_armsPosed);
+		NoteMissed(side, posed.missed);
+		if (!arm.curled) {
+			continue;
+		}
+		const game::Vector along = bones[arm.bones.middle].place - bones[arm.bones.hand].place;
+		const game::Vector thumb = bones[arm.bones.index].place - bones[arm.bones.pinky].place;
+		const game::Vector palm = Cross(Normalized(along), Normalized(thumb)) * (side == 1 ? 1.0f : -1.0f);
+		for (int finger = 0; finger < 4; ++finger) {
+			CurlFinger(bones, g_count, arm.fingers[finger], along, thumb, palm, arm.curl[finger + 1]);
+		}
+	}
+}
+
 void ChangeBones(void* model) {
 	WorldBone* bones = Field<WorldBone*>(model, game::kModelWorldBones);
 	if (bones == nullptr) {
@@ -143,31 +201,25 @@ void ChangeBones(void* model) {
 		return;
 	}
 	ScaleMarked(bones, g_head, 0.0f);
-	// The torso first: the arms hang on it.
-	const Arm& left = g_arms[0];
-	const Arm& right = g_arms[1];
-	if (g_spine >= 0 && left.known && left.aimed && right.known && right.aimed) {
-		bool turned = false;
-		const Quat torso = TorsoTurn(bones[left.bones.upper].place, bones[right.bones.upper].place, left.target.shoulder,
-		                             right.target.shoulder, kTorsoMostRadians, turned);
-		if (turned) {
-			TurnBones(bones, g_torso, g_count, torso, bones[g_spine].place);
-		}
-	}
-	for (int side = 0; side < 2; ++side) {
-		const Arm& arm = g_arms[side];
-		if (arm.known && arm.aimed) {
-			const ArmPosed posed = PoseArm(bones, g_count, arm.bones, arm.masks, arm.target);
-			if (posed.posed) {
-				InterlockedIncrement(&g_armsPosed);
-				NoteMissed(side, posed.missed);
+	const float weight = g_weight;
+	if (weight > 0.0f && g_spine >= 0) {
+		// The game's pose of the torso kept for the blend: into a takedown
+		// or a climb and out of it the arms glide.
+		static thread_local WorldBone s_game[kMostBones];
+		for (UInt32 i = 0; i < g_count; ++i) {
+			if (g_torso[i]) {
+				s_game[i] = bones[i];
 			}
 		}
+		PoseTorso(bones);
+		PoseArms(bones);
+		BlendBones(bones, s_game, g_torso, g_count, weight);
 	}
 	NoteSeen(bones);
 }
 
 int __fastcall WorldPoseHook(void* model, void* /*edx*/, float seconds, UInt32* mask) {
+	const bool fresh = model != nullptr && model == g_model && (Field<UInt8>(model, game::kModelFlags) & game::kModelWorldDone) == 0;
 	const int result = g_original(model, seconds, mask);
 	if (model == nullptr || model != g_model) {
 		return result;
@@ -179,7 +231,9 @@ int __fastcall WorldPoseHook(void* model, void* /*edx*/, float seconds, UInt32* 
 		InterlockedIncrement(&g_busy);
 		return result;
 	}
-	if (model == g_model && (Field<UInt8>(model, game::kModelFlags) & game::kModelWorldDone) != 0) {
+	// Only where the bones were just worked out anew: a call that found them
+	// done returned at once, and they carry this frame's changes already.
+	if (model == g_model && fresh && (Field<UInt8>(model, game::kModelFlags) & game::kModelWorldDone) != 0) {
 		ChangeBones(model);
 	}
 	ReleaseSRWLockShared(&g_lock);
@@ -272,6 +326,14 @@ bool ArmOf(const Skeleton& s, const char* side, Arm& arm) {
 	SubtreeOf(s.parents, s.count, b.upper, arm.masks.upper);
 	SubtreeOf(s.parents, s.count, b.fore, arm.masks.fore);
 	SubtreeOf(s.parents, s.count, b.hand, arm.masks.hand);
+	for (int finger = 0; finger < 4; ++finger) {
+		const char* const joints[3] = {"", "1", "2"};
+		for (int j = 0; j < 3; ++j) {
+			char part[16];
+			std::snprintf(part, sizeof(part), "Finger%d%s", finger + 1, joints[j]);
+			arm.fingers[finger][j] = find(part);
+		}
+	}
 	return arm.known;
 }
 
@@ -358,6 +420,11 @@ void FollowEyes(void* figure, bool posed, double now) {
 	g_eyes.Step(g_eyesSeen, seconds);
 }
 
+// The yaw the figure faces: the runtime's hips', in the engine's space
+// (vr/DirectWalk.h, FacingYaw). The game's thread's.
+SInt32 g_facing = 0;
+bool g_facingKnown = false;
+
 // Each tick: the runtime's arms for the figure's, and whether it is posed.
 void AimArms(bool posed) {
 	chasm::LinkBody body;
@@ -366,6 +433,9 @@ void AimArms(bool posed) {
 	if (given && TrackingInEngineNow(chasm::FromLink(body.joints[chasm::joint::kHead]), head)) {
 		g_runtimeHead = head.location;
 	}
+	EngineAxes hips;
+	g_facingKnown = given && TrackingInEngineNow(chasm::FromLink(body.joints[chasm::joint::kHips]), hips) &&
+	                FacingYaw(hips.forward, g_facing);
 	ArmTarget left, right;
 	const bool leftAimed = given && AimOf(body, chasm::joint::kLeftUpperArm, chasm::joint::kLeftLowerArm, chasm::joint::kLeftHand, left);
 	const bool rightAimed =
@@ -379,6 +449,12 @@ void AimArms(bool posed) {
 		g_arms[0].aimed = leftAimed;
 		g_arms[1].target = right;
 		g_arms[1].aimed = rightAimed;
+		for (int side = 0; side < 2; ++side) {
+			g_arms[side].curled = given;
+			for (int f = 0; f < 5 && given; ++f) {
+				g_arms[side].curl[f] = body.fingers[side].curl[f];
+			}
+		}
 		s_drawn = g_posed;
 		ReleaseSRWLockExclusive(&g_lock);
 	}
@@ -481,6 +557,7 @@ void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sit
 	g_from = settings.boneProbeFrom;
 	g_until = settings.boneProbeUntil;
 	g_body = settings.figureBody;
+	g_unitsPerMetre = settings.worldUnitsPerMetre;
 	if (g_wanted[0] != '\0') {
 		BLVR_LOG("Bones: the probe is set - bone \"%s\" and those under it get the scale %.3f from second %.0f%s%.0f", g_wanted,
 		         g_scale, g_from, g_until > 0.0f ? " to " : "", g_until);
@@ -491,6 +568,11 @@ void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sit
 }
 
 bool FigureEyesNow(game::Vector& eyes) { return g_body && g_eyes.Known(eyes); }
+
+bool FigureFacingNow(SInt32& yaw) {
+	yaw = g_facing;
+	return g_body && g_facingKnown;
+}
 
 void UpdateFigureBones(void* figure, bool posed) {
 	if (g_original == nullptr) {
@@ -517,6 +599,17 @@ void UpdateFigureBones(void* figure, bool posed) {
 	if (g_body) {
 		AimArms(posed);
 		FollowEyes(figure, posed, now);
+		// The player poses torso and arms while the figure walks; in a
+		// takedown, a climb, cover, the game's animation shows, glided into.
+		static double s_last = now;
+		const bool player = posed && PlayerPoses(FigureMoveNow(figure));
+		g_weight = BlendWeightStep(g_weight, player, static_cast<float>(now - s_last));
+		s_last = now;
+		static bool s_player = false;
+		if (player != s_player) {
+			s_player = player;
+			BLVR_LOG("Body: %s", player ? "the player poses the torso and the arms" : "the game's animation poses the torso and the arms");
+		}
 	}
 	SayCounts(now);
 }

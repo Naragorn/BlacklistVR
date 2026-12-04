@@ -188,6 +188,52 @@ void TorsoPosed() {
 	Check(Near(bones[1].place, Vector{-20, 0, 0}) && Near(bones[3].place, Vector{-20, -55, 0}), "the spine turned: the arm on it goes along");
 }
 
+void Shift() {
+	std::printf("The torso moved to the runtime's shoulders\n");
+	const Vector samLeft{0, 20, 150}, samRight{0, -20, 150};
+	Vector d = TorsoShift(samLeft, samRight, Vector{10, 25, 170}, Vector{10, -15, 170}, 30.0f);
+	Check(Near(d, Vector{10, 5, 0}), "the middle of the shoulders to the runtime's, across only - the height stays the game's");
+	d = TorsoShift(samLeft, samRight, Vector{80, 0, 150}, Vector{80, -40, 150}, 30.0f);
+	Check(Near(Length(d), 30.0f) && d.x > 0.0f && Near(d.z, 0.0f), "no further than the most it may");
+	WorldBone bones[3];
+	bones[0].place = {1, 2, 3};
+	bones[1].place = {4, 5, 6};
+	const bool marked[3] = {true, false, true};
+	MoveBones(bones, marked, 3, Vector{10, 0, -1});
+	Check(Near(bones[0].place, Vector{11, 2, 2}) && Near(bones[1].place, Vector{4, 5, 6}) && Near(bones[2].place, Vector{10, 0, -1}),
+	      "the marked bones moved, the others not");
+}
+
+void Blend() {
+	std::printf("From the game's pose to the player's and back\n");
+	WorldBone game[2], posed[2];
+	game[0].place = {0, 0, 0};
+	posed[0].place = {10, 0, 0};
+	posed[0].turn = OfColumns(kY, Vector{-1, 0, 0}, kZ);
+	game[1].place = {5, 5, 5};
+	posed[1].place = {7, 7, 7};
+	const bool marked[2] = {true, false};
+	WorldBone half[2] = {posed[0], posed[1]};
+	BlendBones(half, game, marked, 2, 0.5f);
+	Check(Near(half[0].place, Vector{5, 0, 0}), "half way: the place half way");
+	const Vector x = Rotate(half[0].turn, kX);
+	Check(Near(Length(x), 1.0f) && Near(x.x, x.y, 0.01f), "and the turn half way (an eighth about z)");
+	Check(Near(half[1].place, Vector{7, 7, 7}), "a bone not marked keeps what it has");
+	WorldBone all[2] = {posed[0], posed[1]};
+	BlendBones(all, game, marked, 2, 1.0f);
+	Check(Near(all[0].place, Vector{10, 0, 0}), "all the way: the player's");
+	WorldBone none[2] = {posed[0], posed[1]};
+	BlendBones(none, game, marked, 2, 0.0f);
+	Check(Near(none[0].place, Vector{0, 0, 0}) && Near(none[0].turn.w, 1.0f), "none of the way: the game's");
+	float weight = 0.0f;
+	weight = BlendWeightStep(weight, true, 0.1f);
+	Check(Near(weight, 0.4f), "towards the player's: a quarter second to all");
+	weight = BlendWeightStep(weight, true, 1.0f);
+	Check(Near(weight, 1.0f), "and no further");
+	weight = BlendWeightStep(weight, false, 0.125f);
+	Check(Near(weight, 0.5f) && Near(BlendWeightStep(0.0f, false, 1.0f), 0.0f), "back the same way, and no further");
+}
+
 }  // namespace
 
 int main() {
@@ -198,6 +244,8 @@ int main() {
 	OutOfReach();
 	Torso();
 	TorsoPosed();
+	Shift();
+	Blend();
 	std::printf(g_failed == 0 ? "all passed\n" : "%d failed\n", g_failed);
 	return g_failed == 0 ? 0 : 1;
 }

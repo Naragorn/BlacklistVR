@@ -45,7 +45,7 @@ pub use gun::{GUN_NONE, GUN_PISTOL, GUN_RIFLE, GunState};
 use gun::{Fire, GUNS, GameAmmo, GunMemory, Write, Written};
 
 /// Changes whenever a structure or a function below does: the plugin refuses another.
-pub const ABI: u32 = 8;
+pub const ABI: u32 = 9;
 
 /// The runtime's frame, as [`blvr_chasm_frame`] gives it.
 #[repr(C)]
@@ -112,6 +112,9 @@ pub struct Body {
     pub eye_height: f32,
     pub scale: f32,
     pub joints: [Pose; rustvr_protocol::JOINT_COUNT],
+    /// Each hand's fingers, left then right: how far each is closed (thumb, index, middle, ring,
+    /// pinky; 0 open .. 1 closed) and how far they are spread.
+    pub fingers: [rustvr_protocol::Fingers; 2],
 }
 
 pub fn body_of(rt: &rustvr_protocol::RtBody) -> Body {
@@ -122,6 +125,7 @@ pub fn body_of(rt: &rustvr_protocol::RtBody) -> Body {
         eye_height: rt.eye_height,
         scale: rt.scale,
         joints: rt.joints,
+        fingers: rt.fingers,
     }
 }
 
@@ -746,6 +750,9 @@ mod tests {
         assert_eq!(body.joints.len(), 22, "the protocol's 22 joints");
         assert_eq!(body.joints[13].pos[0], 13.0, "each in its place: the right hand the 14th");
         assert_eq!(body.joints[21].valid, 1);
+        let mut rt2 = rt;
+        rt2.fingers[1].curl = [0.1, 0.2, 0.3, 0.4, 0.5];
+        assert_eq!(body_of(&rt2).fingers[1].curl[4], 0.5, "the right hand's fingers, the little one last");
     }
 
     #[test]

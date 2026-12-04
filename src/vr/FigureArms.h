@@ -3,6 +3,7 @@
 #include "core/Types.h"
 #include "vr/BoneMath.h"
 #include "vr/FigureBones.h"
+#include "vr/FigureMove.h"
 
 namespace blvr::vr {
 
@@ -119,6 +120,67 @@ inline Quat TorsoTurn(game::Vector figureLeft, game::Vector figureRight, game::V
 	angle = angle > mostRadians ? mostRadians : angle < -mostRadians ? -mostRadians : angle;
 	return {0.0f, 0.0f, std::sin(angle * 0.5f), std::cos(angle * 0.5f)};
 }
+
+// How far the torso is moved across so its shoulders' middle comes to the
+// runtime's: the arms then reach the player's hands - the figure's shoulders
+// stood 20 to 45 cm from the runtime's (MEASURED, the player's game of
+// 2026-12-04 14:24). Across only, at most `mostUnits`: the height of the
+// shoulders stays the game's (its crouch, its stance), and the waist above
+// hips the game keeps stretches no further than that.
+inline game::Vector TorsoShift(game::Vector figureLeft, game::Vector figureRight, game::Vector runtimeLeft, game::Vector runtimeRight,
+                               float mostUnits) {
+	game::Vector shift = (runtimeLeft + runtimeRight) * 0.5f - (figureLeft + figureRight) * 0.5f;
+	shift.z = 0.0f;
+	const float length = Length(shift);
+	return length > mostUnits && length > 1e-6f ? shift * (mostUnits / length) : shift;
+}
+
+inline void MoveBones(WorldBone* bones, const bool* marked, UInt32 count, game::Vector by) {
+	for (UInt32 i = 0; i < count; ++i) {
+		if (marked[i]) {
+			bones[i].place = bones[i].place + by;
+		}
+	}
+}
+
+// Between the game's pose (`game`, the marked bones as the game had them)
+// and the one posed here (`bones`): `weight` 0 the game's, 1 the player's.
+// A change of who poses the figure - into a takedown, out of a climb - so
+// glides instead of jumping.
+inline void BlendBones(WorldBone* bones, const WorldBone* game, const bool* marked, UInt32 count, float weight) {
+	if (weight >= 1.0f) {
+		return;
+	}
+	const float w = weight < 0.0f ? 0.0f : weight;
+	for (UInt32 i = 0; i < count; ++i) {
+		if (!marked[i]) {
+			continue;
+		}
+		const WorldBone& from = game[i];
+		WorldBone& to = bones[i];
+		to.place = from.place + (to.place - from.place) * w;
+		Quat a = from.turn, b = to.turn;
+		if (a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0.0f) {
+			b = {-b.x, -b.y, -b.z, -b.w};
+		}
+		to.turn = NormalizedTurn({a.x + (b.x - a.x) * w, a.y + (b.y - a.y) * w, a.z + (b.z - a.z) * w, a.w + (b.w - a.w) * w});
+	}
+}
+
+// The blend's weight a step on: towards 1 while the player poses the figure,
+// towards 0 while the game does, a quarter second all the way.
+constexpr float kBlendSeconds = 0.25f;
+
+inline float BlendWeightStep(float weight, bool player, float seconds) {
+	const float step = seconds > 0.0f ? seconds / kBlendSeconds : 0.0f;
+	const float next = player ? weight + step : weight - step;
+	return next < 0.0f ? 0.0f : next > 1.0f ? 1.0f : next;
+}
+
+// Whether the player poses the figure's torso and arms in this state: while
+// it walks. In cover, climbing, hand to hand, marking and executing, using
+// things, the game's animation shows - Sam's own arms taking a guard down.
+inline bool PlayerPoses(Move move) { return move == Move::Moving; }
 
 // Poses the arm. Nothing is changed where a bone is not there or the
 // runtime's hand has no frame.

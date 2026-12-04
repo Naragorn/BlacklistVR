@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "core/Types.h"
 #include "game/EngineTypes.h"
 #include "vr/FigureMove.h"
 
@@ -43,6 +44,23 @@ inline game::Vector DirectVelocity(const game::Vector& gameVelocity, float dirX,
 	}
 	const float speed = (share > 1.0f ? 1.0f : share) * fullSpeed;
 	return {dirX / length * speed, dirY / length * speed, gameVelocity.z};
+}
+
+// The engine's yaw of a way across (0 along x, 16384 along y, a whole turn
+// 65536), up and down left out.
+inline SInt32 YawOfForward(const game::Vector& forward) {
+	const float radians = std::atan2(forward.y, forward.x);
+	return static_cast<SInt32>(std::lround(radians * (65536.0f / 6.28318531f))) & 0xFFFF;
+}
+
+// The yaw the figure faces for a forward of the player's body (the runtime's
+// hips, in the engine's space); false where it has no way across.
+inline bool FacingYaw(const game::Vector& forward, SInt32& yaw) {
+	if (forward.x * forward.x + forward.y * forward.y < 1e-6f) {
+		return false;
+	}
+	yaw = YawOfForward(forward);
+	return true;
 }
 
 }  // namespace blvr::vr

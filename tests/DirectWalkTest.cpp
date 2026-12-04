@@ -48,11 +48,23 @@ void How() {
 	Check(Near(v.x, 0.0f) && Near(v.y, 0.0f), "no direction: standing");
 }
 
+void Facing() {
+	std::printf("Where the figure faces\n");
+	Check(YawOfForward(game::Vector{1, 0, 0}) == 0 && YawOfForward(game::Vector{0, 1, 0}) == 16384,
+	      "along x: 0; along y: a quarter turn, the engine's way");
+	Check(YawOfForward(game::Vector{-1, 0, 0}) == 32768 && YawOfForward(game::Vector{0, -1, 0}) == 49152, "behind, and to the left");
+	Check(YawOfForward(game::Vector{2, 2, 9}) == 8192, "up and down do not count");
+	SInt32 yaw = 0;
+	Check(!FacingYaw(game::Vector{0, 0, 1}, yaw), "straight up: no way to face");
+	Check(FacingYaw(game::Vector{0, 3, 0}, yaw) && yaw == 16384, "a way across: faced");
+}
+
 }  // namespace
 
 int main() {
 	When();
 	How();
+	Facing();
 	std::printf(g_failed == 0 ? "all passed\n" : "%d failed\n", g_failed);
 	return g_failed == 0 ? 0 : 1;
 }

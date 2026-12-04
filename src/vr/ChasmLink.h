@@ -12,7 +12,7 @@ namespace blvr::vr::chasm {
 // vr/ChasmSpace.h turns it into the plugin's own.
 
 // Changes with the interface; another one is refused.
-constexpr UInt32 kAbi = 8;
+constexpr UInt32 kAbi = 9;
 
 struct LinkPose {
 	float pos[3] = {0.0f, 0.0f, 0.0f};
@@ -195,6 +195,14 @@ constexpr UInt32 kHips = 0, kSpine = 1, kChest = 2, kUpperChest = 3, kNeck = 4, 
 }  // namespace joint
 constexpr UInt32 kBodyValid = 1;  // the protocol's BODY_VALID
 
+// A hand's fingers (the protocol's Fingers): how far each is closed, thumb,
+// index, middle, ring, pinky, 0 open .. 1 closed; how far they are spread.
+struct LinkFingers {
+	float curl[5] = {};
+	float splay = 0.0f;
+	float pad[2] = {};
+};
+
 struct LinkBody {
 	UInt64 frameIndex = 0;
 	UInt32 flags = 0;
@@ -202,8 +210,9 @@ struct LinkBody {
 	float eyeHeight = 0.0f;
 	float scale = 0.0f;
 	LinkPose joints[kJointCount];
+	LinkFingers fingers[2];  // left, right
 };
-static_assert(sizeof(LinkBody) == 24 + 32 * kJointCount, "blvr_chasm.dll's account of the body");
+static_assert(sizeof(LinkBody) == 24 + 32 * kJointCount + 64, "blvr_chasm.dll's account of the body");
 
 // The library's functions (cdecl), as it exports them.
 using LogFn = void(__cdecl*)(const char*);

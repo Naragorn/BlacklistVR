@@ -9,6 +9,7 @@
 #include "core/TapStub.h"
 #include "game/EngineLayout.h"
 #include "vr/DirectWalk.h"
+#include "vr/FigureBonesGame.h"
 #include "vr/FigureMoveGame.h"
 
 namespace blvr::vr {
@@ -24,6 +25,7 @@ bool g_tapped = false;
 void* volatile g_pawn = nullptr;        // the figure walked so, or null: the game's own walk
 void* volatile g_controller = nullptr;  // its controller, whose MoveDirection took the stick
 volatile float g_fullSpeed = 0.0f;      // engine units a second
+volatile LONG g_facing = -1;            // the yaw the figure is turned to as it walks; -1: its own turn
 
 // For the log: the last velocity the game set and the one put in its place,
 // and how often.
@@ -50,6 +52,13 @@ void __cdecl RootVelocityTap(mem::TapContext* context) {
 	g_put = put;
 	g_share = share;
 	velocity = put;
+	// Facing where the player's body faces, at once: the animation's turn
+	// towards the way it walks (its root's turn, applied just before, at
+	// 0x009B2A06) is not waited for.
+	const LONG facing = g_facing;
+	if (facing >= 0) {
+		Field<game::Rotator>(pawn, game::kActorRotation).yaw = facing;
+	}
 	InterlockedIncrement(&g_puts);
 }
 
@@ -98,6 +107,8 @@ void UpdateDirectWalk(const Settings& settings, bool follows, void* figure, void
 	const bool active = walks && figure != nullptr && controller != nullptr &&
 	                    mem::Readable(controller, game::kControllerMoveShare + sizeof(float));
 	g_fullSpeed = settings.directWalkSpeed * settings.worldUnitsPerMetre;
+	SInt32 yaw = 0;
+	g_facing = active && FigureFacingNow(yaw) ? yaw : -1;
 	g_controller = active ? controller : nullptr;
 	g_pawn = active ? figure : nullptr;
 	SayWalk(active);

@@ -30,4 +30,9 @@ void UpdateFigureBones(void* figure, bool posed);
 // otherwise.
 bool FigureEyesNow(game::Vector& eyes);
 
+// While the figure is posed: the yaw the player's body faces (the runtime's
+// hips), the engine's units - the figure is turned to it as it walks
+// (vr/DirectWalkGame.h). False otherwise.
+bool FigureFacingNow(SInt32& yaw);
+
 }  // namespace blvr::vr
