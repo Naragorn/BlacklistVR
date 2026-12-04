@@ -688,6 +688,28 @@ it. Three answers, none run yet:
   controller's +578h is the world direction, whether the animation's root then pulls
   the pawn back next frame, how the legs look.
 
+**The player's list of seven (2026-12-04), built:** all trials, off by default, the
+switches in `[VR]`; each with a pure header and its test (C++ 57, the link's 27).
+
+| # | What | Switch | Seen in a run |
+| --- | --- | --- | --- |
+| 1 | The game's animation in a takedown, a climb, cover: the player poses torso and arms only while Sam walks, glided over 0.25 s | FigureBody | the switch "the player poses the torso and the arms" in first person |
+| 2 | Sam faces where the player's hips face as he walks | DirectWalk | not: the emulated stick walked nothing |
+| 3 | Fingers 1 to 4 curl as the player's (the link's interface 9) | FigureBody | not seen |
+| 4 | The torso moved (at most 0.3 m) and turned (at most 70 degrees) to the runtime's shoulders | FigureBody, FigureTorso | posed; see below |
+| 5 | The interface in pieces at the gun and the wrist (the link's interface 10) | HudPieces | 5 pieces handed over; of the interface only the objective seen |
+| 6 | Leaning on a wall takes cover through the game's own cover probe | LeanCover | not: no wall where Sam starts |
+| 7 | A strike at a guard knocks it out the game's way, no takedown | PunchKnockOut | not: no guard where Sam starts |
+
+Runs `win-chasm-walk` of 15:41 and 21:35 (all on): in first person a large dark
+surface with a stretched woven pattern covers the bottom of the view, in both - also
+after the view was put at Sam's eyes and the whole figure drawn under it (21:35: the
+eyes 15 and 14 units from his place, 28 over it - he crouches). GUESSED: the jacket's
+lower part, weighted to bones that hang on the hips, stretched between the hips the game
+keeps and the torso moved and turned (item 4); `FigureTorso=0` tells. The emulated
+left stick reached the game in third person before (run of 09:31) but not in these
+first-person runs; not known why. The player's own headset is the test for all of it.
+
 **Not measured, not seen:**
 
 - A real headset, and SteamVR's or any other real OpenXR runtime.

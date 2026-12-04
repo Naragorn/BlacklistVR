@@ -70,6 +70,10 @@ struct Settings {
 	// posed by the runtime's body (vr/FigureBonesGame.h): without its head,
 	// its arms to the player's hands; the runtime draws no body of its own.
 	bool figureBody = false;
+	// With FigureBody: 1 - the torso is moved and turned to the player's
+	// (vr/FigureArms.h, TorsoShift, TorsoTurn); 0 - the game's torso, the
+	// arms alone posed. To tell the two apart in the headset.
+	bool figureTorso = true;
 	// In first person on the Chasm runtime, a trial: 1 - the stick walks the
 	// figure at once, at the stick's share of DirectWalkSpeed (metres a
 	// second), while it walks (vr/DirectWalk.h); its animation's start, stop

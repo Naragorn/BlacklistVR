@@ -37,6 +37,7 @@ float g_scale = 0.0f;
 float g_from = 0.0f;
 float g_until = 0.0f;
 bool g_body = false;  // [VR] FigureBody
+bool g_torsoOn = true;  // [VR] FigureTorso
 float g_unitsPerMetre = 100.0f;
 
 // One of the figure's arms: its bones, and the runtime's arm to pose it to.
@@ -156,7 +157,7 @@ void BodyUnderView(void* model, WorldBone* bones) {
 void PoseTorso(WorldBone* bones) {
 	const Arm& left = g_arms[0];
 	const Arm& right = g_arms[1];
-	if (g_spine < 0 || !left.known || !left.aimed || !right.known || !right.aimed) {
+	if (!g_torsoOn || g_spine < 0 || !left.known || !left.aimed || !right.known || !right.aimed) {
 		return;
 	}
 	MoveBones(bones, g_torso, g_count,
@@ -573,6 +574,7 @@ void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sit
 	g_from = settings.boneProbeFrom;
 	g_until = settings.boneProbeUntil;
 	g_body = settings.figureBody;
+	g_torsoOn = settings.figureTorso;
 	g_unitsPerMetre = settings.worldUnitsPerMetre;
 	if (g_wanted[0] != '\0') {
 		BLVR_LOG("Bones: the probe is set - bone \"%s\" and those under it get the scale %.3f from second %.0f%s%.0f", g_wanted,
