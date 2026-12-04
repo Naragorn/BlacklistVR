@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Settings.h"
+#include "game/EngineTypes.h"
 #include "game/GameImage.h"
 #include "game/Sites.h"
 
@@ -23,5 +24,10 @@ void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sit
 // with its arms to the player's hands (vr/FigureArms.h), and the runtime
 // draws no body of its own.
 void UpdateFigureBones(void* figure, bool posed);
+
+// While the figure is posed: where its eyes are from its place, followed
+// smoothly (vr/ViewBase.h, EyesFollow) - the view stands there. False
+// otherwise.
+bool FigureEyesNow(game::Vector& eyes);
 
 }  // namespace blvr::vr

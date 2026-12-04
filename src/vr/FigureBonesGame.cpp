@@ -16,6 +16,7 @@
 #include "vr/FigureBones.h"
 #include "vr/GazeHooks.h"
 #include "vr/Runtime.h"
+#include "vr/ViewBase.h"
 
 namespace blvr::vr {
 namespace {
@@ -68,11 +69,13 @@ volatile DWORD g_gameThread = 0;
 struct ArmsSeen {
 	game::Vector arm[2][3] = {};
 	game::Vector head{0.0f, 0.0f, 0.0f};
+	game::Vector eyes{0.0f, 0.0f, 0.0f};  // the middle of the eye bones (the head's where they are not found)
 	bool seen = false;
 };
 SRWLOCK g_seenLock = SRWLOCK_INIT;
 ArmsSeen g_seen;
 int g_headBone = -1;
+int g_eyeBones[2] = {-1, -1};  // LeftEye, RightEye
 
 void NoteSeen(const WorldBone* bones) {
 	ArmsSeen seen;
@@ -86,6 +89,10 @@ void NoteSeen(const WorldBone* bones) {
 	}
 	if (g_headBone >= 0 && static_cast<UInt32>(g_headBone) < g_count) {
 		seen.head = bones[g_headBone].place;
+		seen.eyes = seen.head;
+	}
+	if (g_eyeBones[0] >= 0 && g_eyeBones[1] >= 0) {
+		seen.eyes = (bones[g_eyeBones[0]].place + bones[g_eyeBones[1]].place) * 0.5f;
 	}
 	seen.seen = true;
 	if (TryAcquireSRWLockExclusive(&g_seenLock)) {
@@ -268,6 +275,8 @@ void TakeModel(void* model) {
 	const bool right = read && g_body && ArmOf(s, "Right", g_arms[1]);
 	g_model = marked != 0 || headBones != 0 ? model : nullptr;
 	g_headBone = head;
+	g_eyeBones[0] = read ? BoneNamed(s.named, s.count, "LeftEye") : -1;
+	g_eyeBones[1] = read ? BoneNamed(s.named, s.count, "RightEye") : -1;
 	ReleaseSRWLockExclusive(&g_lock);
 	if (model == nullptr) {
 		return;
@@ -282,8 +291,9 @@ void TakeModel(void* model) {
 		         probed >= 0 ? s.names[probed] : "none", marked, g_scale);
 	}
 	if (g_body) {
-		BLVR_LOG("Body: the figure's head is bone %d, %u bone(s) with it hidden in first person; its left arm %s, its right arm %s", head,
-		         headBones, left ? "found" : "NOT found", right ? "found" : "NOT found");
+		BLVR_LOG("Body: the figure's head is bone %d, %u bone(s) with it hidden in first person; its left arm %s, its right arm %s; "
+		         "its eyes %d and %d",
+		         head, headBones, left ? "found" : "NOT found", right ? "found" : "NOT found", g_eyeBones[0], g_eyeBones[1]);
 	}
 }
 
@@ -304,6 +314,32 @@ bool AimOf(const chasm::LinkBody& body, UInt32 upper, UInt32 lower, UInt32 hand,
 
 // The runtime's head joint in the engine's space, for the log.
 game::Vector g_runtimeHead{0.0f, 0.0f, 0.0f};
+
+// The figure's eyes from its place, followed smoothly (vr/ViewBase.h): where
+// the view stands while it is posed. The game's thread's.
+EyesFollow g_eyes;
+game::Vector g_eyesSeen{0.0f, 0.0f, 0.0f};  // the last seen, unfollowed, for the log
+
+void FollowEyes(void* figure, bool posed, double now) {
+	static double s_last = 0.0;
+	const float seconds = static_cast<float>(now - s_last);
+	s_last = now;
+	ArmsSeen seen;
+	const bool read = posed && TryAcquireSRWLockShared(&g_seenLock);
+	if (read) {
+		seen = g_seen;
+		ReleaseSRWLockShared(&g_seenLock);
+	}
+	if (!posed || figure == nullptr || !Readable(figure, game::kActorLocation + sizeof(game::Vector))) {
+		g_eyes.Forget();
+		return;
+	}
+	if (!read || !seen.seen) {
+		return;  // as followed so far
+	}
+	g_eyesSeen = seen.eyes - Field<game::Vector>(figure, game::kActorLocation);
+	g_eyes.Step(g_eyesSeen, seconds);
+}
 
 // Each tick: the runtime's arms for the figure's, and whether it is posed.
 void AimArms(bool posed) {
@@ -360,6 +396,11 @@ void SaySeen() {
 	}
 	Say("the runtime's head", g_runtimeHead);
 	Say("the figure's head bone", seen.head);
+	game::Vector followed;
+	if (g_eyes.Known(followed)) {
+		Say("the figure's eyes from its place", g_eyesSeen);
+		Say("the view from its place", followed);
+	}
 	const char* const sides[2] = {"left", "right"};
 	const char* const joints[3] = {"shoulder", "elbow", "wrist"};
 	for (int side = 0; side < 2; ++side) {
@@ -432,6 +473,8 @@ void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sit
 	}
 }
 
+bool FigureEyesNow(game::Vector& eyes) { return g_body && g_eyes.Known(eyes); }
+
 void UpdateFigureBones(void* figure, bool posed) {
 	if (g_original == nullptr) {
 		return;
@@ -456,6 +499,7 @@ void UpdateFigureBones(void* figure, bool posed) {
 	}
 	if (g_body) {
 		AimArms(posed);
+		FollowEyes(figure, posed, now);
 	}
 	SayCounts(now);
 }

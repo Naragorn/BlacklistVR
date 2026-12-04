@@ -659,6 +659,14 @@ view the inside of his collar shows: the view stands 0.5 m over the figure's mid
 the samples - the eyes are in his neck. Why the emulated headset's runs showed no arm in
 the mission is not known (its hands may have stood out of view).
 
+**Step 3, built, not seen yet: the view at Sam's own eyes.** While the figure is posed,
+the view stands at the middle of its eye bones (LeftEye, RightEye; the head's bone where
+they are not found), taken from its place and followed smoothly - a time constant of a
+quarter second, so a step's bob is mostly left out and a crouch comes through within a
+second (vr/ViewBase.h, EyesFollow and ViewPlace with their tests; vr/FigureBonesGame.cpp,
+FollowEyes). `FirstPersonHeight` and `FirstPersonAhead` are not used then. The log gives
+every 5 s the eyes from the figure's place as seen and as followed. Not run.
+
 **Not measured, not seen:**
 
 - A real headset, and SteamVR's or any other real OpenXR runtime.

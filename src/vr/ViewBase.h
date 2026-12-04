@@ -175,10 +175,56 @@ inline game::Vector ViewBase(const game::Vector& camera, float heading, const ga
 // (FollowsFigure): a shot the game directs is seen from the game's camera, and
 // the view is there and back AT ONCE, as the game itself cuts - two metres
 // glided over in a moment would be a ride.
+//
+// With the figure posed by the runtime's body ([VR] FigureBody) its eyes are
+// known: the middle of its eye bones, worked out by the game
+// (vr/FigureBonesGame.h). The view stands there, followed smoothly
+// (EyesFollow below), and the two numbers above are not used. MEASURED (the
+// player's game of 2026-12-04 14:24, the Paladin's hub, standing): the head's
+// bone 18 to 25 cm above where the 0.5 m put the view - the view stood in the
+// figure's neck and the inside of its collar showed.
 struct HeadView {
 	bool on = false;       // the player switched to it
 	float height = 0.5f;   // metres above the figure's place
 	float ahead = 0.15f;   // metres ahead of that along the camera's heading; behind: negative
+	bool eyesKnown = false;  // the figure's own eyes are known:
+	game::Vector eyes{0.0f, 0.0f, 0.0f};  // where they are from its place, the engine's units
+};
+
+// The figure's eyes from its place, followed smoothly: the animation's sway of
+// the head - a step's bob of some centimetres twice a second - is mostly left
+// out (the camera bobbing is what makes a body's head sickening to ride, the
+// comment above), a change of stance (a crouch, standing up) comes through
+// within a second. A first sample, or a jump of a metre or more (another
+// model, a cut), is taken as it is.
+constexpr float kEyesFollowSeconds = 0.25f;  // the time constant; a 2 Hz bob is cut to some 30 %
+
+class EyesFollow {
+public:
+	void Step(const game::Vector& seen, float seconds, float snapUnits = 100.0f) {
+		const float dx = seen.x - eyes_.x, dy = seen.y - eyes_.y, dz = seen.z - eyes_.z;
+		if (!known_ || dx * dx + dy * dy + dz * dz >= snapUnits * snapUnits) {
+			eyes_ = seen;
+			known_ = true;
+			return;
+		}
+		if (!(seconds > 0.0f)) {
+			return;
+		}
+		const float share = 1.0f - std::exp(-seconds / kEyesFollowSeconds);
+		eyes_ = {eyes_.x + dx * share, eyes_.y + dy * share, eyes_.z + dz * share};
+	}
+	void Forget() { known_ = false; }
+	bool Known(game::Vector& eyes) const {
+		if (known_) {
+			eyes = eyes_;
+		}
+		return known_;
+	}
+
+private:
+	game::Vector eyes_{0.0f, 0.0f, 0.0f};
+	bool known_ = false;
 };
 
 // Whether the view is the head's in this tick.
@@ -199,6 +245,9 @@ inline game::Vector ViewPlace(const game::Vector& camera, float heading, const g
 		return ViewBase(camera, heading, figure, figureKnown, closer, unitsPerMetre);
 	}
 	game::Vector place = figure;
+	if (head.eyesKnown) {
+		return {figure.x + head.eyes.x, figure.y + head.eyes.y, figure.z + head.eyes.z};
+	}
 	place.x += std::cos(heading) * head.ahead * unitsPerMetre;
 	place.y += std::sin(heading) * head.ahead * unitsPerMetre;
 	place.z += head.height * unitsPerMetre;

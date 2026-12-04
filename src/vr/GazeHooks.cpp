@@ -14,6 +14,7 @@
 #include "game/EngineLayout.h"
 #include "game/TickTap.h"
 #include "vr/CameraBlend.h"
+#include "vr/FigureBonesGame.h"
 #include "vr/FigureHide.h"
 #include "vr/GazeAim.h"
 #include "vr/HandGun.h"
@@ -874,7 +875,8 @@ bool TakeDumpKey() { return g_dump.Take(); }
 
 Vector ViewBaseFor(const Vector& cameraLocation, SInt32 cameraYaw) {
 	const CloserView closer{g_settings.cameraDistance, g_settings.cameraHeight, g_closerShare};
-	const HeadView head{g_settings.firstPerson, g_settings.firstPersonHeight, g_settings.firstPersonAhead};
+	HeadView head{g_settings.firstPerson, g_settings.firstPersonHeight, g_settings.firstPersonAhead};
+	head.eyesKnown = head.on && FigureEyesNow(head.eyes);
 	if (!ViewIsCloser(closer) && !head.on) {
 		return cameraLocation;
 	}

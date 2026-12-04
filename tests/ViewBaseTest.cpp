@@ -21,7 +21,7 @@ void Check(bool condition, const char* what) {
 	}
 }
 
-bool Near(float a, float b) { return std::fabs(a - b) < 1e-2f; }
+bool Near(float a, float b, float within = 1e-2f) { return std::fabs(a - b) < within; }
 
 }  // namespace
 
@@ -184,6 +184,49 @@ int main() {
 		Check(!ViewFromHead(head, false, true, camera, figure, 100.0f), "and not in a directed shot");
 		head.on = false;
 		Check(!ViewFromHead(head, true, true, camera, figure, 100.0f), "nor when it is not switched to");
+
+		std::printf("The view at the figure's own eyes\n");
+		head.on = true;
+		head.eyesKnown = true;
+		head.eyes = {30.0f, -5.0f, 68.0f};
+		at = ViewPlace(camera, 0.0f, figure, true, true, head, nearer, 100.0f);
+		Check(Near(at.x, 1030.0f) && Near(at.y, 1995.0f) && Near(at.z, 168.0f),
+		      "the eyes known: there, whatever the height and the hand ahead say");
+		at = ViewPlace(camera, 1.5707963f, figure, true, true, head, nearer, 100.0f);
+		Check(Near(at.x, 1030.0f) && Near(at.y, 1995.0f), "the camera's heading does not turn them: they are the figure's own");
+		nearer.share = 0.0f;
+		at = ViewPlace(camera, 0.0f, figure, true, false, head, nearer, 100.0f);
+		Check(at.x == camera.x && at.z == camera.z, "a shot the game directs: still the game's camera");
+		nearer.share = 1.0f;
+		head.eyesKnown = false;
+		at = ViewPlace(camera, 0.0f, figure, true, true, head, nearer, 100.0f);
+		Check(Near(at.z, 160.0f), "not known: the height and the hand ahead as before");
+	}
+
+	std::printf("The eyes followed smoothly\n");
+	{
+		EyesFollow follow;
+		game::Vector eyes{0.0f, 0.0f, 0.0f};
+		Check(!follow.Known(eyes), "nothing seen yet: not known");
+		follow.Step({10.0f, 0.0f, 60.0f}, 0.011f);
+		Check(follow.Known(eyes) && Near(eyes.z, 60.0f) && Near(eyes.x, 10.0f), "the first seen: taken as it is");
+		follow.Step({10.0f, 0.0f, 63.0f}, 0.011f);
+		follow.Known(eyes);
+		Check(eyes.z > 60.0f && eyes.z < 60.5f, "a bob of 3 cm in a frame: followed by a little only");
+		for (int i = 0; i < 200; ++i) {
+			follow.Step({10.0f, 0.0f, 40.0f}, 0.011f);
+		}
+		follow.Known(eyes);
+		Check(Near(eyes.z, 40.0f, 0.1f), "a crouch held two seconds: there");
+		follow.Step({10.0f, 0.0f, 40.0f}, 0.0f);
+		follow.Step({10.0f, 0.0f, 40.0f}, -1.0f);
+		follow.Known(eyes);
+		Check(Near(eyes.z, 40.0f, 0.1f), "no time gone, or a clock that went back: as it was");
+		follow.Step({500.0f, 0.0f, 40.0f}, 0.011f);
+		follow.Known(eyes);
+		Check(Near(eyes.x, 500.0f), "a jump of metres (another model, a cut): taken at once");
+		follow.Forget();
+		Check(!follow.Known(eyes), "forgotten: not known");
 	}
 
 	if (g_failures != 0) {
