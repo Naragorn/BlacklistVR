@@ -646,6 +646,19 @@ for the hang removed, the cause NOT found. The log now gives, every 5 s, the run
 head, the figure's head bone, and each arm's shoulder, elbow and wrist of the runtime
 and of the figure, in the engine's space: the next run says where the arms stand.
 
+**The player's first look, 2026-12-04 14:24** (play-test-chasm, a real headset, the
+Paladin's hub, `[VR] FigureBody=1`, 66 s posed, no hang): the window's pictures show
+Sam's own arms and hands following the player's - both hands spread out to the sides,
+one raised with the watch on its wrist, his legs and boots below from the game's
+animation (`shot-02-t0030`, `shot-03-t0045`, `shot-04-t0060`). The arms were posed 360
+times a second; in the log's samples each of the figure's wrists stood 0 to 7 cm from
+the runtime's, at most 13 to 62 cm off within a 5 s span (the runtime's wrist beyond
+Sam's reach: his shoulders stood 20 to 45 cm from the runtime's). At the bottom of the
+view the inside of his collar shows: the view stands 0.5 m over the figure's middle
+(`FirstPersonHeight`), and Sam's head bone was 18 to 25 cm above the runtime's head in
+the samples - the eyes are in his neck. Why the emulated headset's runs showed no arm in
+the mission is not known (its hands may have stood out of view).
+
 **Not measured, not seen:**
 
 - A real headset, and SteamVR's or any other real OpenXR runtime.
