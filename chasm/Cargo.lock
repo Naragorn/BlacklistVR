@@ -639,7 +639,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 [[package]]
 name = "rustvr-adapter"
 version = "0.1.0"
-source = "git+https://github.com/Naragorn/chasms-vr-framework?rev=6fc5d5f12464115cf1cb72308aa139f945228995#6fc5d5f12464115cf1cb72308aa139f945228995"
+source = "git+https://github.com/Naragorn/chasms-vr-framework?rev=cfe544902b769d3689164bcb0fd6de9bd7613b4e#cfe544902b769d3689164bcb0fd6de9bd7613b4e"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -654,7 +654,7 @@ dependencies = [
 [[package]]
 name = "rustvr-asset"
 version = "0.1.0"
-source = "git+https://github.com/Naragorn/chasms-vr-framework?rev=6fc5d5f12464115cf1cb72308aa139f945228995#6fc5d5f12464115cf1cb72308aa139f945228995"
+source = "git+https://github.com/Naragorn/chasms-vr-framework?rev=cfe544902b769d3689164bcb0fd6de9bd7613b4e#cfe544902b769d3689164bcb0fd6de9bd7613b4e"
 dependencies = [
  "anyhow",
  "postcard",
@@ -665,7 +665,7 @@ dependencies = [
 [[package]]
 name = "rustvr-gpu"
 version = "0.1.0"
-source = "git+https://github.com/Naragorn/chasms-vr-framework?rev=6fc5d5f12464115cf1cb72308aa139f945228995#6fc5d5f12464115cf1cb72308aa139f945228995"
+source = "git+https://github.com/Naragorn/chasms-vr-framework?rev=cfe544902b769d3689164bcb0fd6de9bd7613b4e#cfe544902b769d3689164bcb0fd6de9bd7613b4e"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -679,7 +679,7 @@ dependencies = [
 [[package]]
 name = "rustvr-protocol"
 version = "0.1.0"
-source = "git+https://github.com/Naragorn/chasms-vr-framework?rev=6fc5d5f12464115cf1cb72308aa139f945228995#6fc5d5f12464115cf1cb72308aa139f945228995"
+source = "git+https://github.com/Naragorn/chasms-vr-framework?rev=cfe544902b769d3689164bcb0fd6de9bd7613b4e#cfe544902b769d3689164bcb0fd6de9bd7613b4e"
 dependencies = [
  "bytemuck",
  "windows",

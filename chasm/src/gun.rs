@@ -20,7 +20,7 @@
 
 use bytemuck::Zeroable;
 use rustvr_protocol::{
-    MAX_OBJECTS, OBJ_MAGAZINE, OBJ_WEAPON, OBJF_GAME_AMMO, OBJF_GRABBABLE, OBJF_HOLSTERABLE, OBJF_TEMPLATE, ObjectDesc, ObjectStates,
+    MAX_OBJECTS, OBJ_MAGAZINE, OBJ_WEAPON, OBJF_GAME_AMMO, OBJF_GRABBABLE, OBJF_HOLSTERABLE, OBJF_STAND_IN, OBJF_TEMPLATE, ObjectDesc, ObjectStates,
     ObjectTable, Pose, SHAPE_BOX, SLOT_HIP_RIGHT, WPN_PISTOL, set_name,
 };
 
@@ -134,7 +134,7 @@ fn magazine(well: [f32; 3], rounds: Option<Rounds>) -> ObjectDesc {
     let mut mag = ObjectDesc::zeroed();
     mag.id = MAGAZINE_ID;
     mag.kind = OBJ_MAGAZINE;
-    mag.flags = OBJF_GRABBABLE | OBJF_TEMPLATE;
+    mag.flags = OBJF_GRABBABLE | OBJF_TEMPLATE | OBJF_STAND_IN;
     mag.shape = SHAPE_BOX;
     mag.half_extents = [0.012, 0.05, 0.016];
     mag.center = [0.0, -0.07, -0.02];
@@ -303,6 +303,9 @@ mod tests {
         assert!(gun.mass > 0.0 && gun.half_extents.iter().all(|half| *half > 0.0) && gun.fire_rate > 0.0);
         assert_eq!((mag.id, mag.kind), (MAGAZINE_ID, OBJ_MAGAZINE));
         assert_ne!(mag.flags & OBJF_TEMPLATE, 0);
+        // No model of it anywhere (the game draws its own pistol at the gun, not a magazine): the
+        // runtime draws its box, or a magazine out of the gun is unseen (the player, 2026-12-03).
+        assert_ne!(mag.flags & OBJF_STAND_IN, 0);
         assert_eq!(mag.ammo_type, gun.ammo_type, "the gun takes this magazine");
         assert_eq!((mag.capacity, mag.rounds), (gun.capacity, gun.capacity));
         assert_eq!(mag.mag_well, gun.mag_well);
