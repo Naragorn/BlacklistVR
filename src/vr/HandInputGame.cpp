@@ -237,7 +237,8 @@ void PointMenu(void* viewport, const chasm::LinkHands* hands) {
 
 }  // namespace
 
-void InstallHandInput(const game::SiteTable& sites) {
+void InstallHandInput(const game::GameImage& image, const game::SiteTable& sites) {
+	InstallGameAmmo(image, sites);
 	g_joyAxis = reinterpret_cast<JoyAxisFn>(sites.Get(game::Site::JoyAxis));
 	if (g_joyAxis == nullptr) {
 		BLVR_LOG("Hands: the game's stick input is not found - the runtime's stick will not walk the figure");

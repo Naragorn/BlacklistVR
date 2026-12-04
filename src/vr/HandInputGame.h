@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Types.h"
+#include "game/GameImage.h"
 #include "game/Sites.h"
 #include "vr/ChasmLink.h"
 #include "vr/VrMath.h"
@@ -12,7 +13,8 @@ namespace blvr::vr {
 // gives any ([VR] Runtime=Chasm, vr/Runtime.h RuntimeHands); with OpenVR, and
 // without a runtime, nothing here touches the game.
 
-void InstallHandInput(const game::SiteTable& sites);
+// With the game's weapons it reads (vr/GameAmmoGame.h).
+void InstallHandInput(const game::GameImage& image, const game::SiteTable& sites);
 
 // At the tick's start, on the game's thread, for the player's viewport: the
 // keys that changed go to the game as key events (vr/GazeHooks.h, GiveKey),

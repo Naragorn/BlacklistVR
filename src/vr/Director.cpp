@@ -21,7 +21,6 @@
 #include "vr/EyeProjection.h"
 #include "vr/FigureHide.h"
 #include "vr/FigureHideGame.h"
-#include "vr/GameAmmoGame.h"
 #include "vr/HandInputGame.h"
 #include "vr/FlatScreen.h"
 #include "vr/FrameHooks.h"
@@ -993,8 +992,7 @@ void InstallDirector(const game::GameImage& image, const game::SiteTable& sites,
 		return;
 	}
 	InstallFigureHide(image, sites, settings);
-	InstallHandInput(sites);
-	InstallGameAmmo(image, sites);
+	InstallHandInput(image, sites);
 	InstallGazeHooks(sites, settings, {&TickStarts, &MainViewport, &Reference, &ViewActor, &MenuOnScreen, &StageStands, &StageShareNow});
 	InstallFrameHooks(image, sites, settings, &EnsureRuntime);
 }
