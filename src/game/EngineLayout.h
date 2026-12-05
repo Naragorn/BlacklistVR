@@ -268,6 +268,13 @@ constexpr UInt32 kDamageTakedown = 3;
 // flags word whose bit 7 says a probe found cover to take (+944h). READ:
 // game/Sites.h, CoverSearch.
 constexpr UInt32 kPawnCover = 0x93C;
+// The pawn's stance, a word: 1 crouched. READ: the pawn's virtual +53Ch
+// (AEPlayerPawn's vtable 0x02AD1BCC, entry 0x00BA3E20) is "+B24h == 1", and
+// it is what the scripts' sequence job PlayerIsInCrouch asks (its update
+// 0x015EC4F0 calls it on its player's pawn and goes out by the answer).
+// MEASURED: the log's "Crouch:" lines (vr/FigureCrouchGame.cpp) against
+// Sam's eyes and the left stick's press, run win-chasm-crouch.
+constexpr UInt32 kPawnStance = 0xB24;
 constexpr UInt32 kPawnCoverFlags = 0x944;
 constexpr UInt32 kCoverFound = 0x80;
 constexpr UInt32 kModelPawn = 0xBC8;

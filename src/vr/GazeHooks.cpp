@@ -891,8 +891,6 @@ Vector ViewBaseFor(const Vector& cameraLocation, SInt32 cameraYaw) {
 
 bool CameraFollowsFigure() { return g_follows; }
 
-CameraDoing CameraDoingNow() { return g_doing; }
-
 void UpdateGazeSettings(const Settings& settings) { g_settings = settings; }
 
 bool ReticleOffStage() { return g_reticleOff; }

@@ -202,7 +202,7 @@ void UpdateFigureHide(const Settings& settings, bool follows, void* viewActor, v
 	const bool unwanted = FigureUnwanted(settings.firstPerson, FigureStays(settings.firstPersonFigure, settings.figureBody), follows);
 	UpdateTrialKeys(settings);
 	UpdateFigureBones(settings, FigureOf(viewActor), FigurePosed(settings.firstPerson, settings.figureBody, follows));
-	UpdateFigureCrouch(follows);
+	UpdateFigureCrouch(FigureOf(viewActor), follows);
 	UpdateGogglesGesture(settings, follows);
 	UpdateDirectWalk(settings, follows, FigureOf(viewActor), viewport);
 	UpdateLeanCover(settings, follows, FigureOf(viewActor), viewport);

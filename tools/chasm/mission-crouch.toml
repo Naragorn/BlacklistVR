@@ -6,16 +6,24 @@
 #       --ini VR.GogglesGesture=1 --ini Debug.EyeDumpOnKey=F11
 #       --ini Debug.TrialKeys=F4:VR.TakedownOwnBody,F5:VR.FigureTorso,F6:VR.FigureBody
 #       --ini Debug.HoldKey=W --ini Debug.HoldKeyAtSecond=412 --ini Debug.HoldKeySeconds=1
-#       --ini Debug.TapKeys=418:0xD0
+#       --ini Debug.TapKeys=395:0xD0
 #       --key ... 400=F8 440=F5 444=F5 448=F6 452=F6 456=F4 460=F11
 #
+# THIS SCRIPT'S CLOCK RUNS SLOW, AND NOT THE SAME IN EVERY RUN. MEASURED (runs
+# win-chasm-crouch of 2026-12-05): with a capture every 3 s it stood at 325.6 when the
+# game's log stood at 419 (16:01), and at about 331 at 415 (20:21) - some three quarters of
+# the time, the captures' stalls not counted. (The keys of mission-walk.toml at 412 to 431
+# were never reached: those runs ended at about 346 of this clock - why "the stick walked
+# nothing in first person".) So what must come in an order is keyed on the plugin's clock
+# ([Debug] HoldKey, TapKeys) or kept far apart here.
+#
 # The keys into the mission as for mission-look.toml, F8 at 400 (first person: about 407
-# of this clock). The plugin walks Sam a second with W at 412 (the game's camera then
-# says his stance) and stands him up with the left stick's press at 418. Then the head
-# goes down 45 cm for ten seconds and up again: the runtime crouches Sam with the duck
+# of the log). The plugin presses the left stick at 395 of the log: Sam, crouched at the
+# mission's entry, stands; it walks him a second with W at 412. The head goes 45 cm down
+# for a while between about 424 and 445 of the log: the runtime crouches Sam with the duck
 # and stands him up with the head (READ: its mechanics.rs, "Physical crouch"). The
-# harness's keys at 440 to 460 (about 447 to 467 here) turn the trials over and mark the
-# log. At 472 the left hand is held before the forehead and pulled down: the goggles.
+# harness's keys at 440 to 460 (447 to 467 of the log) turn the trials over and mark the
+# log. Later the left hand is held before the forehead and pulled down: the goggles.
 
 duration = 0
 
@@ -25,36 +33,37 @@ head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
 left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
 right = { pos = [0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0, trigger = 0 }
 
-# Down 45 cm and held there ten seconds, then up again.
+# Down 45 cm for 8 s of this clock, then up again: in the log between about 424 and
+# 445 - after the left stick's press at 395 stood Sam up, whichever way this clock went.
 [[key]]
-t = 424
+t = 340.0
 head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
 [[key]]
-t = 424.6
+t = 340.5
 head = { pos = [0, 1.25, 0], yaw = 0, pitch = 0 }
 [[key]]
-t = 434
+t = 348.0
 head = { pos = [0, 1.25, 0], yaw = 0, pitch = 0 }
 [[key]]
-t = 434.6
+t = 348.5
 head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
 
-# The left hand before the forehead, held there, pulled down, and back.
+# About 472 of the log: the left hand before the forehead, held there, pulled down, back.
 [[key]]
-t = 471
+t = 365.0
 left = { pos = [-0.2, -0.55, 0.25] }
 [[key]]
-t = 471.5
+t = 365.5
 left = { pos = [0, 0.06, 0.16] }
 [[key]]
-t = 472.1
+t = 366.1
 left = { pos = [0, 0.06, 0.16] }
 [[key]]
-t = 472.3
+t = 366.3
 left = { pos = [0, -0.14, 0.16] }
 [[key]]
-t = 473.5
+t = 367.0
 left = { pos = [0, -0.14, 0.16] }
 [[key]]
-t = 474
+t = 367.5
 left = { pos = [-0.2, -0.55, 0.25] }

@@ -529,6 +529,7 @@ void SaySeen() {
 	if (g_eyes.Known(followed)) {
 		Say("the figure's eyes from its place", g_eyesSeen);
 		Say("the view from its place", followed);
+		BLVR_LOG("Body:   %-34s %.2f m", "the figure's eyes over its toes", g_eyesOverFeet);
 	}
 	const char* const sides[2] = {"left", "right"};
 	const char* const joints[3] = {"shoulder", "elbow", "wrist"};

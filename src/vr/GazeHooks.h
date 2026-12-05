@@ -4,7 +4,6 @@
 #include "game/EngineTypes.h"
 #include "game/Sites.h"
 #include "render/LayerStereo.h"
-#include "vr/ViewBase.h"
 #include "vr/VrMath.h"
 
 namespace blvr::vr {
@@ -68,9 +67,6 @@ bool TrackingInEngineNow(const Pose& tracking, EngineAxes& axes);
 // Whether the game's camera follows the player's figure in this tick - not
 // a shot the game directs (vr/ViewBase.h, FollowsFigure).
 bool CameraFollowsFigure();
-
-// What the game's camera is doing in this tick, read as it started.
-CameraDoing CameraDoingNow();
 
 // The settings changed while the game runs (core/SettingsApi.h): the hooks
 // go by these from now on.

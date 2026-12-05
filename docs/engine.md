@@ -334,11 +334,14 @@ set again a second after the map was opened.
   log's "Camera:" lines against the pad's script). Kind 8, mode 249: the mission's
   entry over the fence, a shot the game directs - the controller's camera flag
   (+3A4h, bit 2) is not set in it. Kind 2, mode 10: standing and walking. Kind 2,
-  mode 11: aiming, from the left trigger's pull to its release. Kind 2, mode 2: crouching,
-  and mode 3 aiming from the crouch - the same step up by one, 0.22 s after the left
-  trigger's key and back 0.32 s after its release, as 10 to 11 standing (measured,
-  `chasm-linux-gun`: the Linux save's checkpoint has the figure crouched; the meaning
-  of 3 is derived from that, the plugin reads no mode's number). Kind 3, mode 384:
+  mode 11: aiming, from the left trigger's pull to its release. Kind 2, mode 2, and
+  mode 3 aiming from it - the same step up by one, 0.22 s after the left trigger's key
+  and back 0.32 s after its release, as 10 to 11 (measured, `chasm-linux-gun`, where
+  the Linux save's checkpoint has the figure crouched). Mode 2 is NOT the crouch:
+  MEASURED (`win-chasm-crouch` of 2026-12-05 16:01) the left stick's press stood the
+  crouching Sam up - his eyes from 25 to 66 units over his place - and the camera went
+  from its rest to kind 2, mode 2. GUESSED: 2 is at rest, 10 moving, whatever the
+  stance. The stance is the pawn's +B24h ("Sam's stance" below). Kind 3, mode 384:
   behind a menu. Kind 4, mode 0 stands between any two others for 0.02 to 0.3 s,
   and after the entry it stays - the camera at rest behind the figure - until the
   stick is pushed (21 s in the run).
@@ -495,9 +498,11 @@ set again a second after the map was opened.
   these, with key events given through `CauseInputEvent` and no pad there
   (`win-chasm-hands`, 2026-12-02, 19:42 and 19:53): the right trigger pressed six
   times took the magazine's count from 19 to 13; Start opened the pause menu and B
-  closed it; the left stick's press took the camera's mode from 10 to 2 (crouching, by
-  the binding - the figure's pose was not read); the right stick's press (reload)
-  showed nothing a run could read. The others are read only.
+  closed it; the left stick's press took the camera's mode from 10 to 2 (the figure's
+  pose was not read then; mode 2 is no crouch, above); the right stick's press (reload)
+  showed nothing a run could read. The left stick's press over the stance: measured in
+  `win-chasm-crouch` of 2026-12-05 (Sam's eyes and the pawn's +B24h). The others are
+  read only.
 - **The input update lets go of keys nobody holds.** The viewport's input update
   (`0x01AF2880`) keeps a table of 256 marks on its stack, "this key is a pad's or the
   mouse's": the pad's dispatcher (`0x01AF2790`, which sends C8h..D7h as presses and

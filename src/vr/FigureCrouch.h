@@ -27,23 +27,19 @@ struct Crouch {
 	bool crouched = false;
 };
 
-// Whether Sam crouches, from what the game's camera is doing
-// (game/EngineLayout.h, kCameraState): kind 2 with mode 2 (crouching) or 3
-// (aiming from the crouch), kind 2 with mode 10 (standing, walking) or 11
-// (aiming) - MEASURED: the left stick's press took the mode from 10 to 2
-// (run win-chasm-hands of 2026-12-02), the Linux save's crouched checkpoint
-// came up in 2 and went to 3 with the aim; the player's game of 2026-12-04
-// in first person had 2 and 3 crouched. Every other camera - a blend
-// between two (kind 4), cover, a climb, a menu - says nothing of it: the
-// last known stays.
-inline Crouch CrouchOfCamera(bool cameraKnown, SInt32 kind, SInt32 mode, Crouch last) {
-	if (!cameraKnown || kind != 2) {
+// Whether Sam crouches, from his pawn's stance (game/EngineLayout.h,
+// kPawnStance): 1 crouched - READ: the pawn's own "is it crouched" (its
+// virtual +53Ch, 0x00BA3E20, which the scripts' PlayerIsInCrouch asks) is
+// that word being 1. 0 standing (GUESSED; the log says each value it takes).
+// Any other value - 3 in cover - says nothing of it: the last known stays.
+inline Crouch CrouchOfStance(bool stanceKnown, SInt32 stance, Crouch last) {
+	if (!stanceKnown) {
 		return last;
 	}
-	if (mode == 2 || mode == 3) {
+	if (stance == 1) {
 		return {true, true};
 	}
-	if (mode == 10 || mode == 11) {
+	if (stance == 0) {
 		return {true, false};
 	}
 	return last;

@@ -23,27 +23,21 @@ void Check(bool ok, const char* what) {
 bool Near(float a, float b) { return std::fabs(a - b) < 1e-4f; }
 
 void Stance() {
-	std::printf("Sam's stance from the game's camera\n");
+	std::printf("Sam's stance from his pawn\n");
 	const Crouch none;
-	Crouch c = CrouchOfCamera(true, 2, 2, none);
-	Check(c.known && c.crouched, "kind 2, mode 2: crouching");
-	c = CrouchOfCamera(true, 2, 3, none);
-	Check(c.known && c.crouched, "mode 3: aiming from the crouch");
-	c = CrouchOfCamera(true, 2, 10, {true, true});
-	Check(c.known && !c.crouched, "mode 10: standing, whatever was before");
-	c = CrouchOfCamera(true, 2, 11, {true, true});
-	Check(c.known && !c.crouched, "mode 11: aiming standing");
+	Crouch c = CrouchOfStance(true, 1, none);
+	Check(c.known && c.crouched, "1: crouched");
+	c = CrouchOfStance(true, 0, {true, true});
+	Check(c.known && !c.crouched, "0: standing, whatever was before");
 	const Crouch down{true, true};
-	c = CrouchOfCamera(true, 4, 0, down);
-	Check(c.known && c.crouched, "a blend between two cameras: the last known stays");
-	c = CrouchOfCamera(true, 2, 90, down);
-	Check(c.known && c.crouched, "another mode of the figure's camera (cover, a climb): the last known stays");
-	c = CrouchOfCamera(true, 3, 384, down);
-	Check(c.known && c.crouched, "a menu: the last known stays");
-	c = CrouchOfCamera(false, 2, 10, down);
-	Check(c.known && c.crouched, "no camera to read: the last known stays");
-	c = CrouchOfCamera(true, 8, 249, none);
-	Check(!c.known && !c.crouched, "nothing known yet and a shot the game directs: still nothing known");
+	c = CrouchOfStance(true, 3, down);
+	Check(c.known && c.crouched, "3, in cover: the last known stays");
+	c = CrouchOfStance(true, 2, {true, false});
+	Check(c.known && !c.crouched, "another value: the last known stays");
+	c = CrouchOfStance(false, 1, {true, false});
+	Check(c.known && !c.crouched, "no pawn to read: the last known stays");
+	c = CrouchOfStance(true, 7, none);
+	Check(!c.known && !c.crouched, "nothing known yet and a value of no meaning: still nothing known");
 }
 
 void Height() {
