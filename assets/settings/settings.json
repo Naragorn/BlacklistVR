@@ -219,6 +219,46 @@
       "visibility": "editor"
     },
     {
+      "id": "VR.FigureBody",
+      "type": "bool",
+      "default": 0,
+      "label": "@VR.FigureBody",
+      "description": "@VR.FigureBody.description",
+      "page": "view",
+      "apply": "live",
+      "visibility": "editor"
+    },
+    {
+      "id": "VR.FigureTorso",
+      "type": "bool",
+      "default": 1,
+      "label": "@VR.FigureTorso",
+      "description": "@VR.FigureTorso.description",
+      "page": "view",
+      "apply": "live",
+      "visibility": "editor"
+    },
+    {
+      "id": "VR.TakedownOwnBody",
+      "type": "bool",
+      "default": 0,
+      "label": "@VR.TakedownOwnBody",
+      "description": "@VR.TakedownOwnBody.description",
+      "page": "view",
+      "apply": "live",
+      "visibility": "editor"
+    },
+    {
+      "id": "VR.DirectWalk",
+      "type": "bool",
+      "default": 0,
+      "label": "@VR.DirectWalk",
+      "description": "@VR.DirectWalk.description",
+      "page": "view",
+      "apply": "live",
+      "visibility": "editor"
+    },
+    {
       "id": "VR.HeadAim",
       "type": "bool",
       "default": 1,

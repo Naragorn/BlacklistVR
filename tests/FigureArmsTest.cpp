@@ -238,6 +238,19 @@ void Blend() {
 	Check(Near(weight, 0.5f) && Near(BlendWeightStep(0.0f, false, 1.0f), 0.0f), "back the same way, and no further");
 }
 
+void Poses() {
+	std::printf("Who poses the torso and the arms\n");
+	Check(PlayerPoses(Move::Moving, false) && PlayerPoses(Move::Moving, true), "walking: the player, either way");
+	Check(!PlayerPoses(Move::HandToHand, false), "a takedown: the game's animation");
+	Check(PlayerPoses(Move::HandToHand, true), "a takedown with the player's own body: the player");
+	const Move others[] = {Move::None, Move::Cover, Move::Climbing, Move::MarkExecute, Move::Other};
+	bool game = true;
+	for (const Move move : others) {
+		game = game && !PlayerPoses(move, false) && !PlayerPoses(move, true);
+	}
+	Check(game, "cover, a climb, marking and executing, anything else: the game's animation, either way");
+}
+
 }  // namespace
 
 int main() {
@@ -250,6 +263,7 @@ int main() {
 	TorsoPosed();
 	Shift();
 	Blend();
+	Poses();
 	std::printf(g_failed == 0 ? "all passed\n" : "%d failed\n", g_failed);
 	return g_failed == 0 ? 0 : 1;
 }

@@ -15,10 +15,12 @@
 #include "vr/DirectWalk.h"
 #include "vr/FigureArms.h"
 #include "vr/FigureBones.h"
+#include "vr/FigureCrouch.h"
 #include "vr/FigureHands.h"
 #include "vr/FigureMoveGame.h"
 #include "vr/GazeHooks.h"
 #include "vr/Runtime.h"
+#include "vr/TrialKeysGame.h"
 #include "vr/ViewBase.h"
 
 namespace blvr::vr {
@@ -38,6 +40,7 @@ float g_from = 0.0f;
 float g_until = 0.0f;
 bool g_body = false;  // [VR] FigureBody
 bool g_torsoOn = true;  // [VR] FigureTorso
+bool g_ownTakedown = false;  // [VR] TakedownOwnBody
 float g_unitsPerMetre = 100.0f;
 
 // One of the figure's arms: its bones, and the runtime's arm to pose it to.
@@ -87,12 +90,15 @@ struct ArmsSeen {
 	game::Vector arm[2][3] = {};
 	game::Vector head{0.0f, 0.0f, 0.0f};
 	game::Vector eyes{0.0f, 0.0f, 0.0f};  // the middle of the eye bones (the head's where they are not found)
+	float toes[2] = {0.0f, 0.0f};        // the toes' bones' heights
+	bool toesSeen = false;
 	bool seen = false;
 };
 SRWLOCK g_seenLock = SRWLOCK_INIT;
 ArmsSeen g_seen;
 int g_headBone = -1;
 int g_eyeBones[2] = {-1, -1};  // LeftEye, RightEye
+int g_toeBones[2] = {-1, -1};  // LeftToe, RightToe
 
 void NoteSeen(const WorldBone* bones) {
 	ArmsSeen seen;
@@ -110,6 +116,11 @@ void NoteSeen(const WorldBone* bones) {
 	}
 	if (g_eyeBones[0] >= 0 && g_eyeBones[1] >= 0) {
 		seen.eyes = (bones[g_eyeBones[0]].place + bones[g_eyeBones[1]].place) * 0.5f;
+	}
+	seen.toesSeen = g_eyeBones[0] >= 0 && g_eyeBones[1] >= 0 && g_toeBones[0] >= 0 && g_toeBones[1] >= 0;
+	if (seen.toesSeen) {
+		seen.toes[0] = bones[g_toeBones[0]].place.z;
+		seen.toes[1] = bones[g_toeBones[1]].place.z;
 	}
 	seen.seen = true;
 	if (TryAcquireSRWLockExclusive(&g_seenLock)) {
@@ -373,6 +384,8 @@ void TakeModel(void* model) {
 	SubtreeOf(s.parents, g_count, g_spine, g_torso);
 	g_eyeBones[0] = read ? BoneNamed(s.named, s.count, "LeftEye") : -1;
 	g_eyeBones[1] = read ? BoneNamed(s.named, s.count, "RightEye") : -1;
+	g_toeBones[0] = read ? BoneNamed(s.named, s.count, "LeftToe") : -1;
+	g_toeBones[1] = read ? BoneNamed(s.named, s.count, "RightToe") : -1;
 	ReleaseSRWLockExclusive(&g_lock);
 	if (model == nullptr) {
 		return;
@@ -388,8 +401,9 @@ void TakeModel(void* model) {
 	}
 	if (g_body) {
 		BLVR_LOG("Body: the figure's head is bone %d, %u bone(s) with it hidden in first person; its left arm %s, its right arm %s; "
-		         "its eyes %d and %d; its spine %d",
-		         head, headBones, left ? "found" : "NOT found", right ? "found" : "NOT found", g_eyeBones[0], g_eyeBones[1], g_spine);
+		         "its eyes %d and %d; its spine %d; its toes %d and %d",
+		         head, headBones, left ? "found" : "NOT found", right ? "found" : "NOT found", g_eyeBones[0], g_eyeBones[1], g_spine,
+		         g_toeBones[0], g_toeBones[1]);
 	}
 }
 
@@ -415,6 +429,7 @@ game::Vector g_runtimeHead{0.0f, 0.0f, 0.0f};
 // the view stands while it is posed. The game's thread's.
 EyesFollow g_eyes;
 game::Vector g_eyesSeen{0.0f, 0.0f, 0.0f};  // the last seen, unfollowed, for the log
+float g_eyesOverFeet = 0.0f;  // metres, 0: not known (vr/FigureCrouch.h)
 
 void FollowEyes(void* figure, bool posed, double now) {
 	static double s_last = 0.0;
@@ -428,13 +443,17 @@ void FollowEyes(void* figure, bool posed, double now) {
 	}
 	if (!posed || figure == nullptr || !Readable(figure, game::kActorLocation + sizeof(game::Vector))) {
 		g_eyes.Forget();
+		g_eyesOverFeet = 0.0f;
 		return;
 	}
 	if (!read || !seen.seen) {
 		return;  // as followed so far
 	}
+	g_eyesOverFeet = EyesOverFeet(seen.toesSeen, seen.eyes.z, seen.toes[0], seen.toes[1], g_unitsPerMetre);
 	g_eyesSeen = seen.eyes - Field<game::Vector>(figure, game::kActorLocation);
-	g_eyes.Step(g_eyesSeen, seconds);
+	// Held up while the runtime's crouch by the player's duck crouches Sam:
+	// the view went down with the head already.
+	g_eyes.Step(EyesForView(g_eyesSeen, RuntimeHeightComp(), g_unitsPerMetre), seconds);
 }
 
 // The yaw the figure faces: the runtime's hips', in the engine's space
@@ -525,6 +544,28 @@ void SaySeen() {
 	}
 }
 
+// The switches as they are now: a key may turn them over in a run
+// (vr/TrialKeys.h). The body switched on or off takes the model anew - its
+// head and arms marked or not - and its view and blend from the start.
+void* g_takenModel = nullptr;
+
+void TakeSwitches(const Settings& settings) {
+	g_torsoOn = settings.figureTorso;
+	g_ownTakedown = settings.takedownOwnBody;
+	if (settings.figureBody == g_body) {
+		return;
+	}
+	g_body = settings.figureBody;
+	g_takenModel = nullptr;
+	g_eyes.Forget();
+	g_eyesOverFeet = 0.0f;
+	g_weight = 0.0f;
+	if (!g_body) {
+		RuntimeGameDrawsBody(false);
+	}
+	BLVR_LOG("Body: [VR] FigureBody is %s now", g_body ? "on - the figure is posed by the runtime's body" : "off - the figure is the game's");
+}
+
 void SayCounts(double now) {
 	static double s_said = 0.0;
 	if (now - s_said < 5.0) {
@@ -559,7 +600,7 @@ void SayCounts(double now) {
 
 void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings) {
 	(void)image;
-	if (settings.boneProbe[0] == '\0' && !settings.figureBody) {
+	if (settings.boneProbe[0] == '\0' && !settings.figureBody && !TrialKeyFor(settings, "VR.FigureBody")) {
 		return;
 	}
 	if (!mem::InstallEntryDetour("AnimWorldPose", sites.Get(game::Site::AnimWorldPose), game::kAnimWorldPoseEntry,
@@ -575,6 +616,7 @@ void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sit
 	g_until = settings.boneProbeUntil;
 	g_body = settings.figureBody;
 	g_torsoOn = settings.figureTorso;
+	g_ownTakedown = settings.takedownOwnBody;
 	g_unitsPerMetre = settings.worldUnitsPerMetre;
 	if (g_wanted[0] != '\0') {
 		BLVR_LOG("Bones: the probe is set - bone \"%s\" and those under it get the scale %.3f from second %.0f%s%.0f", g_wanted,
@@ -587,20 +629,22 @@ void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sit
 
 bool FigureEyesNow(game::Vector& eyes) { return g_body && g_eyes.Known(eyes); }
 
+float FigureEyesOverFeetNow() { return g_body ? g_eyesOverFeet : 0.0f; }
+
 bool FigureFacingNow(SInt32& yaw) {
 	yaw = g_facing;
 	return g_body && g_facingKnown;
 }
 
-void UpdateFigureBones(void* figure, bool posed) {
+void UpdateFigureBones(const Settings& settings, void* figure, bool posed) {
 	if (g_original == nullptr) {
 		return;
 	}
 	g_gameThread = GetCurrentThreadId();
+	TakeSwitches(settings);
 	void* model = ModelOf(figure);
-	static void* s_model = nullptr;
-	if (model != s_model) {
-		s_model = model;
+	if (model != g_takenModel) {
+		g_takenModel = model;
 		TakeModel(model);
 	}
 	const double now = log::Seconds();
@@ -620,7 +664,7 @@ void UpdateFigureBones(void* figure, bool posed) {
 		// The player poses torso and arms while the figure walks; in a
 		// takedown, a climb, cover, the game's animation shows, glided into.
 		static double s_last = now;
-		const bool player = posed && PlayerPoses(FigureMoveNow(figure));
+		const bool player = posed && PlayerPoses(FigureMoveNow(figure), g_ownTakedown);
 		g_weight = BlendWeightStep(g_weight, player, static_cast<float>(now - s_last));
 		s_last = now;
 		static bool s_player = false;

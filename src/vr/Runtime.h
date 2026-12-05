@@ -60,6 +60,8 @@ struct FrameReport {
 	bool covered = false;   // a menu or a dialog covers the game
 	bool rig = false;       // the runtime's own body and hands are wanted
 	bool drawsBody = false; // and the game draws the figure for them (RuntimeGameDrawsBody)
+	bool crouched = false;  // Sam crouches (RuntimeGameStance)
+	float eyeAboveFeet = 0.0f;  // his eyes over his feet, metres; 0: not known
 	float unitsPerMetre = 0.0f;
 	ViewMapping eye[2];     // what each eye's picture was drawn with
 	ViewMapping now;        // the newest
@@ -105,6 +107,13 @@ bool RuntimeBody(chasm::LinkBody& body);
 // Whether the game draws the figure posed by the runtime's body: the runtime
 // is told to draw none of its own (vr/FigureBodyGame.h). Nothing with OpenVR.
 void RuntimeGameDrawsBody(bool draws);
+// Sam's stance and his eyes over his feet (metres, 0: not known) for the
+// runtime's crouch by the player's own (vr/FigureCrouch.h); with the next
+// state. Nothing with OpenVR.
+void RuntimeGameStance(bool crouched, float eyeAboveFeet);
+// How far the runtime holds the view up while its duck crouches Sam
+// (metres; TrackingControl's height_comp). 0 with OpenVR.
+float RuntimeHeightComp();
 // The interface in pieces at the gun and the wrist (vr/HudPieces.h); count 0:
 // one panel. Nothing with OpenVR.
 void RuntimeHudPieces(UInt32 flags, const chasm::LinkHudPiece* pieces, UInt32 count);

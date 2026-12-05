@@ -202,6 +202,7 @@ struct StateInput {
 	bool rig = false;       // the runtime's own body and hands are asked for
 	bool screen = false;    // what covers the game is handed over as a screen (InterfaceGiven)
 	bool drawsBody = false; // the game draws the figure posed by the runtime's body ([VR] FigureBody)
+	bool crouched = false;  // Sam crouches (vr/FigureCrouch.h)
 };
 
 // A menu is said as one only where its picture is handed over as a screen:
@@ -211,7 +212,7 @@ struct StateInput {
 // pictures itself is not said.
 inline UInt32 StateFlags(const StateInput& in) {
 	if (in.screen) {
-		return kStateMenu | (in.world ? kStateInGame : 0u);
+		return kStateMenu | (in.world ? kStateInGame | (in.crouched ? kStateCrouched : 0u) : 0u);
 	}
 	if (!in.world) {
 		return kStateLoading;
@@ -222,14 +223,15 @@ inline UInt32 StateFlags(const StateInput& in) {
 	} else if (in.rig) {
 		flags |= kStatePlayerRig | (in.drawsBody ? kStateDrawsBody : 0u);
 	}
-	return flags;
+	return flags | (in.crouched ? kStateCrouched : 0u);
 }
 
 // The game's state for the framework: what it is doing and, while the eyes
 // get the world from a known place, where the plugin has the player.
 inline LinkState StateOf(const FrameReport& report, UInt32 recenterSeq, bool screen = false) {
 	LinkState state;
-	state.flags = StateFlags({report.world, report.directed, report.covered, report.rig, screen, report.drawsBody});
+	state.flags = StateFlags({report.world, report.directed, report.covered, report.rig, screen, report.drawsBody, report.crouched});
+	state.eyeAboveFeet = report.eyeAboveFeet;
 	if (report.world && report.now.known) {
 		const LinkMap map =
 		    MapOf(report.now.base, report.now.baseYaw, report.now.referenceYaw, report.now.referencePosition, report.unitsPerMetre);

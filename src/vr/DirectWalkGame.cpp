@@ -11,6 +11,7 @@
 #include "vr/DirectWalk.h"
 #include "vr/FigureBonesGame.h"
 #include "vr/FigureMoveGame.h"
+#include "vr/TrialKeysGame.h"
 
 namespace blvr::vr {
 namespace {
@@ -86,7 +87,7 @@ void SayWalk(bool active) {
 }  // namespace
 
 void InstallDirectWalk(const game::SiteTable& sites, const Settings& settings) {
-	if (!settings.directWalk) {
+	if (!settings.directWalk && !TrialKeyFor(settings, "VR.DirectWalk")) {
 		return;
 	}
 	g_tapped = mem::InstallTap("RootVelocity", sites.Get(game::Site::RootVelocity), game::kRootVelocitySite,

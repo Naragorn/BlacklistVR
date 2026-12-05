@@ -1,0 +1,60 @@
+# The emulated headset's script for the runtime's crouch by the player's own, the trial
+# keys, the mark key and the goggles by hand (docs/status.md, "Sam's body").
+#
+#   tools\blvr-run-win.py --chasm <release folder> --chasm-script tools\chasm\mission-crouch.toml
+#       --seconds 490 --shot-every 3 --ini Debug.AimLog=1 --ini VR.FigureBody=1
+#       --ini VR.GogglesGesture=1 --ini Debug.EyeDumpOnKey=F11
+#       --ini Debug.TrialKeys=F4:VR.TakedownOwnBody,F5:VR.FigureTorso,F6:VR.FigureBody
+#       --ini Debug.HoldKey=W --ini Debug.HoldKeyAtSecond=412 --ini Debug.HoldKeySeconds=1
+#       --ini Debug.TapKeys=418:0xD0
+#       --key ... 400=F8 440=F5 444=F5 448=F6 452=F6 456=F4 460=F11
+#
+# The keys into the mission as for mission-look.toml, F8 at 400 (first person: about 407
+# of this clock). The plugin walks Sam a second with W at 412 (the game's camera then
+# says his stance) and stands him up with the left stick's press at 418. Then the head
+# goes down 45 cm for ten seconds and up again: the runtime crouches Sam with the duck
+# and stands him up with the head (READ: its mechanics.rs, "Physical crouch"). The
+# harness's keys at 440 to 460 (about 447 to 467 here) turn the trials over and mark the
+# log. At 472 the left hand is held before the forehead and pulled down: the goggles.
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
+right = { pos = [0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0, trigger = 0 }
+
+# Down 45 cm and held there ten seconds, then up again.
+[[key]]
+t = 424
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+[[key]]
+t = 424.6
+head = { pos = [0, 1.25, 0], yaw = 0, pitch = 0 }
+[[key]]
+t = 434
+head = { pos = [0, 1.25, 0], yaw = 0, pitch = 0 }
+[[key]]
+t = 434.6
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+
+# The left hand before the forehead, held there, pulled down, and back.
+[[key]]
+t = 471
+left = { pos = [-0.2, -0.55, 0.25] }
+[[key]]
+t = 471.5
+left = { pos = [0, 0.06, 0.16] }
+[[key]]
+t = 472.1
+left = { pos = [0, 0.06, 0.16] }
+[[key]]
+t = 472.3
+left = { pos = [0, -0.14, 0.16] }
+[[key]]
+t = 473.5
+left = { pos = [0, -0.14, 0.16] }
+[[key]]
+t = 474
+left = { pos = [-0.2, -0.55, 0.25] }

@@ -112,6 +112,12 @@ inline const Entry kEntries[] = {
 	{"VR.FirstPersonAhead", Kind::Number, BLVR_SETTING(firstPersonAhead), -1.0f, 1.0f, 0.05f, "m", true, false, "view", nullptr, 0, false},
 	{"VR.FirstPersonKey", Kind::Text, BLVR_SETTING(firstPersonKey), 0, 0, 0, nullptr, false, false, "view", nullptr, 0, false},
 	{"VR.EyeSizedFrame", Kind::Bool, BLVR_SETTING(eyeSizedFrame), 0, 0, 0, nullptr, false, false, "view", nullptr, 0, false},
+	// Trials of first person on the Chasm runtime, live so that a key can
+	// turn them over in a run (vr/TrialKeys.h).
+	{"VR.FigureBody", Kind::Bool, BLVR_SETTING(figureBody), 0, 0, 0, nullptr, true, false, "view", nullptr, 0, false},
+	{"VR.FigureTorso", Kind::Bool, BLVR_SETTING(figureTorso), 0, 0, 0, nullptr, true, false, "view", nullptr, 0, false},
+	{"VR.TakedownOwnBody", Kind::Bool, BLVR_SETTING(takedownOwnBody), 0, 0, 0, nullptr, true, false, "view", nullptr, 0, false},
+	{"VR.DirectWalk", Kind::Bool, BLVR_SETTING(directWalk), 0, 0, 0, nullptr, true, false, "view", nullptr, 0, false},
 	// Aiming.
 	{"VR.HeadAim", Kind::Bool, BLVR_SETTING(headAim), 0, 0, 0, nullptr, false, true, "aim", nullptr, 0, false},
 	{"VR.CameraUpDown", Kind::Bool, BLVR_SETTING(cameraUpDown), 0, 0, 0, nullptr, true, true, "aim", nullptr, 0, false},

@@ -70,9 +70,12 @@ void DumpPictures(const Settings& settings, const DumpView& view) {
 void MakeDueDumps(const Settings& settings, UInt32 elapsedMs, bool dumpKey, const DumpView& view) {
 	constexpr UInt32 kBurstDumps = 4, kBurstFirst = 2, kBurstEvery = 8;
 	if (dumpKey) {
+		// A mark in the log where a player in the headset saw something,
+		// numbered: "the third time it looked wrong" is found by its number.
+		static UInt32 s_marks = 0;
 		g_burstLeft = kBurstDumps;
 		g_burstWait = kBurstFirst;
-		BLVR_LOG("VR: the dump key (tick %u) - %u dumps follow", view.tick, kBurstDumps);
+		BLVR_LOG("Mark %u: the dump key (tick %u) - %u dumps of the eyes' pictures follow", ++s_marks, view.tick, kBurstDumps);
 	}
 	if (g_burstLeft != 0 && --g_burstWait == 0) {
 		--g_burstLeft;

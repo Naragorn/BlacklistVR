@@ -23,6 +23,7 @@
 #include "vr/HandWeaponGame.h"
 #include "vr/HudPlacement.h"
 #include "vr/Runtime.h"
+#include "vr/TrialKeysGame.h"
 #include "vr/TurnHold.h"
 #include "vr/ViewBase.h"
 #include "vr/ViewNotes.h"
@@ -289,6 +290,7 @@ int __fastcall CauseInputEventHook(void* viewport, void*, void* input, int key, 
 		return 0;
 	}
 	g_dump.OnEvent(g_dumpKey, key, action, game::kInputActionPress);
+	NoteTrialKey(key, action);
 	if (action != game::kInputActionAxis && g_keysLogged < g_settings.keyLog) {
 		++g_keysLogged;
 		DWORD process = 0;
@@ -888,6 +890,8 @@ Vector ViewBaseFor(const Vector& cameraLocation, SInt32 cameraYaw) {
 }
 
 bool CameraFollowsFigure() { return g_follows; }
+
+CameraDoing CameraDoingNow() { return g_doing; }
 
 void UpdateGazeSettings(const Settings& settings) { g_settings = settings; }
 

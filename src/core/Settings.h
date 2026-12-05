@@ -74,10 +74,16 @@ struct Settings {
 	// (vr/FigureArms.h, TorsoShift, TorsoTurn); 0 - the game's torso, the
 	// arms alone posed. To tell the two apart in the headset.
 	bool figureTorso = true;
+	// With FigureBody, a trial: 1 - in a takedown the player's torso and arms
+	// stay the player's, only the guard plays the game's animation; 0 - Sam's
+	// body plays it too (vr/FigureArms.h, PlayerPoses).
+	bool takedownOwnBody = false;
 	// In first person on the Chasm runtime, a trial: 1 - the stick walks the
 	// figure at once, at the stick's share of DirectWalkSpeed (metres a
 	// second), while it walks (vr/DirectWalk.h); its animation's start, stop
 	// and turn clips no longer hold it back.
+	bool directWalk = false;
+	float directWalkSpeed = 2.5f;
 	// In first person on the Chasm runtime, a trial: 1 - the interface in
 	// pieces, the ammunition at the gun, gadget and radar at the off hand's
 	// wrist (vr/HudPieces.h).
@@ -88,8 +94,10 @@ struct Settings {
 	// In first person on the Chasm runtime, a trial: 1 - a strike at a guard
 	// knocks it out without the game's takedown (vr/Punch.h).
 	bool punchKnockOut = false;
-	bool directWalk = false;
-	float directWalkSpeed = 2.5f;
+	// In first person on the Chasm runtime, a trial: 1 - the off hand held
+	// before the eyes and pulled down switches the goggles
+	// (vr/GogglesGesture.h).
+	bool gogglesGesture = false;
 	// On the Chasm runtime, whose hands hold a gun the runtime does not draw:
 	// 1 draws the weapon Sam has in his hand where that gun is, in the hand
 	// or in its holster, in first person (vr/HandWeapon.h). 0: it is hidden
@@ -240,6 +248,10 @@ struct Settings {
 	// press four eye dumps are made within a third of a second: what a shot
 	// looks like. Empty: none.
 	char eyeDumpOnKey[16] = "";
+	// Keys that turn a trial's switch over in a run, "F5:VR.FigureTorso,
+	// F6:VR.FigureBody" without the space: a live switch of the settings
+	// table each (vr/TrialKeys.h). Empty: none.
+	char trialKeys[128] = "";
 	// A key held down for a test, from HoldKeyAtSecond for HoldKeySeconds
 	// ("0x02" is the right mouse button): the harness can only tap a key.
 	char holdKey[16] = "";

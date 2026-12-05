@@ -246,6 +246,13 @@ void Flags() {
 	      "the game draws the figure for the runtime's body: the runtime draws none of its own");
 	Check(StateFlags({true, false, false, false, false, true}) == kStateInGame, "only with the runtime's body asked for");
 	Check(StateFlags({true, true, false, true, false, true}) == (kStateInGame | kStateScripted), "not in a shot the game directs");
+	Check(StateFlags({true, false, false, true, false, true, true}) == (kStateInGame | kStatePlayerRig | kStateDrawsBody | kStateCrouched),
+	      "Sam crouches: said, for the runtime's crouch by the player's own");
+	Check(StateFlags({true, true, false, false, false, false, true}) == (kStateInGame | kStateScripted | kStateCrouched),
+	      "in a shot the game directs too: the runtime presses nothing there, its tally of Sam's stance stays right");
+	Check(StateFlags({true, false, true, true, true, false, true}) == (kStateInGame | kStateMenu | kStateCrouched),
+	      "and under a menu over the world");
+	Check(StateFlags({false, false, false, false, false, false, true}) == kStateLoading, "not without the world: nothing is known of him");
 
 	std::printf("A recenter the runtime asks for\n");
 	UInt32 seen = 0;
@@ -292,6 +299,13 @@ void Reports() {
 	          state.tracking.appliedRecenter == 3,
 	      "the state: in the game, the newest mapping, the recenter answered");
 	Check(Near(state.tracking.lookYaw, 0.8f - 0.3f) && Near(state.tracking.lookPitch, -0.1f), "and where the head looks in the world");
+	Check(state.eyeAboveFeet == 0.0f, "Sam's eyes over his feet not known: 0, the runtime holds no view up");
+	report.eyeAboveFeet = 1.58f;
+	report.crouched = true;
+	state = StateOf(report, 3);
+	Check(Near(state.eyeAboveFeet, 1.58f) && (state.flags & kStateCrouched) != 0, "known: his eyes over his feet, and his stance");
+	report.eyeAboveFeet = 0.0f;
+	report.crouched = false;
 
 	report.eye[0].known = false;
 	submit = SubmitOf(42, given, headset, report);

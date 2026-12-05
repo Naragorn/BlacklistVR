@@ -162,6 +162,7 @@ constexpr UInt32 kStateInGame = 1u << 0;
 constexpr UInt32 kStateMenu = 1u << 1;
 constexpr UInt32 kStateLoading = 1u << 2;
 constexpr UInt32 kStateScripted = 1u << 3;
+constexpr UInt32 kStateCrouched = 1u << 5;    // the game's body crouches (GS_CROUCHED)
 constexpr UInt32 kStateDrawsBody = 1u << 8;   // the game draws the player itself: the runtime draws no body
 constexpr UInt32 kStatePlayerRig = 1u << 10;
 

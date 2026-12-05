@@ -11,6 +11,7 @@
 #include "vr/FigureMoveGame.h"
 #include "vr/GameAmmoGame.h"
 #include "vr/GazeHooks.h"
+#include "vr/GogglesGestureGame.h"
 #include "vr/HandGun.h"
 #include "vr/HandInput.h"
 #include "vr/LeanCoverGame.h"
@@ -292,6 +293,9 @@ SInt32 HandInputAtTickStart(void* viewport, float headRight, void* figure) {
 	PadWish wish = g_keys.Update(given ? &hands : nullptr, headRight, now);
 	if (given && LeanCoverPressing()) {
 		wish.down |= 1u << (pad::kB - pad::kFirst);  // leaning on a wall (vr/LeanCoverGame.h)
+	}
+	if (given && GogglesPressing()) {
+		wish.down |= 1u << (pad::kUp - pad::kFirst);  // the goggles by hand (vr/GogglesGestureGame.h)
 	}
 	// A strike at a guard knocks it out without the takedown
 	// (vr/PunchGame.h): the takedown button's pulse is then held back.

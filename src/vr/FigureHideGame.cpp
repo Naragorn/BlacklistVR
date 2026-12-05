@@ -8,6 +8,8 @@
 #include "game/Rtti.h"
 #include "vr/DirectWalkGame.h"
 #include "vr/FigureBonesGame.h"
+#include "vr/FigureCrouchGame.h"
+#include "vr/GogglesGestureGame.h"
 #include "vr/LeanCoverGame.h"
 #include "vr/PunchGame.h"
 #include "vr/FigureHide.h"
@@ -15,6 +17,7 @@
 #include "vr/HandWeaponGame.h"
 #include "vr/HudPieces.h"
 #include "vr/Runtime.h"
+#include "vr/TrialKeysGame.h"
 
 namespace blvr::vr {
 namespace {
@@ -181,7 +184,9 @@ void Show(const FigureOrder& order, UInt32 tick) {
 void InstallFigureHide(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings) {
 	g_image = image;
 	InstallHandWeapon(image, sites, settings);
+	InstallTrialKeys(settings);
 	InstallFigureBones(image, sites, settings);
+	InstallGogglesGesture(settings);
 	InstallDirectWalk(sites, settings);
 	InstallLeanCover(sites, settings);
 	InstallPunch(sites, settings);
@@ -195,7 +200,10 @@ void InstallFigureHide(const game::GameImage& image, const game::SiteTable& site
 
 void UpdateFigureHide(const Settings& settings, bool follows, void* viewActor, void* viewport, UInt32 tick) {
 	const bool unwanted = FigureUnwanted(settings.firstPerson, FigureStays(settings.firstPersonFigure, settings.figureBody), follows);
-	UpdateFigureBones(FigureOf(viewActor), FigurePosed(settings.firstPerson, settings.figureBody, follows));
+	UpdateTrialKeys(settings);
+	UpdateFigureBones(settings, FigureOf(viewActor), FigurePosed(settings.firstPerson, settings.figureBody, follows));
+	UpdateFigureCrouch(follows);
+	UpdateGogglesGesture(settings, follows);
 	UpdateDirectWalk(settings, follows, FigureOf(viewActor), viewport);
 	UpdateLeanCover(settings, follows, FigureOf(viewActor), viewport);
 	// The interface in pieces at the gun and the wrist, in first person.

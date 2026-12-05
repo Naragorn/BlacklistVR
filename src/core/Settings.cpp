@@ -110,6 +110,8 @@ void LoadSettings(Settings& out) {
 	out.firstPersonFigure = ReadBool(path, "VR", "FirstPersonFigure", out.firstPersonFigure);
 	out.figureBody = ReadBool(path, "VR", "FigureBody", out.figureBody);
 	out.figureTorso = ReadBool(path, "VR", "FigureTorso", out.figureTorso);
+	out.takedownOwnBody = ReadBool(path, "VR", "TakedownOwnBody", out.takedownOwnBody);
+	out.gogglesGesture = ReadBool(path, "VR", "GogglesGesture", out.gogglesGesture);
 	out.directWalk = ReadBool(path, "VR", "DirectWalk", out.directWalk);
 	out.hudPieces = ReadBool(path, "VR", "HudPieces", out.hudPieces);
 	out.leanCover = ReadBool(path, "VR", "LeanCover", out.leanCover);
@@ -155,6 +157,7 @@ void LoadSettings(Settings& out) {
 	out.weaponUp = ReadFloat(path, "Debug", "WeaponUp", out.weaponUp);
 	out.cardTimes = ReadBool(path, "Debug", "CardTimes", out.cardTimes);
 	ReadText(path, "Debug", "EyeDumpOnKey", out.eyeDumpOnKey, sizeof(out.eyeDumpOnKey));
+	ReadText(path, "Debug", "TrialKeys", out.trialKeys, sizeof(out.trialKeys));
 	ReadText(path, "Debug", "HoldKey", out.holdKey, sizeof(out.holdKey));
 	out.holdKeyAtSecond = ReadNumber(path, "Debug", "HoldKeyAtSecond", out.holdKeyAtSecond);
 	out.holdKeySeconds = ReadNumber(path, "Debug", "HoldKeySeconds", out.holdKeySeconds);

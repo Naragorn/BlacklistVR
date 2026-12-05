@@ -43,6 +43,8 @@ struct EyeNote {
 float g_turnApplied = 0.0f;  // the runtime's turning the game has answered for (NoteTurnApplied)
 UInt32 g_gunAsked = kGunNone;  // the guns the runtime's hands were last asked to get (vr/HandGun.h, GunWanted)
 bool g_drawsBody = false;           // NoteGameDrawsBody
+bool g_crouched = false;            // NoteGameStance
+float g_eyeAboveFeet = 0.0f;
 UInt32 g_gunsCarried = kGunPistol;  // the guns the game carries a weapon for (NoteGunsCarried)
 
 EyeNote g_eyes[2];
@@ -337,6 +339,13 @@ void NoteGunsCarried(UInt32 guns) { g_gunsCarried = guns; }
 
 void NoteGameDrawsBody(bool draws) { g_drawsBody = draws; }
 
+void NoteGameStance(bool crouched, float eyeAboveFeet) {
+	g_crouched = crouched;
+	g_eyeAboveFeet = eyeAboveFeet;
+}
+
+float HeightComp() { return g_haveFrame ? g_frame.tracking.heightComp : 0.0f; }
+
 void HudPieces(UInt32 flags, const LinkHudPiece* pieces, UInt32 count) {
 	if (g_api.hud != nullptr) {
 		g_api.hud(flags, pieces, count);
@@ -389,6 +398,8 @@ void Finish(const FrameReport& report, const HeadsetInfo& headset) {
 	// for a game whose state it reads, and holds the game for gone without it.
 	FrameReport told = report;
 	told.drawsBody = g_drawsBody;
+	told.crouched = g_crouched;
+	told.eyeAboveFeet = g_eyeAboveFeet;
 	LinkState state = StateOf(told, g_recenterSeen, shown.screen);
 	state.tracking.appliedTurn = g_turnApplied;
 	// The gun comes and goes with the runtime's own body, in the same tick

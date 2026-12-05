@@ -63,6 +63,10 @@ void HudPieces(UInt32 flags, const LinkHudPiece* pieces, UInt32 count);
 // Whether the game draws the figure for the runtime's body (kStateDrawsBody
 // with the next state).
 void NoteGameDrawsBody(bool draws);
+// Sam's stance and his eyes over his feet, with the next state.
+void NoteGameStance(bool crouched, float eyeAboveFeet);
+// The newest frame's height compensation (metres).
+float HeightComp();
 
 // What the player's hands ask for in the newest frame taken, and the turning
 // the runtime asks for so far. False before the runtime acknowledged the game.

@@ -28,6 +28,12 @@ rem front; the left hand takes a fresh one there and pushes it into the gun from
 rem below; the game reloads with it. A grip squeezed on top of your head is B: cover
 rem (in and out); a fast punch forward is X: hand to hand, a takedown by a guard. The
 rem log says what Sam is doing ("Figure: state machine 0 is in ...").
+rem Keys for the test: F11 marks the log ("Mark 1", "Mark 2" ...) and keeps four
+rem pictures of the eyes; F4, F5, F6, F7 turn a trial over at once - the takedown with
+rem your own body, Sam's torso, Sam's body, the direct walk (each change is in the log,
+rem "Trial:"). Ducking crouches Sam and standing up stands him up again (the runtime's
+rem own; it knows Sam's stance now). With --ini VR.GogglesGesture=1 the left hand held
+rem before the eyes a moment and pulled down switches the goggles.
 rem (%* passes the options as typed: cmd splits %2, %3 ... at "=", so --ini A.B=1
 rem came to the harness as "--ini A.B" and "1".)
 setlocal
@@ -37,4 +43,4 @@ if "%~1"=="" (
 )
 set "PY=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
 if not exist "%PY%" set "PY=python"
-"%PY%" "%~dp0..\blvr-run-win.py" --name play-test-chasm --chasm-headset --chasm-lead 25 --window --sound --seconds 7200 --ini Debug.FrameTimes=1 --ini Debug.KeyLog=3000 --ini Debug.AimLog=1 --chasm %*
+"%PY%" "%~dp0..\blvr-run-win.py" --name play-test-chasm --chasm-headset --chasm-lead 25 --window --sound --seconds 7200 --ini Debug.FrameTimes=1 --ini Debug.KeyLog=3000 --ini Debug.AimLog=1 --ini Debug.EyeDumpOnKey=F11 --ini "Debug.TrialKeys=F4:VR.TakedownOwnBody,F5:VR.FigureTorso,F6:VR.FigureBody,F7:VR.DirectWalk" --chasm %*

@@ -190,7 +190,11 @@ inline float BlendWeightStep(float weight, bool player, float seconds) {
 // Whether the player poses the figure's torso and arms in this state: while
 // it walks. In cover, climbing, hand to hand, marking and executing, using
 // things, the game's animation shows - Sam's own arms taking a guard down.
-inline bool PlayerPoses(Move move) { return move == Move::Moving; }
+// With `ownTakedown` ([VR] TakedownOwnBody) the player's arms stay the
+// player's in hand to hand too: only the guard plays the game's animation.
+inline bool PlayerPoses(Move move, bool ownTakedown) {
+	return move == Move::Moving || (ownTakedown && move == Move::HandToHand);
+}
 
 // Poses the arm. Nothing is changed where a bone is not there or the
 // runtime's hand has no frame.

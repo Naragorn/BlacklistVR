@@ -23,12 +23,16 @@ void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sit
 // FigurePosed) - with [VR] FigureBody it is then drawn without its head and
 // with its arms to the player's hands (vr/FigureArms.h), and the runtime
 // draws no body of its own.
-void UpdateFigureBones(void* figure, bool posed);
+void UpdateFigureBones(const Settings& settings, void* figure, bool posed);
 
 // While the figure is posed: where its eyes are from its place, followed
 // smoothly (vr/ViewBase.h, EyesFollow) - the view stands there. False
 // otherwise.
 bool FigureEyesNow(game::Vector& eyes);
+
+// While the figure is posed: its eyes over its feet, metres (vr/FigureCrouch.h,
+// EyesOverFeet). 0 otherwise.
+float FigureEyesOverFeetNow();
 
 // While the figure is posed: the yaw the player's body faces (the runtime's
 // hips), the engine's units - the figure is turned to it as it walks
