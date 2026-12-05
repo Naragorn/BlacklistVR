@@ -272,8 +272,10 @@ constexpr UInt32 kPawnCover = 0x93C;
 // (AEPlayerPawn's vtable 0x02AD1BCC, entry 0x00BA3E20) is "+B24h == 1", and
 // it is what the scripts' sequence job PlayerIsInCrouch asks (its update
 // 0x015EC4F0 calls it on its player's pawn and goes out by the answer).
-// MEASURED: the log's "Crouch:" lines (vr/FigureCrouchGame.cpp) against
-// Sam's eyes and the left stick's press, run win-chasm-crouch.
+// MEASURED (runs win-chasm-crouch of 2026-12-05 20:21 and 20:41, the log's
+// "Crouch:" lines against the left stick's press and Sam's eyes): 1 from the
+// mission's entry (crouched), 0 at the press that stands him up, 1 at the one
+// that crouches him.
 constexpr UInt32 kPawnStance = 0xB24;
 constexpr UInt32 kPawnCoverFlags = 0x944;
 constexpr UInt32 kCoverFound = 0x80;

@@ -706,6 +706,25 @@ Read in the DirectX 11 executable (2026-12-04), measured in runs `win-chasm-move
   while loading. The plugin reads the class from the RTTI (game/Rtti.h), not the name,
   so no table of names is needed (game/EngineLayout.h, kPawnStateMachines).
 
+## Sam's stance
+
+Read in the DirectX 11 executable (2026-12-05), measured in runs `win-chasm-crouch`.
+
+- The pawn's word at +B24h is its stance: 1 crouched, 0 standing (3 in cover: an
+  earlier session's note, its source not kept - unverified). Read: the
+  pawn's virtual +53Ch (AEPlayerPawn's vtable 0x02AD1BCC, entry 0x00BA3E20) is
+  "+B24h == 1", and the scripts' sequence job PlayerIsInCrouch (its update 0x015EC4F0)
+  asks exactly that of its player's pawn. Its sibling PlayerSetInCrouch (0x015F02A0)
+  crouches through 0x00D87680, which sends the pawn's state machines an event.
+- Measured (runs of 20:21 and 20:41, the log's "Crouch:" lines): 1 from the mission's
+  entry, where Sam crouches; 0 in the same tick as the left stick's press that stands him
+  up; 1 again with the press that crouches him. The word turns at the press; his eyes
+  follow over the animation's half second.
+- Measured in the same runs, at 100 units to the metre: Sam's eyes stand 1.56 m over his
+  toes' bones standing and 0.77 m crouched; his place (+9Ch) is 42 units lower crouched
+  (the collision's cylinder made smaller with its foot kept, as in Unreal Engine 2) - his
+  eyes 67 units over it standing, 30 crouched.
+
 ## The bones of a figure
 
 Read in the DirectX 11 executable (2026-12-04), measured in run `win-chasm-bones`.
@@ -729,8 +748,11 @@ Read in the DirectX 11 executable (2026-12-04), measured in run `win-chasm-bones
 
 ## Units
 
-Unverified: 100 world units to the metre. Derived from the near plane (2) and the far
-plane (100000) reading as centimetres. `[VR] WorldUnitsPerMetre` sets it.
+Not measured directly: 100 world units to the metre. Derived from the near plane (2)
+and the far plane (100000) reading as centimetres; it fits Sam: at 100 his eyes stand
+1.56 m over his toes standing, his upper arm is 0.27 m and his forearm 0.25 m long (run
+`win-chasm-crouch` of 2026-12-05, his bones; "Sam's stance" above). `[VR]
+WorldUnitsPerMetre` sets it.
 
 ## Timings (measured, RTX 4090, 1920x1080, the Benghazi alley after the first checkpoint)
 

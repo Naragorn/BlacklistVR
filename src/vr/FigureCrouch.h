@@ -30,8 +30,10 @@ struct Crouch {
 // Whether Sam crouches, from his pawn's stance (game/EngineLayout.h,
 // kPawnStance): 1 crouched - READ: the pawn's own "is it crouched" (its
 // virtual +53Ch, 0x00BA3E20, which the scripts' PlayerIsInCrouch asks) is
-// that word being 1. 0 standing (GUESSED; the log says each value it takes).
-// Any other value - 3 in cover - says nothing of it: the last known stays.
+// that word being 1. MEASURED (runs win-chasm-crouch of 2026-12-05): 1 from the
+// mission's entry where Sam crouches, 0 with the left stick's press that stands
+// him up, 1 again with the press that crouches him. Any other value (3 in
+// cover, an unverified note) says nothing of it: the last known stays.
 inline Crouch CrouchOfStance(bool stanceKnown, SInt32 stance, Crouch last) {
 	if (!stanceKnown) {
 		return last;

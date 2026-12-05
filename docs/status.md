@@ -709,6 +709,38 @@ lower part, weighted to bones that hang on the hips, stretched between the hips 
 keeps and the torso moved and turned (item 4); `FigureTorso=0` tells. The emulated
 left stick reached the game in third person before (run of 09:31) but not in these
 first-person runs; not known why. The player's own headset is the test for all of it.
+(Found 2026-12-05: those keys were never played - the emulated headset's script clock
+runs slow, tools/chasm/mission-crouch.toml has the numbers.)
+
+**For the headset test (2026-12-05), built and run:** all in `win-chasm-crouch` of 20:41
+(the new build) against `win-chasm-crouch-before` of 20:51 (the build of 1c37045), the
+same script.
+
+| What | How | Seen in the run |
+| --- | --- | --- |
+| A mark in the log | the dump key ([Debug] EyeDumpOnKey; F11 in play-test-chasm.cmd) writes "Mark n" beside its four pictures of the eyes | "Mark 1", eye-00 to eye-03 |
+| A trial turned over in a run | [Debug] TrialKeys (vr/TrialKeys.h; F4 TakedownOwnBody, F5 FigureTorso, F6 FigureBody, F7 DirectWalk in play-test-chasm.cmd), through the plugin's settings | F5 off and on, F6 off and on (the model taken anew), F4 on - each in the log |
+| A takedown with the player's own body | [VR] TakedownOwnBody: in hand to hand the player's torso and arms stay the player's | not: no guard where Sam starts |
+| The runtime's crouch by the player's duck | Sam's stance (the pawn's +B24h, docs/engine.md "Sam's stance") and his eyes over his feet told to the runtime; its view compensation held up the eyes the view follows (vr/FigureCrouch.h) | the table below |
+| The goggles by hand | [VR] GogglesGesture: the off hand held before the eyes a fifth of a second, pulled down 12 cm within half a second | the goggles' button 110 ms, the hand 13 cm before the eyes |
+
+The duck, the script's head 45 cm down while Sam stands and up again; the runtime's head
+in the engine's space (its height is the view's), world units:
+
+| | standing | head down | head up again |
+| --- | --- | --- | --- |
+| before (1c37045) | 557 | 433 - down 1.23 m: the head's 0.45 and Sam's crouch's 0.78 on top | 479 - Sam stays crouched: the runtime pressed nothing, the game "standing" to it |
+| after | 557 | 512 - down the head's 0.45 m; the runtime held the view up by 0.79 m | 557 - the runtime pressed crouch again, Sam stood (stance 0) |
+
+Earlier the same day (run of 20:21) the duck came while Sam still crouched: the runtime
+saw "crouched" and pressed nothing, as it should; the build before would have stood him
+up (DERIVED from its mechanics.rs). Not shown by the pictures: the emulated headset's
+captures of the two runs differ little to the eye (the horizon stays where the eyes
+look); the numbers are the evidence.
+
+On the way: the game's camera mode 2, taken for "crouched", is no crouch (docs/engine.md,
+"The player's camera"); Sam's eyes stand 1.56 m over his toes at 100 units to the
+metre, the first measure that fits the scale (docs/engine.md, "Units").
 
 **Not measured, not seen:**
 
