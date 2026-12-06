@@ -145,6 +145,7 @@ void LoadSettings(Settings& out) {
 	out.eyeDumpAtSecond = ReadNumber(path, "Debug", "EyeDumpAtSecond", out.eyeDumpAtSecond);
 	out.eyeDumpEverySeconds = ReadNumber(path, "Debug", "EyeDumpEverySeconds", out.eyeDumpEverySeconds);
 	out.aimLog = ReadBool(path, "Debug", "AimLog", out.aimLog);
+	out.nearLog = ReadBool(path, "Debug", "NearLog", out.nearLog);
 	out.keyLog = ReadNumber(path, "Debug", "KeyLog", out.keyLog);
 	out.weaponLog = ReadBool(path, "Debug", "WeaponLog", out.weaponLog);
 	out.weaponLift = ReadFloat(path, "Debug", "WeaponLift", out.weaponLift);

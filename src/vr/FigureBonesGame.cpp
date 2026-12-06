@@ -18,6 +18,7 @@
 #include "vr/FigureCrouch.h"
 #include "vr/FigureHands.h"
 #include "vr/FigureMoveGame.h"
+#include "vr/FigureNear.h"
 #include "vr/GazeHooks.h"
 #include "vr/Runtime.h"
 #include "vr/TrialKeysGame.h"
@@ -40,6 +41,7 @@ float g_from = 0.0f;
 float g_until = 0.0f;
 bool g_body = false;  // [VR] FigureBody
 bool g_torsoOn = true;  // [VR] FigureTorso
+bool g_nearLog = false;  // [Debug] NearLog
 bool g_ownTakedown = false;  // [VR] TakedownOwnBody
 float g_unitsPerMetre = 100.0f;
 
@@ -100,6 +102,20 @@ int g_headBone = -1;
 int g_eyeBones[2] = {-1, -1};  // LeftEye, RightEye
 int g_toeBones[2] = {-1, -1};  // LeftToe, RightToe
 
+// What of the figure came nearest the view since the last log line
+// ([Debug] NearLog; vr/FigureNear.h): the least of each group, the hidden
+// head's bone - where its mesh is drawn together - and the most the view
+// stood from the eyes. Under g_seenLock.
+struct NearSeen {
+	NearBone least[kNearGroups];
+	float headBone = 0.0f;
+	float fromEyes = 0.0f;
+	UInt32 frames = 0;
+};
+NearSeen g_near;
+SInt16 g_parents[kMostBones] = {};
+SInt16 g_groups[kMostBones] = {};  // kNearSkip, kNearRest, kNearLeftArm, kNearRightArm
+
 void NoteSeen(const WorldBone* bones) {
 	ArmsSeen seen;
 	for (int side = 0; side < 2; ++side) {
@@ -129,6 +145,35 @@ void NoteSeen(const WorldBone* bones) {
 	}
 }
 
+// The view stands over the figure's place at its eyes' height (vr/ViewBase.h,
+// ViewPlace): what of the figure comes near it there.
+void NoteNear(void* model, const WorldBone* bones) {
+	void* pawn = Field<void*>(model, game::kModelPawn);
+	if (!g_nearLog || g_eyeBones[0] < 0 || g_eyeBones[1] < 0 || pawn == nullptr ||
+	    !Readable(pawn, game::kActorLocation + sizeof(game::Vector))) {
+		return;
+	}
+	const game::Vector eyes = (bones[g_eyeBones[0]].place + bones[g_eyeBones[1]].place) * 0.5f;
+	const game::Vector place = Field<game::Vector>(pawn, game::kActorLocation);
+	const game::Vector view{place.x, place.y, eyes.z};
+	NearBone found[kNearGroups];
+	NearestByGroup(bones, g_parents, g_count, g_groups, view, found);
+	const float head = g_headBone >= 0 && static_cast<UInt32>(g_headBone) < g_count ? Length(bones[g_headBone].place - view) : 0.0f;
+	const float fromEyes = Length(eyes - view);
+	if (!TryAcquireSRWLockExclusive(&g_seenLock)) {
+		return;
+	}
+	for (int g = 0; g < kNearGroups; ++g) {
+		if (found[g].bone >= 0 && (g_near.least[g].bone < 0 || found[g].distance < g_near.least[g].distance)) {
+			g_near.least[g] = found[g];
+		}
+	}
+	g_near.headBone = g_near.frames == 0 || head < g_near.headBone ? head : g_near.headBone;
+	g_near.fromEyes = fromEyes > g_near.fromEyes ? fromEyes : g_near.fromEyes;
+	++g_near.frames;
+	ReleaseSRWLockExclusive(&g_seenLock);
+}
+
 void ScaleMarked(WorldBone* bones, const bool* marked, float scale) {
 	for (UInt32 i = 0; i < g_count; ++i) {
 		if (marked[i]) {
@@ -152,7 +197,13 @@ void NoteMissed(int side, float missed) {
 // After the game has worked the bones out: what the probe and the runtime's
 // body want of them.
 // The whole figure moved across so its eyes stand over its place, where the
-// view is (vr/ViewBase.h): the camera is in its head, not in its back.
+// view is (vr/ViewBase.h): the camera is in its head, not in its back. After
+// the torso is posed: its shift and turn carry the head along, and done
+// after this they took the eyes up to 18 units from the view - the inside
+// of the neck and the head's mesh drawn together at its bone then crossed
+// the picture as a dark stretched surface (MEASURED, run win-chasm-near of
+// 2026-12-06: in 17 of 20 captures with the view 14 or more from the eyes,
+// none of 8 under 14, none of 24 with it in them).
 void BodyUnderView(void* model, WorldBone* bones) {
 	void* pawn = Field<void*>(model, game::kModelPawn);
 	if (g_eyeBones[0] < 0 || g_eyeBones[1] < 0 || pawn == nullptr ||
@@ -235,10 +286,11 @@ void ChangeBones(void* model) {
 		for (UInt32 i = 0; i < g_count; ++i) {
 			s_game[i] = bones[i];
 		}
-		BodyUnderView(model, bones);
 		PoseTorso(bones);
+		BodyUnderView(model, bones);
 		PoseArms(bones);
 		BlendBones(bones, s_game, g_all, g_count, weight);
+		NoteNear(model, bones);
 	}
 	NoteSeen(bones);
 }
@@ -285,6 +337,7 @@ struct Skeleton {
 	SInt16 parents[kMostBones] = {};
 	int commonHead = -1;
 };
+const Skeleton* g_names = nullptr;  // the last read, for the log
 
 // The model's skeleton as the plugin reads it; false where it cannot be read.
 bool ReadSkeleton(void* model, Skeleton& out) {
@@ -366,6 +419,7 @@ bool ArmOf(const Skeleton& s, const char* side, Arm& arm) {
 void TakeModel(void* model) {
 	static Skeleton s_skeleton;
 	Skeleton& s = s_skeleton;
+	g_names = &s;
 	const bool read = model != nullptr && ReadSkeleton(model, s);
 	const int probed = read && g_wanted[0] != '\0' ? ProbedBone(s) : -1;
 	const int head = read ? (s.commonHead >= 0 ? s.commonHead : BoneNamed(s.named, s.count, "Head")) : -1;
@@ -386,6 +440,17 @@ void TakeModel(void* model) {
 	g_eyeBones[1] = read ? BoneNamed(s.named, s.count, "RightEye") : -1;
 	g_toeBones[0] = read ? BoneNamed(s.named, s.count, "LeftToe") : -1;
 	g_toeBones[1] = read ? BoneNamed(s.named, s.count, "RightToe") : -1;
+	for (UInt32 i = 0; i < kMostBones; ++i) {
+		g_parents[i] = i < g_count ? s.parents[i] : -1;
+		g_groups[i] = i < g_count && !g_head[i] ? kNearRest : kNearSkip;
+		for (int side = 0; side < 2 && g_groups[i] == kNearRest; ++side) {
+			const Arm& arm = g_arms[side];
+			// The arm and its collarbone, the upper arm's parent.
+			if (arm.known && (arm.masks.upper[i] || static_cast<int>(i) == s.parents[arm.bones.upper])) {
+				g_groups[i] = side == 0 ? kNearLeftArm : kNearRightArm;
+			}
+		}
+	}
 	ReleaseSRWLockExclusive(&g_lock);
 	if (model == nullptr) {
 		return;
@@ -597,6 +662,34 @@ void SayCounts(double now) {
 	}
 }
 
+// Twice a second: what came nearest the view ([Debug] NearLog).
+void SayNear(double now) {
+	static double s_said = 0.0;
+	if (!g_nearLog || now - s_said < 0.5) {
+		return;
+	}
+	s_said = now;
+	if (!TryAcquireSRWLockExclusive(&g_seenLock)) {
+		return;
+	}
+	const NearSeen seen = g_near;
+	g_near = {};
+	ReleaseSRWLockExclusive(&g_seenLock);
+	if (seen.frames == 0) {
+		return;
+	}
+	const auto name = [](int bone) {
+		return g_names != nullptr && bone >= 0 && static_cast<UInt32>(bone) < g_names->count && g_names->named[bone] != nullptr
+		           ? g_names->named[bone]
+		           : "-";
+	};
+	const NearBone* l = seen.least;
+	BLVR_LOG("Near: in %u frame(s) nearest the view - the body %s %.0f, the left arm %s %.0f, the right arm %s %.0f; the head's "
+	         "bone %.0f; the view at most %.0f from the eyes",
+	         seen.frames, name(l[kNearRest].bone), l[kNearRest].distance, name(l[kNearLeftArm].bone), l[kNearLeftArm].distance,
+	         name(l[kNearRightArm].bone), l[kNearRightArm].distance, seen.headBone, seen.fromEyes);
+}
+
 }  // namespace
 
 void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sites, const Settings& settings) {
@@ -617,6 +710,7 @@ void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sit
 	g_until = settings.boneProbeUntil;
 	g_body = settings.figureBody;
 	g_torsoOn = settings.figureTorso;
+	g_nearLog = settings.nearLog;
 	g_ownTakedown = settings.takedownOwnBody;
 	g_unitsPerMetre = settings.worldUnitsPerMetre;
 	if (g_wanted[0] != '\0') {
@@ -675,6 +769,7 @@ void UpdateFigureBones(const Settings& settings, void* figure, bool posed) {
 		}
 	}
 	SayCounts(now);
+	SayNear(now);
 }
 
 }  // namespace blvr::vr

@@ -1,0 +1,26 @@
+# The emulated headset's script for what of Sam comes near the view in first person
+# (docs/status.md, "Sam's body"): the head still at standing height, the hands at rest,
+# all run long. Everything that must come in an order is keyed on the plugin's clock
+# (this script's runs slow and not the same in every run - mission-crouch.toml).
+#
+#   tools\blvr-run-win.py --chasm <release folder> --chasm-script tools\chasm\mission-near.toml
+#       --seconds 530 --shot-every 2 --ini VR.FigureBody=1 --ini VR.DirectWalk=1
+#       --ini Debug.NearLog=1 --ini Debug.AimLog=1 --ini Debug.EyeDumpOnKey=F11
+#       --ini Debug.TrialKeys=F4:VR.FigureEyesLast,F5:VR.FigureTorso
+#       --ini Debug.TapKeys=395:0xD0 --ini Debug.HoldKey=W --ini Debug.HoldKeyAtSecond=500
+#       --ini Debug.HoldKeySeconds=4
+#       --key ... 400=F8 433=F4 463=F4 464=F5 488=F5 505=F11
+#
+# The keys into the mission as for mission-look.toml, F8 at 400 (first person: about 407
+# of the log). The plugin presses the left stick at 395 of the log: Sam, crouched at the
+# mission's entry, stands. Then, by the log: 410 to 440 as built; 440 to 470 with
+# [VR] FigureEyesLast; 470 to 495 with the torso the game's; at 500 W held 4 s, Sam
+# walked by [VR] DirectWalk.
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
+right = { pos = [0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0, trigger = 0 }

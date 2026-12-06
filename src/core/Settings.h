@@ -190,6 +190,9 @@ struct Settings {
 	// With head-gaze aiming: once a second a log line with what the game's
 	// camera held, where the head looks and what was written.
 	bool aimLog = false;
+	// With FigureBody: twice a second a log line with what of the figure
+	// came nearest the view (vr/FigureNear.h).
+	bool nearLog = false;
 	// 1: with head-gaze aiming the game is told the gaze also where it asks
 	// which way the player walks - the keys then move the player where the
 	// head looks. For measuring; the player walks by the camera.

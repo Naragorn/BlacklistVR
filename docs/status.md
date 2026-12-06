@@ -694,7 +694,7 @@ switches in `[VR]`; each with a pure header and its test (C++ 57, the link's 27)
 | # | What | Switch | Seen in a run |
 | --- | --- | --- | --- |
 | 1 | The game's animation in a takedown, a climb, cover: the player poses torso and arms only while Sam walks, glided over 0.25 s | FigureBody | the switch "the player poses the torso and the arms" in first person |
-| 2 | Sam faces where the player's hips face as he walks | DirectWalk | not: the emulated stick walked nothing |
+| 2 | Sam faces where the player's hips face as he walks | DirectWalk | walked: W held 4 s, 10 m at 2.4 m/s, started and stopped at once (run `win-chasm-near` of 2026-12-06) |
 | 3 | Fingers 1 to 4 curl as the player's (the link's interface 9) | FigureBody | not seen |
 | 4 | The torso moved (at most 0.3 m) and turned (at most 70 degrees) to the runtime's shoulders | FigureBody, FigureTorso | posed; see below |
 | 5 | The interface in pieces at the gun and the wrist (the link's interface 10) | HudPieces | 5 pieces handed over; of the interface only the objective seen |
@@ -706,7 +706,8 @@ surface with a stretched woven pattern covers the bottom of the view, in both - 
 after the view was put at Sam's eyes and the whole figure drawn under it (21:35: the
 eyes 15 and 14 units from his place, 28 over it - he crouches). GUESSED: the jacket's
 lower part, weighted to bones that hang on the hips, stretched between the hips the game
-keeps and the torso moved and turned (item 4); `FigureTorso=0` tells. The emulated
+keeps and the torso moved and turned (item 4); `FigureTorso=0` tells. (Wrong - found
+2026-12-06, below: the view stood beside Sam's eyes.) The emulated
 left stick reached the game in third person before (run of 09:31) but not in these
 first-person runs; not known why. The player's own headset is the test for all of it.
 (Found 2026-12-05: those keys were never played - the emulated headset's script clock
@@ -741,6 +742,39 @@ look); the numbers are the evidence.
 On the way: the game's camera mode 2, taken for "crouched", is no crouch (docs/engine.md,
 "The player's camera"); Sam's eyes stand 1.56 m over his toes at 100 units to the
 metre, the first measure that fits the scale (docs/engine.md, "Units").
+
+**The dark stretched surface in first person, found (2026-12-06).** The view stands over
+Sam's place at his eyes' height (vr/ViewBase.h, ViewPlace), and the whole figure was
+moved so his eyes stood there - and then his torso was moved and turned to the
+runtime's shoulders, carrying the head along. So the view stood up to 18 units beside
+his eyes, swaying with his idle animation (about every 4 s), and from there the inside of
+his neck and the head's mesh, drawn together at its bone, crossed the picture. Now the
+torso is posed first and the figure moved under the view after (vr/FigureBonesGame.cpp,
+ChangeBones); the arms are posed last, so the hands still reach the player's.
+
+Run `win-chasm-near` of 2026-12-06 (the head still, the hands at rest; [Debug] NearLog
+twice a second says how far the view stood from the eyes; a capture every 2 s, the
+share of near-black pixels in the lower half of the left eye's picture, 0.15 or more
+with the surface, 0.03 to 0.08 without; the headset's clock 11.5 s ahead of the log's,
+from where the surface went and came back):
+
+| Log seconds | The figure | View from the eyes (units) | Captures with the surface | Wrists from the player's |
+| --- | --- | --- | --- | --- |
+| 410-440 | as built: under the view, then the torso | 10 to 18, back and forth | 7 of 13 | 0 |
+| 441-471 | the torso first, then under the view (a trial switch then) | 0 | 0 of 13 | at most 0.5 |
+| 472-496 | the torso the game's ([VR] FigureTorso=0) | 0 | 0 of 11 | 13.7 - the right hand out of reach |
+| 497-530 | as built again; W held 500-504 | 10 to 23 (23 walking) | 10 of 15 | 0 to 4.5 |
+
+As built, 17 of the 20 captures with the view 14 or more from the eyes show the surface,
+none of the 8 under 14.
+
+Confirmed with the build that has only the new order, run `win-chasm-near-after` of
+2026-12-06 (the same script, W held at 465 of the log): the view 0 from the eyes in all
+177 of its NearLog lines, walking too; none of the 43 captures in first person shows the
+surface (dark share 0.03 to 0.08). Standing, the wrists stay within 0.5 of the player's;
+walking they missed it by up to 8.8 (as built: up to 4.5) - DERIVED: the walk leans Sam
+forward, and with his eyes held at the view his shoulders stand further from the
+runtime's. The headset will tell whether that shows.
 
 **Not measured, not seen:**
 
