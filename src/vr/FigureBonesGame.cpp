@@ -42,6 +42,7 @@ float g_until = 0.0f;
 bool g_body = false;  // [VR] FigureBody
 bool g_torsoOn = true;  // [VR] FigureTorso
 bool g_nearLog = false;  // [Debug] NearLog
+bool g_duckLowersView = true;  // [VR] DuckLowersView
 bool g_ownTakedown = false;  // [VR] TakedownOwnBody
 float g_unitsPerMetre = 100.0f;
 
@@ -518,7 +519,7 @@ void FollowEyes(void* figure, bool posed, double now) {
 	g_eyesSeen = seen.eyes - Field<game::Vector>(figure, game::kActorLocation);
 	// Held up while the runtime's crouch by the player's duck crouches Sam:
 	// the view went down with the head already.
-	g_eyes.Step(EyesForView(g_eyesSeen, RuntimeHeightComp(), g_unitsPerMetre), seconds);
+	g_eyes.Step(EyesForView(g_eyesSeen, FigureViewHoldNow(), g_unitsPerMetre), seconds);
 }
 
 // The yaw the figure faces: the runtime's hips', in the engine's space
@@ -618,6 +619,7 @@ void* g_takenModel = nullptr;
 void TakeSwitches(const Settings& settings) {
 	g_torsoOn = settings.figureTorso;
 	g_ownTakedown = settings.takedownOwnBody;
+	g_duckLowersView = settings.duckLowersView;
 	if (settings.figureBody == g_body) {
 		return;
 	}
@@ -711,6 +713,7 @@ void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sit
 	g_body = settings.figureBody;
 	g_torsoOn = settings.figureTorso;
 	g_nearLog = settings.nearLog;
+	g_duckLowersView = settings.duckLowersView;
 	g_ownTakedown = settings.takedownOwnBody;
 	g_unitsPerMetre = settings.worldUnitsPerMetre;
 	if (g_wanted[0] != '\0') {
@@ -725,6 +728,8 @@ void InstallFigureBones(const game::GameImage& image, const game::SiteTable& sit
 bool FigureEyesNow(game::Vector& eyes) { return g_body && g_eyes.Known(eyes); }
 
 float FigureEyesOverFeetNow() { return g_body ? g_eyesOverFeet : 0.0f; }
+
+float FigureViewHoldNow() { return ViewHold(RuntimeHeightComp(), RuntimeDuckDepth(), g_duckLowersView); }
 
 bool FigureFacingNow(SInt32& yaw) {
 	yaw = g_facing;

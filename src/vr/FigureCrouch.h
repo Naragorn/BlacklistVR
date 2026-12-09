@@ -33,7 +33,8 @@ struct Crouch {
 // that word being 1. MEASURED (runs win-chasm-crouch of 2026-12-05): 1 from the
 // mission's entry where Sam crouches, 0 with the left stick's press that stands
 // him up, 1 again with the press that crouches him. Any other value (3 in
-// cover, an unverified note) says nothing of it: the last known stays.
+// cover - MEASURED in the headset's session of 2026-12-09, docs/engine.md)
+// says nothing of it: the last known stays.
 inline Crouch CrouchOfStance(bool stanceKnown, SInt32 stance, Crouch last) {
 	if (!stanceKnown) {
 		return last;
@@ -57,6 +58,29 @@ inline float EyesOverFeet(bool known, float eyesZ, float leftToeZ, float rightTo
 	const float feet = leftToeZ < rightToeZ ? leftToeZ : rightToeZ;
 	const float metres = (eyesZ - feet) / unitsPerMetre;
 	return metres > 0.0f ? metres : 0.0f;
+}
+
+// How far the view is held up while the player's duck crouches Sam (metres).
+// The framework's way holds it up by all Sam's eyes went down (`heightComp`):
+// the view keeps the real head's height, and a duck of 8 cm - all it takes -
+// leaves the view 8 cm under standing with Sam crouched 80 cm below it. SEEN
+// in the headset (2026-12-09): "he ducks, but then the view goes up again as
+// when standing" (MEASURED in that session's log: the view at 163 to 168
+// units over a place that went from 100 to 57). With [VR] DuckLowersView the
+// view is held up only by how far the player ducks for real (`duck`, the
+// runtime's own account), so it stands at Sam's crouched eyes; a real crouch
+// deeper than Sam's own takes it lower one to one, as before. The price: from
+// the duck that crouches Sam down to a real crouch as deep as his, the head's
+// way down moves the view no further.
+inline float ViewHold(float heightComp, float duck, bool duckLowersView) {
+	if (!(heightComp > 0.0f)) {
+		return 0.0f;
+	}
+	if (!duckLowersView) {
+		return heightComp;
+	}
+	const float real = duck > 0.0f ? duck : 0.0f;
+	return real < heightComp ? real : heightComp;
 }
 
 // The eyes the view follows, from the figure's place: Sam's own, held up by

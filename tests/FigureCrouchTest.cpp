@@ -60,6 +60,13 @@ void View() {
 	Check(Near(v.z, 28.0f), "a compensation below 0 is none: the runtime only ever holds the view up");
 	v = EyesForView(eyes, 0.45f, 0.0f);
 	Check(Near(v.z, 28.0f), "no scale: none");
+	std::printf("How far the view is held up\n");
+	Check(Near(ViewHold(0.79f, 0.08f, false), 0.79f), "the framework's way: by all Sam's eyes went down");
+	Check(Near(ViewHold(0.79f, 0.08f, true), 0.08f), "the duck lowers the view: held up by the real duck only - the view at Sam's eyes");
+	Check(Near(ViewHold(0.79f, 0.95f, true), 0.79f), "a real crouch deeper than Sam's: by Sam's own, the view one to one below");
+	Check(Near(ViewHold(0.30f, 0.10f, true), 0.10f), "Sam half down, the duck made: by the duck");
+	Check(Near(ViewHold(0.05f, 0.10f, true), 0.05f), "Sam's eyes only starting down: no more than they went");
+	Check(Near(ViewHold(0.0f, 0.10f, true), 0.0f) && Near(ViewHold(0.79f, -0.1f, true), 0.0f), "no compensation or no duck: none");
 }
 
 }  // namespace

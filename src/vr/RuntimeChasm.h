@@ -67,6 +67,9 @@ void NoteGameDrawsBody(bool draws);
 void NoteGameStance(bool crouched, float eyeAboveFeet);
 // The newest frame's height compensation (metres).
 float HeightComp();
+// How far the player ducks for real while that crouches the game (metres
+// under upright; the newest frame's hands), else 0.
+float DuckDepth();
 
 // What the player's hands ask for in the newest frame taken, and the turning
 // the runtime asks for so far. False before the runtime acknowledged the game.

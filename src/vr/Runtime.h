@@ -114,6 +114,9 @@ void RuntimeGameStance(bool crouched, float eyeAboveFeet);
 // How far the runtime holds the view up while its duck crouches Sam
 // (metres; TrackingControl's height_comp). 0 with OpenVR.
 float RuntimeHeightComp();
+// How far the player ducks for real while that crouches Sam (metres under
+// upright; the protocol's Intents::crouch). 0 with OpenVR.
+float RuntimeDuckDepth();
 // The interface in pieces at the gun and the wrist (vr/HudPieces.h); count 0:
 // one panel. Nothing with OpenVR.
 void RuntimeHudPieces(UInt32 flags, const chasm::LinkHudPiece* pieces, UInt32 count);

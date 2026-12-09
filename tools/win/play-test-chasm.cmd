@@ -27,13 +27,17 @@ rem in the gun the pouches show as amber marks, at the chest and the belt's left
 rem front; the left hand takes a fresh one there and pushes it into the gun from
 rem below; the game reloads with it. A grip squeezed on top of your head is B: cover
 rem (in and out); a fast punch forward is X: hand to hand, a takedown by a guard. The
+rem game's A (Space on the keyboard: from cover to the next cover, climb, use) is the
+rem trigger of a hand that holds nothing, and the left controller's lower button. The
 rem log says what Sam is doing ("Figure: state machine 0 is in ...").
 rem Keys for the test: F11 marks the log ("Mark 1", "Mark 2" ...) and keeps four
 rem pictures of the eyes; F4, F5, F6, F7 turn a trial over at once - the takedown with
 rem your own body, Sam's torso, Sam's body, the direct walk (each change is in the log,
 rem "Trial:"). Ducking crouches Sam and standing up stands him up again (the runtime's
-rem own; it knows Sam's stance now). With --ini VR.GogglesGesture=1 the left hand held
-rem before the eyes a moment and pulled down switches the goggles.
+rem own; it knows Sam's stance now), and the view goes down to his crouched eyes
+rem (--ini VR.DuckLowersView=0: it keeps your head's real height). With
+rem --ini VR.GogglesGesture=1 the left hand held before the eyes a moment and pulled
+rem down switches the goggles; a try that comes to nothing is in the log ("Goggles:").
 rem (%* passes the options as typed: cmd splits %2, %3 ... at "=", so --ini A.B=1
 rem came to the harness as "--ini A.B" and "1".)
 setlocal

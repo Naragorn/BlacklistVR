@@ -637,6 +637,34 @@ placed from the weapon. Offsets in `game/EngineLayout.h`.
   its flash start at the weapon's actor (they would then start at the moved weapon);
   what else reads the hand's bone for the weapon.
 
+### What is on a weapon, and the mesh of a weapon in a drawn body's hand
+
+Read in the DirectX 11 executable and measured in runs `win-chasm-parts` (2026-12-09).
+
+- A sight, a laser or a silencer is an actor of its own (`AWeaponUpgrade`) with a model
+  (`CAttachementAnimModel`, vtable 0x029F7DEC, at `[actor+1F8h]+60h`) that hangs on the
+  weapon's model with an offset `ABasicWeapon::AttachUpgrades` (0x00E08470) bakes. **Read.**
+- Its place is worked out twice a tick. The upgrade model's update (0x009783E0, an
+  animation job) rebuilds the chain root - hand from the figure's local pose
+  (0x01CDF020), asks `AttachedRoot` for the weapon (the caller 0x009785D4 - the third
+  caller of the table above) and for itself (0x009786BD), and moves the actor. The
+  weapon model's evaluation (0x00967B60) goes through the weapon's virtual +D4h
+  (0x00DE60D0) to +748h (0x00DFD120) for each upgrade. The upgrade's own tick
+  (0x00E40E90) places nothing. **Read.**
+- So the parts follow the root the plugin hands `AttachedRoot` for the weapon. **Measured**
+  (run of 23:05, `[VR] FigureBody=1`): the weapon's actor and its first upgrade stood at
+  the runtime's gun, level.
+- The weapon's own mesh, once Sam's body is drawn, does not: the model's update
+  (`CSCAnimModel`, 0x00996B20) hands `AttachedRoot` a copy of the attach record's
+  offset, not the record's floats, and the plugin knew the weapon by the record's
+  address. **Measured**: in the run of 23:05 the pistol's mesh hung barrel down in Sam's
+  posed hand while sight and silencer stood level a hand's width away
+  (`pistol-level.png`, `pistol-pitched.png`); with a copy known by its numbers
+  (`vr/HandWeapon.h`, `IsWeaponOffset`; 4 such calls a tick) the run of 23:15 has the
+  pistol at the runtime's gun with its parts on it, level, pitched and rolled, and moving.
+- With the hidden figure (no `FigureBody`) the address alone was enough (runs of
+  2026-12-02). Why the copy only matters with the body drawn: **not known**.
+
 ### A weapon's ammunition
 
 A weapon keeps its rounds in an object of its own, its ammunition holder (weapon
@@ -706,12 +734,28 @@ Read in the DirectX 11 executable (2026-12-04), measured in runs `win-chasm-move
   while loading. The plugin reads the class from the RTTI (game/Rtti.h), not the name,
   so no table of names is needed (game/EngineLayout.h, kPawnStateMachines).
 
+## A guard's death by damage
+
+Read in the DirectX 11 executable (2026-12-09) for `[VR] PunchKnockOut`; no part of it
+measured - no guard stands where the harness's mission starts.
+
+- The chain: Kill 0x00CAAF10 - AEAIPawn's TakeDamage 0x00C1F450 - 0x00CD22B0 -
+  0x00BE5DA0 - 0x00CBE950 - the health's 0x00EA05A0 - 0x00BFD230 - Died 0x00BFD3F0.
+- What can drop it: the pawn's controller (+910h) or +4DCh null; the damage's kind
+  (113h for a takedown) in the pawn's immunity list (+598h/+59Ch); +8FCh without bit 8;
+  +4E0h with 20h or with 4 (invincible). Not preconditions: +4A4h, +506h, +1A0h.
+- The last argument is the reaction: 1 asks for an animated reaction (0x00C52D20), 0
+  goes to the ragdoll (0x00C843D0). The game's own death without an animation
+  (0x015D3F80) writes 3 into the pawn's +506h and then kills with reaction 0;
+  0x0153BE10 writes that byte too and 0x00C1F810 reads it.
+
 ## Sam's stance
 
 Read in the DirectX 11 executable (2026-12-05), measured in runs `win-chasm-crouch`.
 
-- The pawn's word at +B24h is its stance: 1 crouched, 0 standing (3 in cover: an
-  earlier session's note, its source not kept - unverified). Read: the
+- The pawn's word at +B24h is its stance: 1 crouched, 0 standing, 3 in cover (measured
+  in the headset's session of 2026-12-09: 3 in the tick after the figure's state machine
+  went to UCoverNavStartState, four times, Sam's eyes 0.82 to 1.01 m over his feet). Read: the
   pawn's virtual +53Ch (AEPlayerPawn's vtable 0x02AD1BCC, entry 0x00BA3E20) is
   "+B24h == 1", and the scripts' sequence job PlayerIsInCrouch (its update 0x015EC4F0)
   asks exactly that of its player's pawn. Its sibling PlayerSetInCrouch (0x015F02A0)

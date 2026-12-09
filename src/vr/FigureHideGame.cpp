@@ -198,6 +198,24 @@ void InstallFigureHide(const game::GameImage& image, const game::SiteTable& site
 	}
 }
 
+// The weapon in the hand and what is on it out of the pictures while the
+// drawn body's hand is empty (vr/HandWeapon.h, HandPartsHidden), and back
+// in them after.
+static FigureParts g_handHidden;
+
+static void UpdateHandParts(bool hidden, void* figure, void* viewport, UInt32 tick) {
+	const FigureParts now = hidden && figure != nullptr ? InHandParts(GameMemory{}, reinterpret_cast<UInt32>(figure)) : FigureParts{};
+	if (SameParts(now, g_handHidden)) {
+		return;
+	}
+	Each(Without(now, g_handHidden), g_hide, viewport);
+	Each(Dropped(g_handHidden, now), g_show, viewport);
+	BLVR_LOG(now.count != 0 ? "Weapon: the runtime gives no gun - the one in Sam's hand and what is on it (%u) are kept out of the pictures (tick %u)"
+	                        : "Weapon: the one in Sam's hand and what is on it are in the pictures again (%u, tick %u)",
+	         now.count != 0 ? now.count : g_handHidden.count, tick);
+	g_handHidden = now;
+}
+
 void UpdateFigureHide(const Settings& settings, bool follows, void* viewActor, void* viewport, UInt32 tick) {
 	const bool unwanted = FigureUnwanted(settings.firstPerson, FigureStays(settings.firstPersonFigure, settings.figureBody), follows);
 	UpdateTrialKeys(settings);
@@ -217,6 +235,8 @@ void UpdateFigureHide(const Settings& settings, bool follows, void* viewActor, v
 		return;
 	}
 	UpdateHandWeapon(FigureOf(viewActor), tick);
+	UpdateHandParts(HandPartsHidden(FigurePosed(settings.firstPerson, settings.figureBody, follows), HandWeaponAtGun(), HandWeaponShown()),
+	                FigureOf(viewActor), viewport, tick);
 	const FigureOrder order = PlanFigure(g_hidden, unwanted, FigureOf(viewActor), viewport);
 	static FigureStep s_last = FigureStep::Nothing;
 	if (order.step == FigureStep::Hide) {

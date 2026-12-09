@@ -32,9 +32,10 @@ void UpdateFigureCrouch(void* figure, bool follows) {
 	RuntimeGameStance(crouch.crouched, eyes);
 	// The runtime's holding the view up, each change of 5 cm or more - with
 	// Sam's eyes over his feet, which it goes by.
-	const float comp = follows ? RuntimeHeightComp() : 0.0f;
+	const float comp = follows ? FigureViewHoldNow() : 0.0f;
 	if (std::fabs(comp - g_compSaid) >= 0.05f || (comp == 0.0f && g_compSaid != 0.0f)) {
-		BLVR_LOG("Crouch: the runtime holds the view up by %.2f m (Sam's eyes %.2f m over his feet)", comp, eyes);
+		BLVR_LOG("Crouch: the view is held up by %.2f m (the runtime's account %.2f m, the player's duck %.2f m; Sam's eyes %.2f m over his feet)", comp,
+		         RuntimeHeightComp(), RuntimeDuckDepth(), eyes);
 		g_compSaid = comp;
 	}
 }

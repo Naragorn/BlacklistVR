@@ -112,6 +112,7 @@ void LoadSettings(Settings& out) {
 	out.figureTorso = ReadBool(path, "VR", "FigureTorso", out.figureTorso);
 	out.takedownOwnBody = ReadBool(path, "VR", "TakedownOwnBody", out.takedownOwnBody);
 	out.gogglesGesture = ReadBool(path, "VR", "GogglesGesture", out.gogglesGesture);
+	out.duckLowersView = ReadBool(path, "VR", "DuckLowersView", out.duckLowersView);
 	out.directWalk = ReadBool(path, "VR", "DirectWalk", out.directWalk);
 	out.hudPieces = ReadBool(path, "VR", "HudPieces", out.hudPieces);
 	out.leanCover = ReadBool(path, "VR", "LeanCover", out.leanCover);

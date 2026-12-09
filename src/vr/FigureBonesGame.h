@@ -34,6 +34,10 @@ bool FigureEyesNow(game::Vector& eyes);
 // EyesOverFeet). 0 otherwise.
 float FigureEyesOverFeetNow();
 
+// How far the view is held up now while the player's duck crouches Sam
+// (metres; vr/FigureCrouch.h, ViewHold).
+float FigureViewHoldNow();
+
 // While the figure is posed: the yaw the player's body faces (the runtime's
 // hips), the engine's units - the figure is turned to it as it walks
 // (vr/DirectWalkGame.h). False otherwise.

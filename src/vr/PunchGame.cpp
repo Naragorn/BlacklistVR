@@ -30,6 +30,22 @@ float g_unitsPerMetre = 100.0f;
 constexpr UInt32 kMostGuards = 64;
 constexpr float kNearMetres = 3.0f;  // only guards this near the figure are looked at
 
+// What decides whether a guard takes the damage, for the log (READ once, a
+// decompile of the damage's way 0x00C1F450 .. 0x00BFD230, 2026-12-09; logged,
+// nothing is decided by them): the flags the plugin goes by, the health
+// system's switches (+4E0h: 4 invincible, 20h no damage), the NPC's (+8FCh: 8
+// enabled) and its controller (+910h).
+void SayGuard(const char* when, void* guard, UInt32 awake) {
+	if (!Readable(guard, 0x914)) {
+		return;
+	}
+	BLVR_LOG("Punch:   %s - the guard's +5Ch %08X, +60h %08X (800h: down), +374h %08X (200000h: unconscious), +4E0h %08X, +8FCh %08X, "
+	         "its controller %p; %u guard(s) awake within %.0f m",
+	         when, Field<UInt32>(guard, game::kActorFlags), Field<UInt32>(guard, game::kActorDeadFlags),
+	         Field<UInt32>(guard, game::kPawnStateFlags), Field<UInt32>(guard, 0x4E0), Field<UInt32>(guard, 0x8FC),
+	         Field<void*>(guard, 0x910), awake, kNearMetres);
+}
+
 // The guards near the figure, awake: their actors and places.
 UInt32 GuardsNear(void* figure, void** actors, Vector* places) {
 	void* engine = g_getEngine != nullptr ? g_getEngine() : nullptr;
@@ -109,7 +125,11 @@ bool PunchKnockOut(void* figure) {
 	const UInt32 fistCount = Fists(fists);
 	const int struck = StruckGuard(fists, fistCount, places, guards, g_unitsPerMetre);
 	if (struck < 0) {
-		BLVR_LOG("Punch: a strike, %u guard(s) awake within %.0f m, none at a fist - the game's takedown button", guards, kNearMetres);
+		const FistReach reach = NearestToFist(fists, fistCount, places, guards);
+		BLVR_LOG("Punch: a strike, %u guard(s) awake within %.0f m, none at a fist (%u fist(s) known; the nearest came to %.2f m across of "
+		         "a guard and %.2f m over its place; within %.2f m and from -%.2f to %.2f m counts) - the game's takedown button",
+		         guards, kNearMetres, fistCount, reach.across / g_unitsPerMetre, reach.over / g_unitsPerMetre, kPunchAcrossMetres,
+		         kPunchBelowMetres, kPunchAboveMetres);
 		return false;
 	}
 	void* victim = actors[struck];
@@ -119,9 +139,14 @@ bool PunchKnockOut(void* figure) {
 	}
 	const KillFn kill = reinterpret_cast<KillFn>(vtable[game::kPawnKillSlot / sizeof(void*)]);
 	const UInt32 details = kKnockOutDetails;
-	kill(victim, figure, game::kDamageTakedown, &details, nullptr, 1, 0, 0);
-	BLVR_LOG("Punch: a strike at a guard (%p at %.0f %.0f %.0f) - knocked out the game's way, without the takedown", victim,
-	         places[struck].x, places[struck].y, places[struck].z);
+	BLVR_LOG("Punch: a strike at a guard (%p at %.0f %.0f %.0f) - the game's non-lethal kill, without the takedown", victim, places[struck].x,
+	         places[struck].y, places[struck].z);
+	SayGuard("before", victim, guards);
+	if (Readable(victim, game::kPawnTakedownKind + 1)) {
+		Field<UInt8>(victim, game::kPawnTakedownKind) = game::kTakedownOpen;
+	}
+	kill(victim, figure, game::kDamageTakedown, &details, nullptr, 0, 0, 0);
+	SayGuard("after", victim, GuardsNear(figure, actors, places));
 	return true;
 }
 

@@ -263,6 +263,12 @@ constexpr UInt32 kPawnStateFlags = 0x374;
 constexpr UInt32 kPawnUnconscious = 0x200000;
 constexpr UInt32 kPawnKillSlot = 0x618;
 constexpr UInt32 kDamageTakedown = 3;
+// The kind of takedown a pawn went down by, a byte: 3 in the open (4 moving,
+// 5 from cover). READ 2026-12-09: UHumanShieldBagAndTagState 0x015D3F80
+// writes 3 before its Kill; the takedown's own details 0x0153BE10 write it
+// from the state's flags; the guard's last words 0x00C1F810 read it.
+constexpr UInt32 kPawnTakedownKind = 0x506;
+constexpr UInt8 kTakedownOpen = 3;
 
 // The pawn's cover: its cover object (+93Ch, handed to CoverSearch), and the
 // flags word whose bit 7 says a probe found cover to take (+944h). READ:

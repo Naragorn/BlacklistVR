@@ -55,6 +55,22 @@ void UpdateGogglesGesture(const Settings& settings, bool follows) {
 		         in.hand.up);
 	}
 	g_pressing = pressing;
+	// What came to nothing, for the next look at why: forty lines a run.
+	GogglesMiss miss;
+	static UInt32 s_said = 0;
+	if (g_gesture.TakeMiss(miss) && s_said < 40) {
+		++s_said;
+		if (miss.note == GogglesNote::NoPull) {
+			BLVR_LOG("Goggles: the off hand was held before the eyes and left without a pull - down %.2f m at most, %.2f asked; last %.2f m ahead, "
+			         "%.2f to the right, %.2f up",
+			         miss.down, kGogglesPullMetres, miss.hand.ahead, miss.hand.side, miss.hand.up);
+		} else {
+			BLVR_LOG("Goggles: the off hand stays near the eyes, not in the gesture's place - %.2f m ahead (%.2f to %.2f), %.2f to the right "
+			         "(within %.2f), %.2f up (%.2f to %.2f)",
+			         miss.hand.ahead, kGogglesAheadMin, kGogglesAheadMax, miss.hand.side, kGogglesSideMax, miss.hand.up, kGogglesUpMin,
+			         kGogglesUpMax);
+		}
+	}
 }
 
 bool GogglesPressing() { return g_pressing; }

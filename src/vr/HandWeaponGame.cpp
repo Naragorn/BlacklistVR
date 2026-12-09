@@ -40,6 +40,8 @@ UInt32 g_puts = 0;
 game::GameImage g_image;
 SRWLOCK g_lock = SRWLOCK_INIT;
 const float* volatile g_watch = nullptr;  // the offset the game hands in for the weapon in the hand
+volatile float g_watchValue[3] = {};      // its numbers as the tick began: a copy of it is known by them
+volatile LONG g_copies = 0;               // calls with a copy of it since the last tick
 volatile LONG g_part = 0;                 // vr/HandWeapon.h, RootTally: the tick's part
 volatile LONG g_allCalls = 0;
 DWORD g_thread = 0;
@@ -50,8 +52,13 @@ void __cdecl RootHook(float* out, void* parentBone, const float* rootTurn, const
 	if (g_log) {
 		InterlockedIncrement(&g_allCalls);
 	}
-	if (out == nullptr || offset == nullptr || offset != g_watch) {
+	const float* watch = g_watch;
+	const float value[3] = {g_watchValue[0], g_watchValue[1], g_watchValue[2]};
+	if (out == nullptr || !IsWeaponOffset(offset, watch, value)) {
 		return;
+	}
+	if (offset != watch) {
+		InterlockedIncrement(&g_copies);
 	}
 	AcquireSRWLockExclusive(&g_lock);
 	g_tally.Add(static_cast<UInt32>(g_part), reinterpret_cast<UInt32>(_ReturnAddress()), GetCurrentThreadId() == g_thread, out);
@@ -257,12 +264,24 @@ void UpdateHandWeapon(void* pawn, UInt32 tick) {
 	void* weapon =
 	    pawn != nullptr && Readable(pawn, game::kPawnItemInHand + sizeof(void*)) ? Field<void*>(pawn, game::kPawnItemInHand) : nullptr;
 	void* attach = AttachOf(weapon);
-	g_watch = attach != nullptr ? reinterpret_cast<const float*>(static_cast<const char*>(attach) + game::kAttachOffset) : nullptr;
+	const float* watch = attach != nullptr ? reinterpret_cast<const float*>(static_cast<const char*>(attach) + game::kAttachOffset) : nullptr;
+	for (UInt32 i = 0; watch != nullptr && i < 3; ++i) {
+		g_watchValue[i] = watch[i];
+	}
+	g_watch = watch;
+	const UInt32 copies = static_cast<UInt32>(InterlockedExchange(&g_copies, 0));
+	static UInt32 s_copiesSaid = 0;
+	if (g_log && copies != 0 && s_copiesSaid < 20) {
+		++s_copiesSaid;
+		BLVR_LOG("Weapon: %u of the calls since the tick before came with a copy of the weapon's offset, not the record's own", copies);
+	}
 	if (g_log && pawn != nullptr) {
 		Say(pawn, weapon, tally, allCalls, puts, put, tick);
 	}
 }
 
 bool HandWeaponShown() { return g_root != nullptr && (g_lift != 0.0f || g_shown); }
+
+bool HandWeaponAtGun() { return g_root != nullptr && g_atHand; }
 
 }  // namespace blvr::vr

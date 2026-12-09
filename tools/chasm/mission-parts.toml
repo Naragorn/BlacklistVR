@@ -1,0 +1,98 @@
+# The emulated headset's script for what is on the weapon in the hand - sight, laser,
+# silencer - with Sam's body drawn ([VR] FigureBody; docs/status.md, "The headset's
+# session of 2026-12-09"): the right hand takes the pistol from the hip, holds it level
+# before the eyes, pitched and rolled, moves it across, and lets go of it in the air -
+# the runtime's gun then lies in its room and the game is given none.
+#
+#   tools\blvr-run-win.py --chasm <release folder> --chasm-script tools\chasm\mission-parts.toml
+#       --seconds 500 --shot-every 15 --ini VR.FigureBody=1 --ini Debug.WeaponLog=1
+#       --ini Debug.TapKeys=395:0xD0 --key ... 400=F8
+#
+# The keys into the mission as for mission-look.toml, F8 at 400 (first person). This
+# script's clock ran as fast as the log's with a capture every 15 s (mission-duck.toml).
+# What to read: the named captures (is each part on the pistol?) and the log's "Weapon:"
+# and "Gun:" lines.
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
+right = { pos = [0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0, trigger = 0 }
+
+# The head a little down, at the hands.
+[[key]]
+t = 423
+head = { yaw = 0, pitch = 0 }
+[[key]]
+t = 423.6
+head = { yaw = 0, pitch = -20 }
+
+# To the holster, close the hand, lift the gun before the eyes, level.
+[[key]]
+t = 424
+right = { pos = [0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0, trigger = 0 }
+[[key]]
+t = 425
+right = { pos = [0.19, -0.55, 0.0] }
+[[key]]
+t = 425.5
+right = { squeeze = 0 }
+[[key]]
+t = 425.52
+right = { squeeze = 1 }
+[[key]]
+t = 426.5
+right = { pos = [0.19, -0.55, 0.0], yaw = 0, pitch = 0, roll = 0 }
+[[key]]
+t = 427.5
+right = { pos = [0.12, -0.3, 0.42], yaw = 0, pitch = 0, roll = 0 }
+[[capture]]
+t = 429
+name = "pistol-level"
+
+# Pitched up and rolled, in the same place.
+[[key]]
+t = 429.5
+right = { pos = [0.12, -0.3, 0.42], yaw = 0, pitch = 0, roll = 0 }
+[[key]]
+t = 430.3
+right = { pos = [0.12, -0.3, 0.42], yaw = 0, pitch = 35, roll = 25 }
+[[capture]]
+t = 431.5
+name = "pistol-pitched"
+
+# Across to the left and turned, slowly: a capture on the way and one at rest.
+[[key]]
+t = 432
+right = { pos = [0.12, -0.3, 0.42], yaw = 0, pitch = 35, roll = 25 }
+[[key]]
+t = 435
+right = { pos = [-0.18, -0.22, 0.45], yaw = -30, pitch = -10, roll = 0 }
+[[capture]]
+t = 433.5
+name = "pistol-moving"
+[[capture]]
+t = 436.5
+name = "pistol-moved"
+
+# Let go of in the air: the runtime's gun falls, the hand stays.
+[[key]]
+t = 437
+right = { squeeze = 1 }
+[[key]]
+t = 437.02
+right = { squeeze = 0 }
+[[capture]]
+t = 438.5
+name = "gun-let-go"
+[[capture]]
+t = 441
+name = "gun-let-go-later"
+[[key]]
+t = 442
+right = { pos = [-0.18, -0.22, 0.45], yaw = -30, pitch = -10, roll = 0 }
+[[key]]
+t = 443
+right = { pos = [0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0 }

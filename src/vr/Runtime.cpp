@@ -453,6 +453,8 @@ void RuntimeGameStance(bool crouched, float eyeAboveFeet) {
 
 float RuntimeHeightComp() { return g_kind == RuntimeKind::Chasm && g_active ? chasm::HeightComp() : 0.0f; }
 
+float RuntimeDuckDepth() { return g_kind == RuntimeKind::Chasm && g_active ? chasm::DuckDepth() : 0.0f; }
+
 bool RuntimeBody(chasm::LinkBody& body) { return g_kind == RuntimeKind::Chasm && g_active && chasm::Body(body); }
 
 void RuntimeGunsCarried(UInt32 guns) {

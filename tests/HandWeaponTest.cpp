@@ -243,6 +243,17 @@ void Steps() {
 	Check(!step.placed && !step.shown, "the figure drawn again: the weapon is back in its hand at once");
 	step = at.Tick(true, false);
 	Check(!step.placed, "and nothing is held over from before");
+	std::printf("The weapon's offset, and a copy of it\n");
+	const float record[3] = {7.58f, -2.61f, -0.87f}, copy[3] = {7.575f, -2.61f, -0.87f}, other[3] = {2.18f, -0.45f, -6.46f};
+	Check(IsWeaponOffset(record, record, record), "the record's own floats: the weapon's");
+	Check(IsWeaponOffset(copy, record, record), "a copy with its numbers: the weapon's");
+	Check(!IsWeaponOffset(other, record, record), "another model's offset: not");
+	Check(!IsWeaponOffset(copy, nullptr, record) && !IsWeaponOffset(nullptr, record, record), "no weapon in the hand, no offset: not");
+	std::printf("The weapon in a drawn body's empty hand\n");
+	Check(HandPartsHidden(true, true, false), "the body posed, the runtime gives no gun: the weapon and what is on it are not drawn");
+	Check(!HandPartsHidden(true, true, true), "the weapon at the runtime's gun: drawn");
+	Check(!HandPartsHidden(false, true, false), "the body not posed (third person, a film): the game's own, drawn");
+	Check(!HandPartsHidden(true, false, false), "[VR] HandWeapon off: the game's own, drawn");
 }
 
 }  // namespace

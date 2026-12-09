@@ -38,6 +38,9 @@ void Struck() {
 	Check(StruckGuard(both, 2, guards, 2, 100.0f) == 0, "both near: the one nearer to a fist (a tie: the first)");
 	Check(StruckGuard(hands, 2, guards, 0, 100.0f) == -1 && StruckGuard(hands, 0, guards, 2, 100.0f) == -1, "no guards, no hands: nobody");
 	Check(kKnockOutDetails == 0x113, "the game's non-lethal, silent hand to hand (method 3, extras 0x11)");
+	const FistReach reach = NearestToFist(far, 2, guards, 2);
+	Check(reach.guard >= 0 && reach.across > 60.0f, "how near a fist came, for the log: a guard, and how far across");
+	Check(NearestToFist(far, 2, guards, 0).guard == -1, "no guards: none");
 }
 
 }  // namespace

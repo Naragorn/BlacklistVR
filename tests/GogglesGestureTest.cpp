@@ -121,6 +121,33 @@ void Lost() {
 	Check(!busy.Step(holding), "the hand holds something (the long gun's foregrip): nothing");
 }
 
+void Missed() {
+	std::printf("What came to nothing\n");
+	GogglesGesture g;
+	GogglesMiss miss;
+	Hold(g, 1000, 260);
+	Check(!g.TakeMiss(miss), "held in the place: nothing noted");
+	g.Step(At(0.10f, 0.04f, 1300));
+	g.Step(At(0.60f, 0.04f, 1400));
+	g.Step(At(0.60f, 0.04f, 2200));
+	Check(g.TakeMiss(miss) && miss.note == GogglesNote::NoPull && Near(miss.down, 0.04f), "held, 4 cm down and away: noted, with how far down");
+	Check(!g.TakeMiss(miss), "once");
+	GogglesGesture n;
+	for (UInt32 t = 1000; t <= 1500; t += 20) {
+		n.Step(At(0.38f, 0.08f, t));
+	}
+	Check(n.TakeMiss(miss) && miss.note == GogglesNote::NotThere && Near(miss.hand.ahead, 0.38f), "near the place for 0.4 s, not in it: noted, with where");
+	for (UInt32 t = 1520; t <= 2500; t += 20) {
+		n.Step(At(0.38f, 0.08f, t));
+	}
+	Check(!n.TakeMiss(miss), "and not again while the hand stays");
+	GogglesGesture atGun;
+	for (UInt32 t = 1000; t <= 1500; t += 20) {
+		atGun.Step(At(0.60f, -0.30f, t));
+	}
+	Check(!atGun.TakeMiss(miss), "a hand at the gun, far from the eyes: nothing noted");
+}
+
 }  // namespace
 
 int main() {
@@ -128,6 +155,7 @@ int main() {
 	Pulled();
 	NotPulled();
 	Lost();
+	Missed();
 	std::printf(g_failed == 0 ? "all passed\n" : "%d FAILED\n", g_failed);
 	return g_failed == 0 ? 0 : 1;
 }

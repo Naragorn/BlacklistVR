@@ -699,7 +699,7 @@ switches in `[VR]`; each with a pure header and its test (C++ 57, the link's 27)
 | 4 | The torso moved (at most 0.3 m) and turned (at most 70 degrees) to the runtime's shoulders | FigureBody, FigureTorso | posed; see below |
 | 5 | The interface in pieces at the gun and the wrist (the link's interface 10) | HudPieces | 5 pieces handed over; of the interface only the objective seen |
 | 6 | Leaning on a wall takes cover through the game's own cover probe | LeanCover | not: no wall where Sam starts |
-| 7 | A strike at a guard knocks it out the game's way, no takedown | PunchKnockOut | not: no guard where Sam starts |
+| 7 | A strike at a guard knocks it out the game's way, no takedown | PunchKnockOut | not: no guard where Sam starts; in the headset (2026-12-09) no guard fell - see below |
 
 Runs `win-chasm-walk` of 15:41 and 21:35 (all on): in first person a large dark
 surface with a stretched woven pattern covers the bottom of the view, in both - also
@@ -742,6 +742,27 @@ look); the numbers are the evidence.
 On the way: the game's camera mode 2, taken for "crouched", is no crouch (docs/engine.md,
 "The player's camera"); Sam's eyes stand 1.56 m over his toes at 100 units to the
 metre, the first measure that fits the scale (docs/engine.md, "Units").
+
+**The headset's session of 2026-12-09** (`play-test-chasm/20261209-221327`, the player,
+all trials on) and what came of it the same night.
+
+| What the player said | What the log and the captures show | Done | Checked |
+| --- | --- | --- | --- |
+| Ducking: Sam crouches, then the view goes back up to standing | MEASURED: the view stayed 163 to 168 units over Sam's place while that went 100 to 57 - the runtime's account held it up by all of Sam's crouch (0.86 m) | `[VR] DuckLowersView` (on): the view is held up by the head's real way down at most, so it stands at Sam's crouched eyes (`vr/FigureCrouch.h`, `ViewHold`; the link's interface 11 carries the duck's depth) | run `win-chasm-duck` of 22:54: a 12 cm duck and a 45 cm crouch each take the view 0.80 m down, both back up |
+| Silencer and the rest float in the air | MEASURED in runs `win-chasm-parts`: the parts stood at the runtime's gun, the weapon's mesh hung in Sam's posed hand (docs/engine.md, "What is on a weapon") | a copy of the weapon's offset is known too (`vr/HandWeapon.h`, `IsWeaponOffset`) | run of 23:15: the pistol at the runtime's gun with its parts on it, level, pitched, moving |
+| One aims above where the gun shoots | MEASURED: all 12 shots' aim traces lay on the runtime gun's line (0.0 to 0.8 units off). DERIVED: the mesh the player aimed with was the one in Sam's hand, not along that line | the same change | not: where a bullet lands against the barrel now, in the headset |
+| (not said) a gun let go of away from its holster | MEASURED three times: the runtime's gun lies in its room, unseen; the game drew a pistol in Sam's hand that does not shoot | that weapon and what is on it are not drawn while the runtime gives no gun (`HandPartsHidden`) | run of 23:15: the hand empty after the let-go. The runtime's own "guns you let go of return to their holster" is off by default (READ, its settings.rs) |
+| The goggles' gesture is not reliable | MEASURED: one press by the gesture; the other switches came by the left B button | the gesture's place and pull loosened, tries that come to nothing logged ("Goggles:") | tests only; by how much the tries missed is GUESSED |
+| Space for cover to cover is missing | MEASURED: both cover-to-cover moves came 0.13 s after the game's A from the runtime's "use" - the mapping is there: the trigger of an empty hand, the left controller's lower button | the test script's help says so | - |
+| The strike knocks no guard out | MEASURED: five strikes - two with no guard within 3 m, one at a guard, two with none at a fist. Which of the game's gates dropped the one at a guard: NOT KNOWN | the game's own death without an animation (+506h = 3, reaction 0; docs/engine.md, "A guard's death by damage"), reach 0.65 m (was 0.45), the guard's words logged before and after | tests only; no guard in the harness |
+| Leaning takes cover: yes | MEASURED: the probe found a wall and the cover state followed in the next tick, four times; the stance word is 3 in cover | - | - |
+
+Open from it: `TakedownOwnBody` untried; in cover and while dying the view is partly
+inside the body (captures at 151 s, 272 s to 302 s); a dark stretched surface in one
+eye at the picture's bottom while the head looks down at the body (runs
+`win-chasm-parts`, both builds; whether it is the one found on 2026-12-06 again is not
+known); the runtime leaves a crash dump when the harness ends it (seen 2026-12-05, -06,
+-09; not looked into).
 
 **The dark stretched surface in first person, found (2026-12-06).** The view stands over
 Sam's place at his eyes' height (vr/ViewBase.h, ViewPlace), and the whole figure was

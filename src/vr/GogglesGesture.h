@@ -15,12 +15,23 @@ namespace blvr::vr {
 // slowly is no pull. Pure; the caller is vr/GogglesGestureGame.cpp.
 
 // Where the hand is held, from the head (metres, the head's own frame).
-constexpr float kGogglesAheadMin = 0.02f, kGogglesAheadMax = 0.22f;
-constexpr float kGogglesSideMax = 0.12f;
-constexpr float kGogglesUpMin = -0.06f, kGogglesUpMax = 0.14f;
-constexpr UInt32 kGogglesHoldMs = 200;   // held there this long
-constexpr float kGogglesPullMetres = 0.12f;  // then pulled down this far
-constexpr UInt32 kGogglesPullMs = 500;       // within this long of being highest
+// Wider and quicker since the headset's session of 2026-12-09 ("works, but
+// not reliably": one press in the log, at 0.15 m ahead; the tries that came
+// to nothing left no trace, so by how much the place was missed is GUESSED -
+// a hand with a controller in it cannot come as near the eyes as the place
+// of 22 cm asked, the headset and the controller's ring are in the way).
+// Before: 2 to 22 cm ahead, 12 cm to a side, -6 to 14 cm up, held 200 ms,
+// pulled 12 cm within 500 ms. What still comes to nothing is noted
+// (GogglesMiss).
+constexpr float kGogglesAheadMin = 0.02f, kGogglesAheadMax = 0.32f;
+constexpr float kGogglesSideMax = 0.18f;
+constexpr float kGogglesUpMin = -0.10f, kGogglesUpMax = 0.20f;
+constexpr UInt32 kGogglesHoldMs = 150;   // held there this long
+constexpr float kGogglesPullMetres = 0.08f;  // then pulled down this far
+constexpr UInt32 kGogglesPullMs = 600;       // within this long of being highest
+// Near the place and not in it this long: noted as a try that missed it.
+constexpr float kGogglesNearAhead = 0.42f, kGogglesNearSide = 0.26f, kGogglesNearDown = -0.14f, kGogglesNearUp = 0.28f;
+constexpr UInt32 kGogglesNearMs = 400;
 constexpr UInt32 kGogglesLeftMs = 700;       // still a pull this long after the hand left the place
 constexpr UInt32 kGogglesPressMs = 100;
 constexpr UInt32 kGogglesPauseMs = 1000;
@@ -56,13 +67,33 @@ struct GogglesInput {
 	UInt32 nowMs = 0;
 };
 
+// A try that came to nothing, for the log: the hand was held in the place
+// and left it without a pull (how far it went down at most), or stayed near
+// the place without being in it (where).
+enum class GogglesNote { None, NoPull, NotThere };
+struct GogglesMiss {
+	GogglesNote note = GogglesNote::None;
+	HandFromHead hand;
+	float down = 0.0f;
+};
+
 class GogglesGesture {
 public:
+	// The last try that came to nothing since the last asking, once.
+	bool TakeMiss(GogglesMiss& out) {
+		if (miss_.note == GogglesNote::None) {
+			return false;
+		}
+		out = miss_;
+		miss_ = GogglesMiss{};
+		return true;
+	}
+
 	// Whether the goggles' button is down now.
 	bool Step(const GogglesInput& in) {
 		const bool pressing = pressed_ && in.nowMs - pressFrom_ < kGogglesPressMs;
 		if (pressing || !in.known || !in.handFree || (pressed_ && in.nowMs - pressFrom_ < kGogglesPauseMs)) {
-			held_ = armed_ = false;
+			held_ = armed_ = near_ = false;
 			return pressing;
 		}
 		const HandFromHead& h = in.hand;
@@ -79,18 +110,23 @@ public:
 			held_ = false;
 		}
 		if (!armed_) {
+			NoteNear(in, there);
 			top_ = h.up;
 			topAt_ = in.nowMs;
+			down_ = 0.0f;
 			return false;
 		}
+		near_ = false;
 		if (!there && in.nowMs - lastThere_ > kGogglesLeftMs) {
 			armed_ = false;
+			miss_ = {GogglesNote::NoPull, h, down_};
 			return false;
 		}
 		if (h.up >= top_ - 0.01f) {
 			top_ = h.up > top_ ? h.up : top_;
 			topAt_ = in.nowMs;
 		}
+		down_ = top_ - h.up > down_ ? top_ - h.up : down_;
 		if (top_ - h.up >= kGogglesPullMetres && in.nowMs - topAt_ <= kGogglesPullMs && h.ahead > -0.05f) {
 			pressed_ = true;
 			pressFrom_ = in.nowMs;
@@ -101,9 +137,29 @@ public:
 	}
 
 private:
-	bool held_ = false, armed_ = false, pressed_ = false;
-	UInt32 heldFrom_ = 0, lastThere_ = 0, topAt_ = 0, pressFrom_ = 0;
-	float top_ = 0.0f;
+	// A hand that stays near the place without being in it: noted once a stay.
+	void NoteNear(const GogglesInput& in, bool there) {
+		const HandFromHead& h = in.hand;
+		const bool close = !there && h.ahead >= -0.05f && h.ahead <= kGogglesNearAhead && h.side >= -kGogglesNearSide &&
+		                  h.side <= kGogglesNearSide && h.up >= kGogglesNearDown && h.up <= kGogglesNearUp;
+		if (!close) {
+			near_ = nearSaid_ = false;
+			return;
+		}
+		if (!near_) {
+			near_ = true;
+			nearFrom_ = in.nowMs;
+		}
+		if (!nearSaid_ && in.nowMs - nearFrom_ >= kGogglesNearMs) {
+			nearSaid_ = true;
+			miss_ = {GogglesNote::NotThere, h, 0.0f};
+		}
+	}
+
+	bool held_ = false, armed_ = false, pressed_ = false, near_ = false, nearSaid_ = false;
+	UInt32 heldFrom_ = 0, lastThere_ = 0, topAt_ = 0, pressFrom_ = 0, nearFrom_ = 0;
+	float top_ = 0.0f, down_ = 0.0f;
+	GogglesMiss miss_;
 };
 
 }  // namespace blvr::vr

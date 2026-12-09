@@ -39,4 +39,8 @@ void UpdateHandWeapon(void* pawn, UInt32 tick);
 // (vr/HandWeapon.h, WeaponAtHand).
 bool HandWeaponShown();
 
+// Whether the weapon in the hand is the plugin's to put at the runtime's gun
+// at all ([VR] HandWeapon on a runtime with a gun in the hand).
+bool HandWeaponAtGun();
+
 }  // namespace blvr::vr

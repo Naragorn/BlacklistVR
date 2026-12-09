@@ -346,6 +346,11 @@ void NoteGameStance(bool crouched, float eyeAboveFeet) {
 
 float HeightComp() { return g_haveFrame ? g_frame.tracking.heightComp : 0.0f; }
 
+float DuckDepth() {
+	LinkHands hands;
+	return g_api.hands != nullptr && g_haveFrame && g_api.hands(&hands) != 0 ? hands.duck : 0.0f;
+}
+
 void HudPieces(UInt32 flags, const LinkHudPiece* pieces, UInt32 count) {
 	if (g_api.hud != nullptr) {
 		g_api.hud(flags, pieces, count);

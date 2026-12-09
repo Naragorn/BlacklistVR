@@ -12,7 +12,7 @@ namespace blvr::vr::chasm {
 // vr/ChasmSpace.h turns it into the plugin's own.
 
 // Changes with the interface; another one is refused.
-constexpr UInt32 kAbi = 10;
+constexpr UInt32 kAbi = 11;
 
 struct LinkPose {
 	float pos[3] = {0.0f, 0.0f, 0.0f};
@@ -79,7 +79,7 @@ struct LinkHands {
 	float sightOrigin[3] = {0.0f, 0.0f, 0.0f};  // tracking space: where shots start,
 	float aimDir[3] = {0.0f, 0.0f, 1.0f};       // the way they go,
 	float muzzle[3] = {0.0f, 0.0f, 0.0f};       // and the gun's mouth
-	UInt32 pad = 0;
+	float duck = 0.0f;                    // metres the player ducks under upright while that crouches the game
 	float weaponToTracking[16] = {};
 	UInt16 presses[64] = {};
 };

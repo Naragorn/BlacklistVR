@@ -45,7 +45,7 @@ pub use gun::{GUN_NONE, GUN_PISTOL, GUN_RIFLE, GunState};
 use gun::{Fire, GUNS, GameAmmo, GunMemory, Write, Written};
 
 /// Changes whenever a structure or a function below does: the plugin refuses another.
-pub const ABI: u32 = 10;
+pub const ABI: u32 = 11;
 
 /// The runtime's frame, as [`blvr_chasm_frame`] gives it.
 #[repr(C)]
@@ -90,7 +90,9 @@ pub struct Hands {
     pub sight_origin: [f32; 3],
     pub aim_dir: [f32; 3],
     pub muzzle: [f32; 3],
-    pub _pad: u32,
+    /// How far the player ducks for real while their duck crouches the game: metres under their
+    /// upright height, 0 otherwise (the protocol's `Intents::crouch`).
+    pub duck: f32,
     /// The gun in the hand: weapon space -> tracking space.
     pub weapon_to_tracking: [f32; 16],
     /// Per `Action`: one more for every press (wraps).
@@ -261,7 +263,7 @@ pub fn hands_of(rt: &RtFrame) -> Hands {
         sight_origin: it.sight_origin,
         aim_dir: it.aim_dir,
         muzzle: it.muzzle,
-        _pad: 0,
+        duck: it.crouch,
         weapon_to_tracking: it.weapon_to_tracking,
         presses: it.presses,
     }

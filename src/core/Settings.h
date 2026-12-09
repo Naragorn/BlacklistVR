@@ -98,6 +98,10 @@ struct Settings {
 	// before the eyes and pulled down switches the goggles
 	// (vr/GogglesGesture.h).
 	bool gogglesGesture = false;
+	// On the Chasm runtime: 1 - a duck that crouches Sam takes the view down
+	// to his crouched eyes; 0 - the view keeps the real head's height, the
+	// framework's way (vr/FigureCrouch.h, ViewHold).
+	bool duckLowersView = true;
 	// On the Chasm runtime, whose hands hold a gun the runtime does not draw:
 	// 1 draws the weapon Sam has in his hand where that gun is, in the hand
 	// or in its holster, in first person (vr/HandWeapon.h). 0: it is hidden

@@ -1,0 +1,52 @@
+# The emulated headset's script for the view's height while the player's duck crouches
+# Sam ([VR] DuckLowersView; docs/status.md, "The headset's session of 2026-12-09"): a
+# duck of 12 cm - a little more than the 8 cm that crouch him - held, up again; then a
+# real crouch of 45 cm, up again.
+#
+#   tools\blvr-run-win.py --chasm <release folder> --chasm-script tools\chasm\mission-duck.toml
+#       --seconds 640 --shot-every 15 --ini VR.FigureBody=1 --ini Debug.TapKeys=395:0xD0
+#       --key ... 400=F8      (and --ini VR.DuckLowersView=0 for the framework's way)
+#
+# The keys into the mission as for mission-look.toml, F8 at 400 (first person). The
+# plugin presses the left stick at 395 of the log: Sam, crouched at the mission's entry,
+# stands. This script's clock ran as fast as the log's with a capture every 15 s (run
+# win-chasm-duck, 2026-12-09) and slower with more captures (mission-crouch.toml): the
+# ducks at 440 and 455 of it fall after first person either way. What to read: the
+# log's "Crouch:" lines (the stance, how far the view is held up) and the view's height
+# in the "Body:" lines.
+
+duration = 0
+
+[[key]]
+t = 0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+left = { pos = [-0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0 }
+right = { pos = [0.2, -0.55, 0.25], yaw = 0, pitch = 0, roll = 0, squeeze = 0, trigger = 0 }
+
+# A duck of 12 cm, held.
+[[key]]
+t = 440.0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+[[key]]
+t = 440.4
+head = { pos = [0, 1.58, 0], yaw = 0, pitch = 0 }
+[[key]]
+t = 446.0
+head = { pos = [0, 1.58, 0], yaw = 0, pitch = 0 }
+[[key]]
+t = 446.4
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+
+# A real crouch of 45 cm, held.
+[[key]]
+t = 455.0
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }
+[[key]]
+t = 455.6
+head = { pos = [0, 1.25, 0], yaw = 0, pitch = 0 }
+[[key]]
+t = 461.0
+head = { pos = [0, 1.25, 0], yaw = 0, pitch = 0 }
+[[key]]
+t = 461.6
+head = { pos = [0, 1.7, 0], yaw = 0, pitch = 0 }

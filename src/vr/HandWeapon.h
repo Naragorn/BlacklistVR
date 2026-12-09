@@ -164,6 +164,48 @@ private:
 	UInt32 left_ = 0;
 };
 
+// Whether the weapon in Sam's hand, with what is on it, is kept out of the
+// pictures although his body is drawn: in first person with the body posed
+// to the player's hands ([VR] FigureBody), where the weapon is to stand at
+// the runtime's gun, while the runtime gives no gun to stand it at - let go
+// of away from its holster, it lies in the runtime's room, which gives no
+// place for it. The player's hand is empty then. Left to the game, the
+// weapon was drawn in Sam's posed hand and what is on it somewhere else: the
+// parts' models work their place out from Sam's hand as his animation has it,
+// not as the plugin posed it (READ 2026-12-09: CAttachementAnimModel's update
+// 0x009783E0 rebuilds the chain to the hand from the figure's local pose;
+// SEEN in the headset the same day, the captures at 136 s and 211 s: a sight
+// and a silencer afloat a metre from the weapon).
+inline bool HandPartsHidden(bool bodyPosed, bool weaponAtGun, bool shownAtGun) { return bodyPosed && weaponAtGun && !shownAtGun; }
+
+// Whether an offset handed to the game's AttachedRoot is the weapon in the
+// hand's: the attach record's own floats (`watch`, by address), or a copy of
+// them. The game's own working out of a model (CSCAnimModel's update
+// 0x00996B20, READ 2026-12-09) hands in a copy, and what it works out is what
+// the weapon's mesh is drawn from once Sam's body is drawn: MEASURED (run
+// win-chasm-parts of 2026-12-09 23:05, [VR] FigureBody): the weapon's actor
+// and what is on it stood at the runtime's gun, level, and the pistol's mesh
+// hung barrel down in Sam's posed hand - the copy's root was the game's. A
+// copy is known by its numbers (`value`, the record's as the tick began); the
+// record's change over a tick was 0.006 of a unit (the same run), other
+// models' offsets lie units away.
+constexpr float kOffsetCopyWithin = 0.1f;
+inline bool IsWeaponOffset(const float* offset, const float* watch, const float value[3]) {
+	if (offset == nullptr || watch == nullptr) {
+		return false;
+	}
+	if (offset == watch) {
+		return true;
+	}
+	for (UInt32 i = 0; i < 3; ++i) {
+		const float d = offset[i] - value[i];
+		if (d > kOffsetCopyWithin || d < -kOffsetCopyWithin) {
+			return false;
+		}
+	}
+	return true;
+}
+
 // How often, from where and when in a tick the game works out the place of
 // the weapon in the hand (game/Sites.h, AttachedRoot). The tick's parts: 0
 // from the game's tick start to the plugin's renders, 1 from there on.
