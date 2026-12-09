@@ -93,6 +93,20 @@ The plugin is built with clang-cl against the xwin sysroot under `~/tools/xwin`
 (`cmake/toolchain-linux-clang-cl.cmake` says how it is set up); the same file loads on
 Windows and under Proton.
 
+## Packing a release
+
+`python3 tools/blvr_release.py [--tag=-beta1]` after the clang-cl build, from a clean
+commit: `dist/BlacklistVR-<version><tag>.zip` unpacks into the game's folder
+(`src/SYSTEM/scripts`: the plugin, `assets/BlacklistVR.ini`, the README, `openvr_api.dll`,
+the two licences), `...-source.zip` is what the plugin is built from at that commit (the
+GPL asks for it wherever the plugin is handed on; it goes out beside the archive while the
+repository is private - no working notes, no harness, and refused if the committer's
+mail address stands in it), beside them the linker map and the SHA-256. The script
+refuses a plugin older than its sources, changed tracked files, a settings file that is
+not the seated mod's defaults or has `[Debug]`, and another `openvr_api.dll` than the
+pinned one. `blvr_chasm.dll` and the harness's stand-ins are never in it. The version is
+the `project()` line of `CMakeLists.txt`.
+
 ## Running the game (Linux)
 
 `tools/blvr-run.py` runs the game headless beside the player's own: a slot under
