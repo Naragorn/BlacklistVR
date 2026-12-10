@@ -48,9 +48,11 @@ OPENVR_SHA256 = "ab696e4f218a95b3e396bc310f9fe6485df48c99c0969762083212b1e1f025a
 SCRIPTS = "src/SYSTEM/scripts"
 
 # What a release plays as with nothing changed: seated, SteamVR, both eyes every
-# frame, the HUD and the menus on screens in the room, the game's third person.
+# frame, the HUD and the menus on screens in the room, the game's third person -
+# and no key that switches to the unfinished first person.
 SEATED_DEFAULTS = (("Enabled", "1"), ("Runtime", "OpenVR"), ("StereoMode", "Stereo"), ("Hud", "1"),
-                   ("HudInRoom", "1"), ("MenuScreen", "1"), ("FirstPerson", "0"))
+                   ("HudInRoom", "1"), ("MenuScreen", "1"), ("FirstPerson", "0"),
+                   ("FirstPersonKey", "None"))
 
 # What the plugin and its tests are built from (CMakeLists.txt, tests/CMakeLists.txt).
 # Not the working notes (docs/, AGENTS.md), the harness or the framework's link.

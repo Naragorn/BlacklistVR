@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(BlacklistVR VERSION 0.0.1 LANGUAGES CXX RC)
+project(BlacklistVR VERSION 0.1.0 LANGUAGES CXX RC)
 
 # BlacklistVR loads into Blacklist_DX11_game.exe / Blacklist_game.exe. Both are
 # 32 bit, so the plugin is too.

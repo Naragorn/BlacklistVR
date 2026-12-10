@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blvr_release  # noqa: E402
 
 SEATED_INI = ("; a comment\n[VR]\nEnabled=1\nStereoMode=Stereo\nRuntime=OpenVR\nHud=1\nHudInRoom=1\n"
-              "MenuScreen=1\nFirstPerson=0\n")
+              "MenuScreen=1\nFirstPerson=0\nFirstPersonKey=None\n")
 
 
 def dll(machine=0x14C, body=b"") -> bytes:
@@ -86,6 +86,10 @@ class IniTest(unittest.TestCase):
     def test_first_person_on_is_named(self):
         self.assertEqual(blvr_release.ini_problems(SEATED_INI.replace("FirstPerson=0", "FirstPerson=1")),
                          ["[VR] FirstPerson=1, not 0"])
+
+    def test_a_key_for_first_person_is_named(self):
+        self.assertEqual(blvr_release.ini_problems(SEATED_INI.replace("FirstPersonKey=None", "FirstPersonKey=F8")),
+                         ["[VR] FirstPersonKey=F8, not None"])
 
     def test_a_missing_default_is_named(self):
         self.assertEqual(blvr_release.ini_problems(SEATED_INI.replace("HudInRoom=1\n", "")),
