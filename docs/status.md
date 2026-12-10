@@ -1263,6 +1263,16 @@ OpenXR runtime):
 
 ## Not known
 
+- Whether the headset's own frame (`[VR] EyeSizedFrame=1`, the default) comes out on Linux
+  with a real display. In the Linux harness it does not (run `release-0.1.0-beta1` of
+  2026-12-10, 13:23, the packed 0.1.0-beta1 with its own settings file, the stand-in
+  Dream Air, gamescope headless at 1920x1080): the frame is 4326x3368, and from second 8
+  to the run's end the game asks for mode 1, 1920x1080 every 0.1 s and is given the
+  headset's frame again (883 times) - the start screen is never left, the window black.
+  With `EyeSizedFrame=0` and all else the archive's (13:25) the mission is there at
+  second 14 and the gaze aims. Guessed: the game's check refuses a frame larger than
+  gamescope's display; on Windows the same frame is taken on a 2560x1440 desktop
+  (the play tests). The Linux runs before all had `EyeSizedFrame=0`.
 - What the game's logic reads the camera actor's and the controller's rotation for
   (some thirty times a tick). Both are given the gaze; a shot does not go by them.
 - Why the first of a tick's two renders took 4 to 6 ms in the Paladin on 2026-11-28
