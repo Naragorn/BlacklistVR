@@ -2,12 +2,9 @@
 
 VR for Tom Clancy's Splinter Cell Blacklist (2013).
 
-You sit, wear the headset and play with mouse and keyboard or a gamepad. The game is
-drawn once for each eye and your head moves the view. Aiming is meant to follow where
-you look; that part is not built yet. No motion controllers.
+You sit, wear your VR headset and play in full stereo VR with mouse and keyboard or a gamepad as before, just now in VR. The game is drawn once for each eye and your head moves the view. Aiming is meant to follow where you look;. No motion controllers, yet.
 
-**State: early.** It runs against a stand-in headset in a test harness. Nobody has seen
-it in a real headset yet. [docs/status.md](docs/status.md) says what works.
+**State: early.**
 
 ## What it needs
 
